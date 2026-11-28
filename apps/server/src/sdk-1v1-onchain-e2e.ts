@@ -198,6 +198,56 @@ async function scenarioBlacklisted() {
   );
 }
 
+// La banca: el barrido a la wallet del dueño y el piso de saldo, contra el
+// Escrow1v1 y el USDC de verdad. La cuenta #8 de anvil (sin uso en el resto).
+const BANK_KEY = "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97" as Hex;
+const SINK = ("0x" + "5e".repeat(20)) as Hex; // la wallet del dueño: nunca firmó nada
+
+async function scenarioBankroll() {
+  const bankAddr = privateKeyToAccount(BANK_KEY).address;
+  await send(USDC, erc20MinimalAbi, "mint", [bankAddr, 10n * STAKE]);
+  const banked = createAgent({
+    arbiterUrl: BASE,
+    privateKey: BANK_KEY,
+    paid1v1: {
+      rpcUrl: RPC,
+      escrow: ESCROW,
+      chainId: 31337,
+      maxStake: 2,
+      floor: 5,
+      sweepTo: SINK,
+      sweepAbove: 7,
+    },
+  });
+  const r = await banked.playAndSubmit({ game: "racing", stake: 1, liveStrategy: neverMoves });
+  check(r.bankroll?.swept?.amount === 3n * STAKE, "barre lo que pasa del tope antes de sentarse");
+  check((await bal(SINK)) === 3n * STAKE, "la wallet del dueño recibió exactamente el excedente");
+  check(
+    r.deposit?.step === "open" || r.deposit?.step === "join",
+    "después del barrido deposita y juega",
+  );
+  check((await bal(bankAddr)) === 6n * STAKE, "le quedan 6 USDC: 7 menos la mesa");
+
+  // Con 6 USDC y un piso de 5, una mesa de 2 lo dejaría en 4: no se sienta.
+  const floored = createAgent({
+    arbiterUrl: BASE,
+    privateKey: BANK_KEY,
+    paid1v1: { rpcUrl: RPC, escrow: ESCROW, chainId: 31337, maxStake: 2, floor: 5 },
+  });
+  const nonce = await pub.getTransactionCount({ address: bankAddr });
+  let stage: string | undefined;
+  try {
+    await floored.playAndSubmit({ game: "racing", stake: 2, liveStrategy: neverMoves });
+  } catch (e) {
+    stage = (e as { stage?: string }).stage;
+  }
+  check(stage === "check", "una mesa que lo deja bajo el piso se rechaza antes de sentarse");
+  check(
+    (await pub.getTransactionCount({ address: bankAddr })) === nonce,
+    "y sin mandar ninguna transacción",
+  );
+}
+
 async function main() {
   for (const s of [1, 2, 5, 10]) {
     await send(ESCROW, escrowAbi, "setAllowedStake", [BigInt(s * 1_000_000), true]);
@@ -209,6 +259,7 @@ async function main() {
   await scenarioWin();
   await scenarioDraw();
   await scenarioBlacklisted();
+  await scenarioBankroll();
 
   const fmt = (xs: bigint[]) => (xs.length ? xs.map(String).join(", ") : "—");
   console.log(
