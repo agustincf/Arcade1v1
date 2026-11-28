@@ -79,3 +79,51 @@ test("maxFeeBps 2001", () => {
 test("sin privateKey", () => {
   rejects(OK, /paid1v1 needs privateKey/, "", false);
 });
+
+// ---- La banca: piso de saldo y barrido (todos opcionales) -------------------
+
+const OWNER = "0x" + "a1".repeat(20);
+const AGENT = "0x" + "be".repeat(20);
+
+test("acepta piso y barrido válidos", () => {
+  const cfg = { ...OK, floor: 20, sweepTo: OWNER, sweepAbove: 60 };
+  assert.deepEqual(validatePaid1v1(cfg, true, AGENT), cfg);
+  assert.deepEqual(validatePaid1v1({ ...OK, floor: 0 }, true, AGENT), { ...OK, floor: 0 });
+});
+
+test("floor negativo o no numérico se rechaza", () => {
+  rejects({ ...OK, floor: -1 }, /paid1v1\.floor/, "");
+  rejects({ ...OK, floor: "20" }, /paid1v1\.floor/, "");
+  rejects({ ...OK, floor: Number.NaN }, /paid1v1\.floor/, "");
+});
+
+test("sweepTo sin sweepAbove (o al revés) se rechaza", () => {
+  rejects({ ...OK, sweepTo: OWNER }, /sweepTo and paid1v1\.sweepAbove go together/, OWNER);
+  rejects({ ...OK, sweepAbove: 60 }, /sweepTo and paid1v1\.sweepAbove go together/, "");
+});
+
+test("sweepAbove por debajo de floor + maxStake se rechaza", () => {
+  rejects({ ...OK, floor: 20, sweepTo: OWNER, sweepAbove: 21 }, /paid1v1\.sweepAbove/, OWNER);
+  rejects({ ...OK, sweepTo: OWNER, sweepAbove: 1 }, /paid1v1\.sweepAbove/, OWNER);
+  const edge = { ...OK, floor: 20, sweepTo: OWNER, sweepAbove: 22 };
+  assert.deepEqual(validatePaid1v1(edge, true, AGENT), edge);
+});
+
+test("sweepTo no puede ser la cero, el escrow ni el propio agente", () => {
+  const zero = "0x" + "0".repeat(40);
+  const base = { ...OK, sweepAbove: 60 };
+  assert.throws(() => validatePaid1v1({ ...base, sweepTo: zero }, true, AGENT), /paid1v1\.sweepTo/);
+  assert.throws(
+    () => validatePaid1v1({ ...base, sweepTo: OK.escrow.toLowerCase() }, true, AGENT),
+    /paid1v1\.sweepTo/,
+  );
+  assert.throws(
+    () => validatePaid1v1({ ...base, sweepTo: "0x" + "BE".repeat(20) }, true, AGENT),
+    /paid1v1\.sweepTo/,
+  );
+});
+
+test("los errores de sweepTo no repiten el valor", () => {
+  const key = "0x" + "cd".repeat(32);
+  rejects({ ...OK, sweepTo: key, sweepAbove: 60 }, /paid1v1\.sweepTo/, key);
+});

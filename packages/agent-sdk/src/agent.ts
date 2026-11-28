@@ -258,7 +258,11 @@ export function createAgent(opts: {
   // en este campo se puede pegar una clave privada por error.
   // Las mesas 1v1 de plata se validan ANTES que todo lo demás: un campo mal
   // puesto no puede llegar a la red.
-  const paid1v1 = validatePaid1v1(opts.paid1v1, opts.privateKey !== undefined);
+  const paid1v1 = validatePaid1v1(
+    opts.paid1v1,
+    opts.privateKey !== undefined,
+    opts.privateKey ? privateKeyToAccount(opts.privateKey).address : undefined,
+  );
   if (paid1v1 && opts.arbiterUrl !== undefined) {
     let url: URL | undefined;
     try {
