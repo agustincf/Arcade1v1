@@ -144,6 +144,16 @@ export interface Paid1v1Sweep {
   txHash?: Hex;
 }
 
+/** La banca de una partida de plata: el saldo de USDC justo antes de
+ *  depositar (micro-USDC), el piso configurado y el barrido de antes de
+ *  sentarse (o por qué falló: un barrido fallido no corta el juego). */
+export interface Paid1v1Bankroll {
+  balance: bigint;
+  floor?: bigint;
+  swept?: Paid1v1Sweep;
+  sweepError?: string;
+}
+
 /** `transfer` del USDC, para el barrido: no está en el ABI mínimo del game-sdk
  *  (que no cambia en esta versión). */
 const transferAbi = [
