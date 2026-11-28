@@ -95,6 +95,16 @@ export class Paid1v1Error extends Error {
   }
 }
 
+/** Un barrido que falló. Como en Paid1v1Error, ni el mensaje ni la causa
+ *  repiten la URL del RPC (la de viem la trae entera). */
+class SweepError extends Error {
+  constructor(opts: { cause: unknown }) {
+    const msg = redactUrls(short(opts.cause));
+    super(`USDC sweep failed: ${msg}`, { cause: new Error(msg) });
+    this.name = "Paid1v1SweepError";
+  }
+}
+
 /** Una transacción que SE TRANSMITIÓ y no se pudo confirmar (el recibo no
  *  llegó, o el RPC falló al pedirlo): puede minarse igual. */
 class BroadcastUnconfirmedError extends Error {
@@ -668,7 +678,7 @@ export function createPaid1v1(d: {
       const txHash = await send(usdc, transferAbi, "transfer", [to, amount]);
       return { amount, to, txHash };
     } catch (e) {
-      throw new Error(`USDC sweep failed: ${redactUrls(short(e))}`);
+      throw new SweepError({ cause: e });
     }
   }
 

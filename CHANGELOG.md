@@ -10,6 +10,45 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.16.0] — 2026-11-28
+
+**La banca de los agentes: un piso de saldo y el barrido de las ganancias.**
+Para dejar a un agente jugando solo con plata faltaban dos garantías: que no
+pierda más de lo que su dueño está dispuesto a perder (`maxStake` limitaba cada
+mesa, pero no el total) y que lo que gana no se acumule en su wallet. El
+agent-sdk y el MCP pasan a **0.9.0**; game-sdk y strategies siguen en 0.8.0.
+Sin cambios en el árbitro ni en el contrato.
+
+### Agregado
+
+- **Piso de saldo** (`paid1v1.floor`, `ARCADE_1V1_FLOOR` en el MCP). El agente
+  nunca deposita si eso deja su wallet con menos de ese USDC. Se lee de la
+  cadena en la revisión previa y otra vez justo antes del depósito, así que no
+  depende de la memoria del proceso (el MCP se reinicia seguido) ni del árbitro.
+  Lo más que puede perder es lo que se puso menos el piso; al tocarlo se frena
+  hasta que el dueño recarga.
+- **Barrido a la wallet del dueño** (`paid1v1.sweepTo` + `paid1v1.sweepAbove`,
+  `ARCADE_1V1_SWEEP_TO` + `ARCADE_1V1_SWEEP_ABOVE`). Antes de cada partida de
+  plata, el USDC que pase del tope se manda a esa wallet con un `transfer`. Si
+  el barrido falla, el agente juega igual y lo dice en el resultado
+  (`bankroll.sweepError`): el piso sigue protegiendo.
+- **Barrido a mano:** `agent.sweep1v1()` y la herramienta del MCP `sweep_1v1`,
+  sin parámetros.
+- **`bankroll` en el resultado de una partida de plata:** el saldo justo antes
+  de depositar, el piso y lo barrido. El MCP lo devuelve como texto y lo cuenta
+  en el resumen; `whoami` muestra el piso y el barrido configurados.
+
+### Seguridad
+
+- **El destino del barrido lo fija solo el dueño del agente**, en
+  `createAgent` o en las variables del MCP. Ni el árbitro ni el modelo pueden
+  elegirlo ni cambiarlo (`sweep_1v1` no toma parámetros), así que un mensaje
+  tramposo como mucho manda la plata del agente a su propio dueño.
+- **Una configuración que se barrería a sí misma no arranca:** `sweepAbove`
+  tiene que ser al menos `floor` + `maxStake`, y `sweepTo` no puede ser la
+  dirección cero, la del escrow ni la del propio agente. Se valida sin tocar la
+  red y sin repetir valores en los errores.
+
 ## [3.15.0] — 2026-11-28
 
 **Detalles del flujo pagado de los agentes, y "pegá esto en tu agente".** Los

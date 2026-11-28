@@ -658,6 +658,8 @@ test("un sweep revertido tira sin la URL del RPC", async () => {
   await assert.rejects(paid.sweep(), (e: Error) => {
     assert.match(e.message, /sweep/);
     assert.ok(!e.message.includes(rpc.url), e.message);
+    assert.ok(e.cause, "conserva la causa");
+    assert.ok(!inspect(e, { depth: 5 }).includes(rpc.url), "ni en la causa");
     return true;
   });
 });
