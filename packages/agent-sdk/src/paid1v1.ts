@@ -132,7 +132,35 @@ export interface Preflight {
   /** ¿El árbitro publicó `rules` en /health? Si no, la versión de reglas se
    *  revisa después de emparejar, antes de depositar. */
   rulesChecked: boolean;
+  /** El USDC de la wallet al revisar, en micro-USDC. */
+  balance: bigint;
 }
+
+/** Un barrido de la banca: cuánto USDC (micro-USDC) se mandó y adónde. Con
+ *  `amount` 0 no hubo transacción: el saldo no pasaba de `sweepAbove`. */
+export interface Paid1v1Sweep {
+  amount: bigint;
+  to: Hex;
+  txHash?: Hex;
+}
+
+/** `transfer` del USDC, para el barrido: no está en el ABI mínimo del game-sdk
+ *  (que no cambia en esta versión). */
+const transferAbi = [
+  {
+    type: "function",
+    name: "transfer",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ type: "bool" }],
+  },
+] as const;
+
+/** Micro-USDC como USDC legible ("19.4"). */
+const usdcText = (units: bigint) => (Number(units) / 1_000_000).toString();
 
 /** El mensaje corto de un error de viem: el largo repite la URL del RPC, que
  *  puede llevar una API key. */
@@ -158,6 +186,8 @@ export function createPaid1v1(d: {
   const account = privateKeyToAccount(d.privateKey);
   const me = lc(account.address);
   const chain = chainFor(cfg.chainId);
+  // La banca (opcional): el piso de saldo y el tope del barrido, en micro-USDC.
+  const floorUnits = cfg.floor !== undefined ? stakeToUnits(cfg.floor) : undefined;
   const pub = createPublicClient({ chain, transport: http(cfg.rpcUrl) });
   const w = createWalletClient({ account, chain, transport: http(cfg.rpcUrl) });
   const escrow = cfg.escrow;
@@ -256,11 +286,25 @@ export function createPaid1v1(d: {
         args: [account.address],
       });
       if (balance < units) fail(`insufficient USDC: have ${balance}, need ${units} (micro-USDC)`);
+      if (floorUnits !== undefined && balance - units < floorUnits) {
+        fail(
+          `the wallet has ${usdcText(balance)} USDC: a ${stake} USDC table would leave ` +
+            `${usdcText(balance - units)}, below paid1v1.floor (${usdcText(floorUnits)} USDC)`,
+        );
+      }
       const eth = await pub.getBalance({ address: account.address });
       const { maxFeePerGas } = await pub.estimateFeesPerGas();
       const need = ((APPROVE_GAS + DEPOSIT_GAS) * (maxFeePerGas ?? 0n) * 3n) / 2n;
       if (eth < need) fail(`insufficient ETH for gas: have ${eth}, need about ${need} (wei)`);
-      return { game, units, usdc, arbiter: onchainArbiter, chainId: cfg.chainId, rulesChecked };
+      return {
+        game,
+        units,
+        usdc,
+        arbiter: onchainArbiter,
+        chainId: cfg.chainId,
+        rulesChecked,
+        balance,
+      };
     } catch (e) {
       if (e instanceof Paid1v1Error) throw e;
       return fail(`could not read the chain: ${short(e)}`, e);
@@ -388,7 +432,7 @@ export function createPaid1v1(d: {
    *  (un revert minado no lanza). */
   function send(
     address: Hex,
-    abi: typeof escrow1v1Abi | typeof erc20MinimalAbi,
+    abi: typeof escrow1v1Abi | typeof erc20MinimalAbi | typeof transferAbi,
     functionName: string,
     args: readonly unknown[],
   ): Promise<Hex> {
@@ -557,10 +601,73 @@ export function createPaid1v1(d: {
     return { chainId: cfg.chainId, usdc, eth, owed };
   }
 
+  /** El saldo de USDC de esta wallet, en micro-USDC. */
+  async function usdcBalance(usdc: Hex): Promise<bigint> {
+    return pub.readContract({
+      address: usdc,
+      abi: erc20MinimalAbi,
+      functionName: "balanceOf",
+      args: [account.address],
+    });
+  }
+
+  /** Justo antes de depositar, el piso otra vez, leyendo la cadena de nuevo:
+   *  otra cosa pudo mover plata desde la revisión previa. Devuelve el saldo. */
+  async function checkFloor(pre: Preflight, matchId: string): Promise<bigint> {
+    let balance: bigint;
+    try {
+      balance = await usdcBalance(pre.usdc);
+    } catch (e) {
+      throw new Paid1v1Error(`could not read the USDC balance: ${short(e)} — not depositing`, {
+        stage: "deposit",
+        matchId,
+        cause: e,
+      });
+    }
+    const below = floorUnits !== undefined && balance - pre.units < floorUnits;
+    if (balance < pre.units || below) {
+      throw new Paid1v1Error(
+        `the wallet has ${usdcText(balance)} USDC now: depositing ${usdcText(pre.units)} would ` +
+          (below
+            ? `leave it below paid1v1.floor (${usdcText(floorUnits!)} USDC)`
+            : "not be possible") +
+          " — not depositing",
+        { stage: "deposit", matchId },
+      );
+    }
+    return balance;
+  }
+
+  /** El barrido: si el USDC pasa de `sweepAbove`, el excedente va a `sweepTo`,
+   *  que solo fija quien creó el agente. Sin excedente no manda nada. */
+  async function sweep(): Promise<Paid1v1Sweep> {
+    if (cfg.sweepTo === undefined || cfg.sweepAbove === undefined) {
+      throw new Error("sweep1v1 needs paid1v1.sweepTo and paid1v1.sweepAbove in createAgent");
+    }
+    const to = cfg.sweepTo;
+    const above = stakeToUnits(cfg.sweepAbove);
+    try {
+      const usdc = await pub.readContract({
+        address: escrow,
+        abi: escrow1v1Abi,
+        functionName: "usdc",
+      });
+      const balance = await usdcBalance(usdc);
+      if (balance <= above) return { amount: 0n, to };
+      const amount = balance - above;
+      const txHash = await send(usdc, transferAbi, "transfer", [to, amount]);
+      return { amount, to, txHash };
+    } catch (e) {
+      throw new Error(`USDC sweep failed: ${redactUrls(short(e))}`);
+    }
+  }
+
   return {
     preflight,
     verifySeat,
     approveIfNeeded,
+    checkFloor,
+    sweep,
     deposit,
     depositedRole,
     withdraw,

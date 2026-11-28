@@ -62,7 +62,7 @@ export interface Fake1v1State {
   /** Cuánto tarda en sellarse un bloque (ms). 0 = al instante. */
   sealMs?: number;
   /** La próxima transacción de esta función se mina REVERTIDA. */
-  minedRevert?: "open" | "join" | "approve";
+  minedRevert?: "open" | "join" | "approve" | "transfer";
   /** Al mandar un `join`, se une antes otro p2 (esta dirección) en el mismo
    *  bloque: el de la wallet se mina revertido. */
   rivalJoinsFirst?: Hex;
@@ -85,7 +85,9 @@ export interface FakeRpc1v1 {
   close: () => void;
 }
 
-const ABI = [...escrow1v1Abi, ...erc20MinimalAbi];
+// `transfer` del USDC (el barrido de la banca): no está en el ABI mínimo.
+const TRANSFER = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
+const ABI = [...escrow1v1Abi, ...erc20MinimalAbi, ...TRANSFER];
 const REVERTS = parseAbi([
   "error Error(string message)",
   "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
@@ -159,6 +161,8 @@ export async function fakeRpc1v1(chainIdHex: string, state: Fake1v1State): Promi
         owed = 0n;
       } else if (m.functionName === "mint") {
         balance += m.args[1] as bigint;
+      } else if (m.functionName === "transfer") {
+        balance -= m.args[1] as bigint;
       }
     }
     return { allowance, balance, owed, matches, approved };
@@ -183,6 +187,9 @@ export async function fakeRpc1v1(chainIdHex: string, state: Fake1v1State): Promi
       return null;
     }
     if (fn === "withdraw") return v.owed > 0n ? null : "nothing owed";
+    if (fn === "transfer") {
+      return v.balance >= (args[1] as bigint) ? null : "ERC20: transfer amount exceeds balance";
+    }
     return null;
   }
 
@@ -275,6 +282,10 @@ export async function fakeRpc1v1(chainIdHex: string, state: Fake1v1State): Promi
               case "approve":
               case "mint":
                 return enc(functionName === "approve" ? true : undefined);
+              case "transfer": {
+                const why = revertReason(functionName, args, (from ?? ZERO) as Hex, tag);
+                return why ? revert(why) : enc(true);
+              }
               case "open":
               case "join":
               case "withdraw": {
