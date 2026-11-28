@@ -173,3 +173,18 @@ test("summarizeMatch: una mesa de plata dice qué pasó con la plata", () => {
   const waiting = summarizeMatch({ ...paid, status: "waiting", yourScore: 5 }, WEB);
   assert.match(waiting, /no rival within an hour, the stake is refunded/i);
 });
+
+test("summarizeMatch: cuenta el barrido de antes de jugar, o por qué falló", () => {
+  const paidBase = { ...base, stake: 1 };
+  const swept = summarizeMatch(
+    { ...paidBase, bankroll: { balance: "60000000", swept: { amount: "15000000", to: "0xab" } } },
+    WEB,
+  );
+  assert.match(swept, /Swept 15 USDC to 0xab before playing/);
+  const failed = summarizeMatch(
+    { ...paidBase, bankroll: { balance: "75000000", sweepError: "USDC sweep failed: reverted" } },
+    WEB,
+  );
+  assert.match(failed, /sweep before playing failed/);
+  assert.match(failed, /played anyway/);
+});

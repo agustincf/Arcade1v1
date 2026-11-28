@@ -15,6 +15,8 @@ import {
   playAndSubmitTool,
   playPaidTool,
   resumePaidTool,
+  sweep1v1Tool,
+  whoamiTool,
   withdraw1v1Tool,
 } from "../src/tools";
 import { fakeRpc1v1, type FakeRpc1v1 } from "../../../packages/agent-sdk/test/fake-rpc-1v1";
@@ -23,6 +25,7 @@ import {
   ARB,
   ESCROW,
   FakePaidArbiter,
+  HUMAN,
   UNITS,
   USDC,
   paidView,
@@ -31,7 +34,9 @@ import {
 const rpcs: FakeRpc1v1[] = [];
 after(() => rpcs.forEach((r) => r.close()));
 
-async function setup(opts: { maxStake?: number; rpcUrl?: string } = {}) {
+async function setup(
+  opts: { maxStake?: number; rpcUrl?: string; bank?: Record<string, unknown> } = {},
+) {
   const rpc = await fakeRpc1v1("0x7a69", {
     escrow: ESCROW,
     usdc: USDC,
@@ -45,9 +50,15 @@ async function setup(opts: { maxStake?: number; rpcUrl?: string } = {}) {
   const agent = createAgent({
     client: fake,
     privateKey: AGENT_KEY,
-    paid1v1: { rpcUrl: opts.rpcUrl ?? rpc.url, escrow: ESCROW, chainId: 31337, maxStake },
+    paid1v1: {
+      rpcUrl: opts.rpcUrl ?? rpc.url,
+      escrow: ESCROW,
+      chainId: 31337,
+      maxStake,
+      ...opts.bank,
+    },
   });
-  return { rpc, fake, agent, paid: { maxStake } };
+  return { rpc, fake, agent, paid: { maxStake, ...opts.bank } };
 }
 
 test("play_paid sin configuración falla cerrado y nombra las variables", async () => {
@@ -205,4 +216,59 @@ test("si la que espera cortó pero la primera entregó, no queda nada pendiente"
   const third = await playPaidTool(agent, ledger, "racing", 1, { maxStake: 2 });
   assert.notEqual(third.resumed, true);
   assert.ok(fake.matchmakes.length > before, "la tercera llamada empareja");
+});
+
+// ---- La banca: sweep_1v1, el barrido en play_paid y whoami --------------------
+
+const BANK = { floor: 20, sweepTo: HUMAN, sweepAbove: 60 };
+
+test("sweep_1v1 manda el excedente y devuelve montos como texto", async () => {
+  const { agent, rpc, paid } = await setup({ bank: BANK });
+  const r = await sweep1v1Tool(agent, paid);
+  assert.equal(r.amount, "40000000"); // 100 − 60
+  assert.equal(r.to, HUMAN.toLowerCase());
+  assert.ok(r.txHash);
+  assert.deepEqual(
+    rpc.broadcasts.map((b) => b.functionName),
+    ["transfer"],
+  );
+});
+
+test("sweep_1v1 sin barrido configurado nombra las variables", async () => {
+  const { agent, rpc, paid } = await setup();
+  await assert.rejects(sweep1v1Tool(agent, paid), /ARCADE_1V1_SWEEP_TO/);
+  await assert.rejects(sweep1v1Tool(agent, undefined), /paid 1v1 tables are off/);
+  assert.deepEqual(rpc.broadcasts, []);
+});
+
+test("sweep_1v1 no le muestra la URL del RPC al modelo", async () => {
+  const { agent, paid } = await setup({ rpcUrl: "http://127.0.0.1:9/v2/SECRETKEY123", bank: BANK });
+  await assert.rejects(
+    sweep1v1Tool(agent, paid),
+    (e: Error) => !e.message.includes("SECRETKEY123") && !/https?:\/\//.test(e.message),
+  );
+});
+
+test("play_paid con barrido devuelve la banca como texto", async () => {
+  const { agent, rpc, paid } = await setup({ bank: BANK });
+  const r = await playPaidTool(agent, createPaidLedger(), "racing", 1, paid);
+  assert.deepEqual(
+    rpc.broadcasts.map((b) => b.functionName),
+    ["transfer", "approve", "open"],
+  );
+  assert.equal(r.bankroll?.balance, "60000000");
+  assert.equal(r.bankroll?.floor, "20000000");
+  assert.equal(r.bankroll?.swept?.amount, "40000000");
+  assert.doesNotThrow(() => JSON.stringify(r), "el resultado se puede mandar como JSON");
+});
+
+test("whoami muestra el piso y el barrido configurados", async () => {
+  const { agent, paid } = await setup({ bank: BANK });
+  const client = { rating: async () => ({}) } as unknown as Parameters<typeof whoamiTool>[1];
+  const w = await whoamiTool(agent, client, { fixedWallet: true, paid1v1: paid });
+  assert.equal(w.paid1v1?.floor, "20000000");
+  assert.equal(w.paid1v1?.sweepTo, HUMAN.toLowerCase());
+  assert.equal(w.paid1v1?.sweepAbove, "60000000");
+  assert.match(w.summary, /floor 20 USDC/);
+  assert.match(w.summary, /above 60 USDC goes to/);
 });

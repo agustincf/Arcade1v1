@@ -52,11 +52,30 @@ function moneyLines(v: MatchView): string[] {
   return out;
 }
 
+/** El barrido de la banca de antes de jugar (montos en micro-USDC como texto). */
+interface BankrollSummary {
+  balance?: string;
+  swept?: { amount: string; to: string };
+  sweepError?: string;
+}
+
 /** Una partida 1v1 en una o dos frases, desde el lado de quien consulta. */
-export function summarizeMatch(v: MatchView, web: string | undefined): string {
+export function summarizeMatch(
+  v: MatchView & { bankroll?: BankrollSummary },
+  web: string | undefined,
+): string {
   const head = `${v.game} match ${v.matchId}`;
   const decided = v.status === "settled" || v.status === "draw";
   const parts: string[] = [];
+  if (v.bankroll?.swept) {
+    parts.push(
+      `Swept ${Number(v.bankroll.swept.amount) / 1e6} USDC to ${v.bankroll.swept.to} before playing.`,
+    );
+  } else if (v.bankroll?.sweepError) {
+    parts.push(
+      `The sweep before playing failed (the match was played anyway): ${v.bankroll.sweepError}.`,
+    );
+  }
 
   const verdict = decided ? verdictOf(v, head) : undefined;
   if (verdict) {

@@ -22,6 +22,7 @@ import {
   createPaidLedger,
   playPaidTool,
   resumePaidTool,
+  sweep1v1Tool,
   withdraw1v1Tool,
   mintTestUsdcTool,
   type Paid1v1Money,
@@ -208,6 +209,22 @@ export function buildServer(deps: {
   );
 
   server.registerTool(
+    "sweep_1v1",
+    {
+      title: "Sweep winnings to the owner's wallet",
+      description:
+        "Money tables: sends the USDC this server's wallet holds above ARCADE_1V1_SWEEP_ABOVE to " +
+        "the owner's wallet the operator set in ARCADE_1V1_SWEEP_TO (nobody else can choose the " +
+        "destination; this tool takes no parameters). play_paid already does it before each " +
+        "paid match; with nothing above the cap it sends no transaction. Returns `amount` " +
+        "(micro-USDC, as a string), `to` and `txHash` when it sent one.",
+      annotations: { ...PLAY, destructiveHint: false, idempotentHint: true },
+      inputSchema: {},
+    },
+    async () => ok(await sweep1v1Tool(agent, paid1v1)),
+  );
+
+  server.registerTool(
     "mint_test_usdc",
     {
       title: "Mint test USDC (testnet only)",
@@ -249,7 +266,7 @@ export function buildServer(deps: {
       const w = await whoamiTool(agent, client, {
         webUrl,
         fixedWallet,
-        paid1v1Enabled: paid1v1 !== undefined,
+        paid1v1,
       });
       return ok(w, w.summary);
     },

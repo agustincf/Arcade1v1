@@ -174,3 +174,73 @@ test("ARCADE_1V1_* con valores inválidos no arranca y no repite el valor", () =
     );
   }
 });
+
+// ---- La banca: piso y barrido (ARCADE_1V1_FLOOR, _SWEEP_TO, _SWEEP_ABOVE) ----
+
+const OWNER = "0x" + "a1".repeat(20);
+const BANK = {
+  ARCADE_1V1_FLOOR: "20",
+  ARCADE_1V1_SWEEP_TO: OWNER,
+  ARCADE_1V1_SWEEP_ABOVE: "60",
+};
+
+test("ARCADE_1V1_FLOOR, _SWEEP_TO y _SWEEP_ABOVE pasan al paid1v1", () => {
+  const w = walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ...ONE_V_ONE, ...BANK });
+  assert.deepEqual(w.paid1v1, {
+    escrow: ONE_V_ONE.ARCADE_1V1_ESCROW_ADDRESS,
+    rpcUrl: ONE_V_ONE.ARCADE_1V1_RPC_URL,
+    chainId: 84532,
+    maxStake: 2,
+    floor: 20,
+    sweepTo: OWNER,
+    sweepAbove: 60,
+  });
+  const zero = walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ...ONE_V_ONE, ARCADE_1V1_FLOOR: "0" });
+  assert.equal(zero.paid1v1?.floor, 0, "un piso de 0 vale");
+});
+
+test("la banca vacía cuenta como ausente", () => {
+  const w = walletFromEnv({
+    ARCADE_PRIVATE_KEY: KEY,
+    ...ONE_V_ONE,
+    ARCADE_1V1_FLOOR: "",
+    ARCADE_1V1_SWEEP_TO: " ",
+    ARCADE_1V1_SWEEP_ABOVE: "",
+  });
+  assert.deepEqual(Object.keys(w.paid1v1!).sort(), ["chainId", "escrow", "maxStake", "rpcUrl"]);
+});
+
+test("la banca sin las cuatro ARCADE_1V1_* no arranca", () => {
+  assert.throws(
+    () => walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ARCADE_1V1_FLOOR: "20" }),
+    /need all four/,
+  );
+});
+
+test("la banca con valores inválidos no arranca y no repite el valor", () => {
+  const key = "0x" + "cd".repeat(32);
+  for (const [k, v, msg] of [
+    ["ARCADE_1V1_FLOOR", "-1", /ARCADE_1V1_FLOOR must be/],
+    ["ARCADE_1V1_FLOOR", "abc", /ARCADE_1V1_FLOOR must be/],
+    ["ARCADE_1V1_SWEEP_TO", key, /ARCADE_1V1_SWEEP_TO must be/],
+    ["ARCADE_1V1_SWEEP_TO", "0x" + "0".repeat(40), /ARCADE_1V1_SWEEP_TO must be/],
+    ["ARCADE_1V1_SWEEP_ABOVE", "1e3", /ARCADE_1V1_SWEEP_ABOVE must be/],
+  ] as const) {
+    assert.throws(
+      () => walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ...ONE_V_ONE, ...BANK, [k]: v }),
+      (e: Error) => msg.test(e.message) && !e.message.includes(key),
+      `${k}=${v}`,
+    );
+  }
+});
+
+test("ARCADE_1V1_SWEEP_TO y _SWEEP_ABOVE van juntas", () => {
+  assert.throws(
+    () => walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ...ONE_V_ONE, ARCADE_1V1_SWEEP_TO: OWNER }),
+    /go together/,
+  );
+  assert.throws(
+    () => walletFromEnv({ ARCADE_PRIVATE_KEY: KEY, ...ONE_V_ONE, ARCADE_1V1_SWEEP_ABOVE: "60" }),
+    /go together/,
+  );
+});

@@ -51,7 +51,14 @@ async function main() {
     webUrl: webUrlFor(arbiterUrl, process.env.ARCADE_WEB_URL),
     fixedWallet: wallet.privateKey !== undefined,
     // El tope por mesa del 1v1 también lo hacen cumplir las herramientas.
-    paid1v1: wallet.paid1v1 ? { maxStake: wallet.paid1v1.maxStake } : undefined,
+    paid1v1: wallet.paid1v1
+      ? {
+          maxStake: wallet.paid1v1.maxStake,
+          floor: wallet.paid1v1.floor,
+          sweepTo: wallet.paid1v1.sweepTo,
+          sweepAbove: wallet.paid1v1.sweepAbove,
+        }
+      : undefined,
   });
   await server.connect(new StdioServerTransport());
 }
