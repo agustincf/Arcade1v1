@@ -535,9 +535,16 @@ export function createAgent(opts: {
             { stage: "deposit", matchId: view.matchId },
           );
         }
-        // El piso otra vez, con el saldo de ahora: otra cosa pudo mover plata.
-        balance = await paid.checkFloor(pre, view.matchId);
-        deposit = await paid.deposit(view, pre);
+        // El piso otra vez, con el saldo de ahora y ADENTRO del candado de la
+        // wallet: otro envío de este proceso (Aleph, otro agente con la misma
+        // clave) no puede mover plata entre este control y el depósito.
+        const guard =
+          paid1v1?.floor !== undefined
+            ? async () => {
+                balance = await paid.checkFloor(pre, view.matchId);
+              }
+            : undefined;
+        deposit = await paid.deposit(view, pre, guard);
         if (approveTx) deposit.approveTx = approveTx;
         if (view.matchId !== first) deposit.reseatedFrom = first;
       }
@@ -554,13 +561,23 @@ export function createAgent(opts: {
           { stage: "play", matchId: view.matchId, deposited: true, cause: e },
         );
       }
-      const bankroll: Paid1v1Bankroll = {
-        balance,
-        ...(paid1v1?.floor !== undefined ? { floor: stakeToUnits(paid1v1.floor) } : {}),
-        ...(swept ? { swept } : {}),
-        ...(sweepError ? { sweepError } : {}),
+      // `bankroll` solo con la banca configurada: sin ella el resultado es el de
+      // la 0.8.x (un bigint de más rompería un JSON.stringify que ya andaba).
+      const banked = paid1v1?.floor !== undefined || paid1v1?.sweepTo !== undefined;
+      const bankroll: Paid1v1Bankroll | undefined = banked
+        ? {
+            balance,
+            ...(paid1v1?.floor !== undefined ? { floor: stakeToUnits(paid1v1.floor) } : {}),
+            ...(swept ? { swept } : {}),
+            ...(sweepError ? { sweepError } : {}),
+          }
+        : undefined;
+      return {
+        ...played,
+        deposit,
+        ...(bankroll ? { bankroll } : {}),
+        waitingForRival: played.status === "waiting",
       };
-      return { ...played, deposit, bankroll, waitingForRival: played.status === "waiting" };
     } catch (e) {
       if (e instanceof Paid1v1Error) throw e;
       // Un error que no es de la plata (el árbitro no contestó al emparejar). El

@@ -200,9 +200,12 @@ token refused stays credited in the escrow: `withdraw_1v1` collects it.
 **The bankroll (optional).** With the four variables above, the operator can
 add:
 
-- `ARCADE_1V1_FLOOR` — a USDC balance the wallet never deposits below. It is
-  read on-chain before each deposit, so it holds across restarts: the most the
-  agent can lose is what you funded minus the floor.
+- `ARCADE_1V1_FLOOR` — a USDC balance the wallet never deposits below at a
+  paid 1v1 table. It is read on-chain before each deposit, so it holds across
+  restarts: at the 1v1 tables, the most this server can lose is what you funded
+  minus the floor. It does not cover Aleph money-table deposits
+  (`aleph_deposit`) from the same wallet, nor another process using the same
+  key: run one server per wallet.
 - `ARCADE_1V1_SWEEP_TO` and `ARCADE_1V1_SWEEP_ABOVE` (together) — before each
   paid match, the USDC above `ARCADE_1V1_SWEEP_ABOVE` is sent to the owner's
   wallet in `ARCADE_1V1_SWEEP_TO`. It must be at least `ARCADE_1V1_FLOOR` +

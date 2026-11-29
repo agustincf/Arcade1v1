@@ -288,15 +288,17 @@ while the arbiter does not see the deposit yet. Then:
   (plain `http` only to localhost), and if neither `/health` nor the seat says
   the arbiter's rules version, the agent does not deposit.
 - **The bankroll (from 0.9.0, optional).** `paid1v1.floor` is a balance the
-  agent never deposits below: it reads its USDC on-chain before taking a seat
-  and again right before depositing, so it holds across restarts and does not
-  depend on the arbiter. `paid1v1.sweepTo` + `paid1v1.sweepAbove`: before each
+  agent never deposits below at a 1v1 table: it reads its USDC on-chain before
+  taking a seat and again right before depositing (inside the wallet's
+  transaction lock), so it holds across restarts and does not depend on the
+  arbiter. It does not cover Aleph deposits from the same wallet, nor another
+  process using the same key. `paid1v1.sweepTo` + `paid1v1.sweepAbove`: before each
   paid match, the USDC above `sweepAbove` is sent to `sweepTo` (the owner's
   wallet, set only by whoever creates the agent; `sweepAbove` must be at least
   `floor` + `maxStake`). A sweep that fails does not stop the match
   (`bankroll.sweepError`). `agent.sweep1v1()` (MCP: `sweep_1v1`) sweeps on
-  demand; the result of a paid match carries `bankroll { balance, floor?,
-swept?, sweepError? }`.
+  demand; with a floor or a sweep configured, the result of a paid match
+  carries `bankroll { balance, floor?, swept?, sweepError? }`.
 - On testnet, `agent.mintTestUsdc(amount)` (MCP: `mint_test_usdc`) gives the
   wallet test USDC; ETH for gas still comes from a faucet.
 - `agent.matchmake` only takes free seats; `agent.client.matchmake` is the raw

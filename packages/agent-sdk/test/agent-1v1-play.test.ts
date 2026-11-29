@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import type { Hex } from "viem";
 import { createAgent } from "../src/agent.ts";
 import { Paid1v1Error } from "../src/paid1v1.ts";
+import { txLockFor } from "../src/tx-lock.ts";
 import { fakeRpc1v1, type Fake1v1State, type FakeRpc1v1 } from "./fake-rpc-1v1.ts";
 import {
   AGENT_KEY,
@@ -483,4 +484,42 @@ test("sweep1v1 a mano", async () => {
   const bare = await setup({ usdcBalance: 75n * UNITS });
   await assert.rejects(bare.agent.sweep1v1(), /sweepTo/);
   assert.deepEqual(fns(bare.rpc), []);
+});
+
+test("el piso se vuelve a mirar adentro del candado de la wallet", async () => {
+  const { rpc, fake, agent } = await setup({ usdcBalance: 22n * UNITS }, { floor: 20 });
+  const v = await paidView("p1", NOW);
+  fake.script = [v];
+  let asks = 0;
+  fake.onMatchmake = () => {
+    if (++asks !== 2) return;
+    // Otro envío de la MISMA wallet en este proceso (un depósito de Aleph, otro
+    // agente con la misma clave) toma el candado justo antes del depósito y
+    // mueve 1,5 USDC: el depósito tiene que verlo.
+    void txLockFor(ME)(async () => {
+      await new Promise((r) => setTimeout(r, 100));
+      rpc.state.usdcBalance = 20_500_000n;
+    });
+  };
+  await assert.rejects(
+    agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE }),
+    (e) => {
+      assert.ok(e instanceof Paid1v1Error);
+      assert.equal(e.stage, "deposit");
+      assert.equal(e.matchId, v.matchId);
+      assert.equal(e.deposited, false);
+      assert.match(e.message, /paid1v1\.floor/);
+      return true;
+    },
+  );
+  assert.deepEqual(fns(rpc), ["approve"], "no se mandó el open");
+});
+
+test("sin banca configurada, el resultado es el de la 0.8.x", async () => {
+  const { fake, agent } = await setup();
+  fake.script = [await paidView("p1", NOW)];
+  const r = await agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE });
+  assert.equal(r.deposit?.step, "open");
+  assert.equal("bankroll" in r, false, "sin floor ni sweep no hay bankroll");
+  assert.doesNotThrow(() => JSON.stringify(r), "sigue pasando por JSON");
 });

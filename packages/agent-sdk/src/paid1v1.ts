@@ -455,8 +455,12 @@ export function createPaid1v1(d: {
     abi: typeof escrow1v1Abi | typeof erc20MinimalAbi | typeof transferAbi,
     functionName: string,
     args: readonly unknown[],
+    /** Un último control ADENTRO del candado, justo antes de simular: lo que
+     *  revisa no lo puede cambiar otro envío de esta misma wallet en el medio. */
+    guard?: () => Promise<void>,
   ): Promise<Hex> {
     return txLock(async () => {
+      if (guard) await guard();
       const params = { address, abi, functionName, args, account } as never;
       const { request } = await pub.simulateContract(params);
       const gas = await pub.estimateContractGas(params);
@@ -502,7 +506,12 @@ export function createPaid1v1(d: {
     }
   }
 
-  async function deposit(view: MatchView, pre: Preflight): Promise<Paid1v1Deposit> {
+  async function deposit(
+    view: MatchView,
+    pre: Preflight,
+    /** El control del piso, que corre adentro del candado de la wallet. */
+    guard?: () => Promise<void>,
+  ): Promise<Paid1v1Deposit> {
     const role = view.role as "p1" | "p2";
     const already = async () => (await depositedRole(view.matchId).catch(() => null)) === role;
     if (await already()) return { step: "already", role };
@@ -519,8 +528,10 @@ export function createPaid1v1(d: {
         : [view.matchId, view.seatSig];
     let txHash: Hex;
     try {
-      txHash = await send(escrow, escrow1v1Abi, fn, args);
+      txHash = await send(escrow, escrow1v1Abi, fn, args, guard);
     } catch (e) {
+      // El control de antes de mandar dijo que no: no se transmitió nada.
+      if (e instanceof Paid1v1Error) throw e;
       // Se transmitió y no se pudo confirmar: se mira la cadena un rato. Si
       // entra, quedó hecho; si no, NO es "no pasó nada" (puede entrar todavía).
       if (e instanceof BroadcastUnconfirmedError) {

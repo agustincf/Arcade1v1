@@ -23,10 +23,13 @@ Sin cambios en el árbitro ni en el contrato.
 
 - **Piso de saldo** (`paid1v1.floor`, `ARCADE_1V1_FLOOR` en el MCP). El agente
   nunca deposita si eso deja su wallet con menos de ese USDC. Se lee de la
-  cadena en la revisión previa y otra vez justo antes del depósito, así que no
-  depende de la memoria del proceso (el MCP se reinicia seguido) ni del árbitro.
-  Lo más que puede perder es lo que se puso menos el piso; al tocarlo se frena
-  hasta que el dueño recarga.
+  cadena en la revisión previa y otra vez justo antes del depósito (adentro del
+  candado de transacciones de la wallet, para que otro envío de este proceso no
+  se cuele en el medio), así que no depende de la memoria del proceso (el MCP
+  se reinicia seguido) ni del árbitro. En las mesas 1v1, lo más que puede
+  perder es lo que se puso menos el piso; al tocarlo se frena hasta que el
+  dueño recarga. No cubre los depósitos de Aleph desde la misma wallet ni otro
+  proceso con la misma clave.
 - **Barrido a la wallet del dueño** (`paid1v1.sweepTo` + `paid1v1.sweepAbove`,
   `ARCADE_1V1_SWEEP_TO` + `ARCADE_1V1_SWEEP_ABOVE`). Antes de cada partida de
   plata, el USDC que pase del tope se manda a esa wallet con un `transfer`. Si
@@ -34,8 +37,9 @@ Sin cambios en el árbitro ni en el contrato.
   (`bankroll.sweepError`): el piso sigue protegiendo.
 - **Barrido a mano:** `agent.sweep1v1()` y la herramienta del MCP `sweep_1v1`,
   sin parámetros.
-- **`bankroll` en el resultado de una partida de plata:** el saldo justo antes
-  de depositar, el piso y lo barrido. El MCP lo devuelve como texto y lo cuenta
+- **`bankroll` en el resultado de una partida de plata**, solo con piso o
+  barrido configurados (sin ellos el resultado es el de la 0.8.x): el saldo
+  justo antes de depositar, el piso y lo barrido. El MCP lo devuelve como texto y lo cuenta
   en el resumen; `whoami` muestra el piso y el barrido configurados.
 
 ### Seguridad
