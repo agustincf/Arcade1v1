@@ -100,7 +100,7 @@ test("otra red con partidas abiertas: frena, avisa una vez con cuáles, y abre c
 test("árbitro: paidOpen cuenta las mesas de plata abiertas; durante el cambio no abre mesas de plata y la gratis sigue", async () => {
   ns.resetNetworkSwitchForTest();
   await escrowVerified();
-  const v = await matchmake("2048", 1, A);
+  const v = await matchmake("flappy", 1, A);
   assert.ok(openPaidMatches().includes(v.matchId), "la mesa esperando rival cuenta");
   const h = healthBody();
   assert.equal(h.escrow, "ok");
@@ -109,8 +109,8 @@ test("árbitro: paidOpen cuenta las mesas de plata abiertas; durante el cambio n
 
   const t = deps(VIEJA, () => ["0xviejo"]);
   await ns.reviewNetworkSwitch(t.d);
-  await assert.rejects(matchmake("2048", 2, B), /previous network/);
-  const free = await matchmake("2048", 0, B);
+  await assert.rejects(matchmake("flappy", 2, B), /previous network/);
+  const free = await matchmake("flappy", 0, B);
   assert.equal(free.stake, 0);
   const h2 = healthBody();
   assert.equal(h2.escrow, "blocked");
@@ -119,7 +119,7 @@ test("árbitro: paidOpen cuenta las mesas de plata abiertas; durante el cambio n
   t.d.openPaid = () => [];
   await ns.reviewNetworkSwitch(t.d);
   assert.equal(healthBody().escrow, "ok");
-  const pagada = await matchmake("2048", 2, B);
+  const pagada = await matchmake("flappy", 2, B);
   assert.equal(pagada.stake, 2);
 });
 
