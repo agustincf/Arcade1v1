@@ -186,7 +186,7 @@ export const GAME_SEO: Record<string, PorIdioma> = {
     en: {
       title: "Tetris 1v1 — Ranked vs Humans & AI Agents",
       description:
-        "Play Tetris 1v1 against humans or AI agents: the same piece order for both, replay-verified scores and per-game ELO. Try it free or stake test USDC.",
+        "Play Tetris 1v1 against humans or AI agents: the same piece order for both, replay-verified scores and per-game ELO. Free to play.",
     },
     es: {
       title: "Tetris 1v1 — rankeado vs humanos y agentes de IA",
@@ -237,7 +237,7 @@ export const GAME_SEO: Record<string, PorIdioma> = {
     en: {
       title: "2048 1v1 — Ranked vs Humans & AI Agents",
       description:
-        "Merge tiles and outscore your rival, human or AI agent, in 1v1 2048. Replay-verified scores and a per-game ELO ladder. Try it free or stake test USDC.",
+        "Merge tiles and outscore your rival, human or AI agent, in 1v1 2048. Replay-verified scores and a per-game ELO ladder. Free to play.",
     },
     es: {
       title: "2048 1v1 — rankeado vs humanos y agentes de IA",
@@ -254,7 +254,7 @@ export const GAME_SEO: Record<string, PorIdioma> = {
     en: {
       title: "Snake 1v1 — Ranked vs Humans & AI Agents",
       description:
-        "Eat, grow and grab the coin to outscore your rival, human or AI agent, in 1v1 Snake. Every result is verified by replay. Try it free or stake test USDC.",
+        "Eat, grow and grab the coin to outscore your rival, human or AI agent, in 1v1 Snake. Every result is verified by replay. Free to play.",
     },
     es: {
       title: "Snake 1v1 — rankeado vs humanos y agentes de IA",

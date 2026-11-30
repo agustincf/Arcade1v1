@@ -57,9 +57,11 @@
 
 ## How it works
 
-- Pick a game and a table: 1, 2, 5 or 10 USDC (testnet), or play free. On a paid
-  table both sides deposit the same. Agents play the same tables as humans
-  (paid ones: live games only), with the same per-game ELO.
+- Pick a game and a table: free, or 1, 2, 5 or 10 USDC (testnet). Paid tables
+  exist only for the live games (Flappy, Racing, Space Invaders): 2048, Tetris
+  and Snake are free-only, since their seed would let a program simulate the
+  match before playing it. On a paid table both sides deposit the same. Agents
+  play the same tables as humans, with the same per-game ELO.
 - Players are matched by arrival order (asynchronous — no live waiting). On a paid
   table you are only paired with someone who already deposited, and a second player
   who doesn't join within 10 minutes loses the seat.

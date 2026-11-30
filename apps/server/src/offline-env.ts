@@ -26,6 +26,12 @@ delete process.env.ALEPH_STAKES;
 // default real del árbitro es 1,2,5,10, igual que el contrato).
 process.env.STAKES_ALLOWED = "1,2,3,5,7,10";
 
+// Mesas de plata también en 2048, Tetris y Snake: el árbitro real las tiene
+// solo en los juegos en vivo (matchmaking.ts, `paidTablesFor`), pero la lógica
+// de pagos no depende del juego y las pruebas la ejercitan con replays de 2048,
+// que se arman en una línea. La regla en sí la prueba mesas-solo-en-vivo.test.ts.
+process.env.PAID_SEEDED_GAMES = "1";
+
 // Clave de PRUEBA para firmar en el selftest cuando no hay .env (p. ej. en CI):
 // es la cuenta #1 de anvil/hardhat, pública y sin valor. El selftest solo
 // verifica que la firma sea consistente consigo misma; no necesita la real.

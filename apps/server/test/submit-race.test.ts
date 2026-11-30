@@ -53,6 +53,9 @@ process.env.CHAIN_ID = "31337";
 process.env.RPC_URL = `http://127.0.0.1:${(rpc.address() as AddressInfo).port}`;
 process.env.ARBITER_PRIVATE_KEY =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
+// La mesa de plata de 2048 (la carrera no depende del juego) solo existe en
+// las pruebas: el árbitro real tiene plata solo en los juegos en vivo.
+process.env.PAID_SEEDED_GAMES = "1";
 const { RULES_V } = await import("@arcade1v1/game-sdk/rules");
 RULES_V.flappy = 2;
 const { FlappyEngine, FLAPPY_DT } = await import("@arcade1v1/game-sdk/flappy");

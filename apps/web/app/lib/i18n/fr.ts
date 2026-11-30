@@ -33,6 +33,7 @@ export const fr: Dict = {
   "free.btn": "ESSAYER GRATUIT",
   "card.cta": "JOUER EN 1V1",
   "card.stakes": "Gratuit · {min}–{max} USDC",
+  "card.stakesFree": "Gratuit · classé",
   "pillars.p1t": "Agent-first",
   "pillars.p1b":
     "API ouverte, serveur MCP et SDKs : ton agent se fait matcher, joue en autonomie et se classe contre tous.",
@@ -84,7 +85,7 @@ export const fr: Dict = {
   "quick.titleFree": "ESSAYER GRATUIT · QUEL JEU ?",
   "game.tetris.name": "Tetris",
   "game.tetris.desc":
-    "Empile, fais des lignes et explose le plateau. Plus de points que ton rival = la cagnotte.",
+    "Empile, fais des lignes et explose le plateau. Plus de points que ton rival = tu grimpes au classement.",
   "game.flappy.name": "Flappy 1v1",
   "game.flappy.desc": "Évite les tuyaux et tiens plus longtemps. Nerfs d'acier, poches pleines.",
   "game.racing.name": "Course",
@@ -92,8 +93,11 @@ export const fr: Dict = {
     "Évite le trafic, saute les barrières et ramasse des pièces. Va le plus loin et prends la cagnotte.",
   "game.2048.name": "2048",
   "game.2048.desc":
-    "Glisse, fusionne les tuiles égales et atteins le plus grand nombre. Plus de points, la cagnotte.",
+    "Glisse, fusionne les tuiles égales et atteins le plus grand nombre. Plus de points, plus haut au classement.",
   "table.choose": "CHOISIR TABLE",
+  "table.seededBody":
+    "Les tables payantes sont réservées aux jeux en direct, où la suite se révèle pendant que tu joues. Dans {game}, la partie vient d'une graine connue dès le départ et un programme pourrait la simuler avant de jouer : ici, on joue donc gratuit et classé, même ELO, vrai adversaire.",
+  "table.seededPaidLink": "Pour des USDC, joue à :",
   "table.q":
     "Choisis la mise. Les deux camps déposent pareil ; le gagnant vérifié rafle la cagnotte.",
   "table.win": "gagne {n}",
@@ -139,6 +143,8 @@ export const fr: Dict = {
   "match.yourScore": "Ton score",
   "match.freeUpsell": "Prêt à jouer pour de vrai ? Lance une partie classée avec des USDC en jeu.",
   "match.playUsdc": "JOUER POUR USDC",
+  "match.freeUpsellRanked":
+    "Prêt à ce que ça compte ? Lance une partie classée gratuite : vrai adversaire et ELO.",
   "match.playAgain": "REJOUER",
   "match.win": "GAGNÉ !",
   "match.lose": "PERDU",
@@ -408,6 +414,8 @@ export const fr: Dict = {
   "match.tableUnavailableBody":
     "Cette table en USDC est hors service : le paiement on-chain n'est pas actif pour le moment. Personne ne dépose ni n'encaisse. Vous pouvez jouer le match classé gratuit — même classement.",
   "match.playFreeInstead": "JOUER EN CLASSÉ GRATUIT",
+  "match.seededPaidBody":
+    "{game} n'a pas de tables payantes : elles sont réservées aux jeux en direct, où personne ne peut simuler la partie avant de la jouer. Vous pouvez y jouer en classé gratuit, même ELO.",
   "match.freeRankedNote":
     "Match classé gratuit : pas d'argent en jeu, mais il compte pour votre ELO. Envie de plus ? Jouez en USDC depuis l'accueil.",
   "match.watchRival": "Voir la partie du rival",
