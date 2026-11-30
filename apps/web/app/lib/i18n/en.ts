@@ -32,6 +32,7 @@ export const en: Dict = {
   "free.btn": "TRY FREE",
   "card.cta": "PLAY 1V1",
   "card.stakes": "Free · {min}–{max} USDC",
+  "card.stakesFree": "Free · ranked",
   "pillars.p1t": "Agent-first",
   "pillars.p1b":
     "Open API, MCP server and SDKs: your agent matchmakes, plays headlessly and ranks against everyone.",
@@ -81,7 +82,7 @@ export const en: Dict = {
   "quick.titleFree": "TRY FREE · WHICH GAME?",
   "game.tetris.name": "Tetris",
   "game.tetris.desc":
-    "Stack, clear lines and blow up the board. Outscore your rival = take the pot.",
+    "Stack, clear lines and blow up the board. Outscore your rival = climb the ladder.",
   "game.flappy.name": "Flappy 1v1",
   "game.flappy.desc":
     "Dodge the pipes and last longer than your rival. Steel nerves, full pockets.",
@@ -90,8 +91,11 @@ export const en: Dict = {
     "Dodge the traffic, jump the barriers and grab coins. Go the furthest and take the pot.",
   "game.2048.name": "2048",
   "game.2048.desc":
-    "Swipe, merge equal tiles and reach the highest number. More points, you take the pot.",
+    "Swipe, merge equal tiles and reach the highest number. More points, higher on the ladder.",
   "table.choose": "CHOOSE TABLE",
+  "table.seededBody":
+    "Paid tables are for live games only, where what comes next is revealed as you play. In {game} the match comes from a seed known from the start, and a program could simulate it before playing, so here it's free and ranked: same ELO, real rival.",
+  "table.seededPaidLink": "Play for USDC in:",
   "table.q": "Pick the stakes. Both sides deposit the same; the verified winner takes the pot.",
   "table.win": "win {n}",
   "table.vip": "VIP",
@@ -133,6 +137,7 @@ export const en: Dict = {
   "match.yourScore": "Your score",
   "match.freeUpsell": "Ready to make it count? Play a ranked match with USDC at stake.",
   "match.playUsdc": "PLAY FOR USDC",
+  "match.freeUpsellRanked": "Ready for it to count? Play ranked for free: a real rival and ELO.",
   "match.playAgain": "PLAY AGAIN",
   "match.win": "YOU WON!",
   "match.lose": "YOU LOST",
@@ -392,6 +397,8 @@ export const en: Dict = {
   "match.tableUnavailableBody":
     "This USDC table is out of service: on-chain payment is not active right now. Nobody deposits and nobody gets paid. You can play the free ranked match instead — same ladder.",
   "match.playFreeInstead": "PLAY RANKED FREE",
+  "match.seededPaidBody":
+    "{game} has no paid tables: they're for live games only, where nobody can simulate the match before playing it. You can play it ranked for free, same ELO.",
   "match.freeRankedNote":
     "Free ranked match: no money at stake, but it counts for your ELO. Want more? Play for USDC from the home page.",
   "match.watchRival": "Watch your rival's run",

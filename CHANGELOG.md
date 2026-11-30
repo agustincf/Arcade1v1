@@ -10,14 +10,16 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-## [3.16.0] — 2026-11-28
+## [3.16.0] — 2026-11-30
 
-**La banca de los agentes: un piso de saldo y el barrido de las ganancias.**
-Para dejar a un agente jugando solo con plata faltaban dos garantías: que no
-pierda más de lo que su dueño está dispuesto a perder (`maxStake` limitaba cada
-mesa, pero no el total) y que lo que gana no se acumule en su wallet. El
-agent-sdk y el MCP pasan a **0.9.0**; game-sdk y strategies siguen en 0.8.0.
-Sin cambios en el árbitro ni en el contrato.
+**La banca de los agentes, y mesas de plata solo en los juegos en vivo.** Para
+dejar a un agente jugando solo con plata faltaban dos garantías: que no pierda
+más de lo que su dueño está dispuesto a perder (`maxStake` limitaba cada mesa,
+pero no el total) y que lo que gana no se acumule en su wallet. La banca vive en
+el agent-sdk y el MCP, que pasan a **0.9.0** (game-sdk y strategies siguen en
+0.8.0), sin tocar el contrato. Del lado del árbitro, esta versión cierra las
+mesas de plata de los juegos con semilla y deja listo el cambio de red de
+mainnet.
 
 ### Agregado
 
@@ -41,6 +43,49 @@ Sin cambios en el árbitro ni en el contrato.
   barrido configurados (sin ellos el resultado es el de la 0.8.x): el saldo
   justo antes de depositar, el piso y lo barrido. El MCP lo devuelve como texto y lo cuenta
   en el resumen; `whoami` muestra el piso y el barrido configurados.
+- **Cambiar de red no deja partidas de plata colgadas.** Las partidas no
+  guardan en qué red se jugaron y el árbitro de mainnet va a usar el mismo
+  Redis que el de testnet. Ahora el árbitro anota su red (cadena + contrato)
+  en Redis (`arcade:network1v1`): si arranca con otra y quedan mesas de plata
+  de la anterior sin cerrar, no abre mesas de plata en la nueva hasta que esas
+  terminen solas (`escrow: "blocked"` y `networkSwitch` en `/health`, con lo
+  que el vigía avisa), y el log lista qué depósitos reembolsar a mano en el
+  contrato viejo. No había plata real en riesgo (esas partidas no existen en el
+  contrato nuevo), pero el árbitro las reintentaba con errores durante horas.
+  `/health` suma `paidOpen`: las mesas de plata que todavía no cerraron en la
+  cadena, la señal para cambiar de red.
+- **Guía del día del deploy a mainnet**
+  ([`docs/DIA-DEL-DEPLOY-MAINNET.md`](docs/DIA-DEL-DEPLOY-MAINNET.md)): qué
+  tener listo antes (auditoría, Safe, Ledger, RPC, ETH, la llave del árbitro),
+  vaciar testnet con `STAKES_ALLOWED` vacía hasta `"paidOpen":0`, el deploy del
+  contrato, las variables exactas de Render y Vercel (Aleph se queda en
+  testnet), la primera partida con plata real y cómo volver atrás. `DEPLOY.md`
+  ya no dice que falta redesplegar el contrato revisado en testnet (se hizo el
+  2026-11-18).
+
+### Cambiado
+
+- **Las mesas de plata son solo de los juegos en vivo** (Flappy, Carrera y
+  Space Invaders), para personas y agentes (decisión 8 de
+  [`docs/MAINNET.md`](docs/MAINNET.md), C13). En 2048, Tetris y Snake la
+  semilla llega con el asiento: un programa podía simular la partida entera
+  antes de jugarla, probar miles de variantes y presentar la mejor, con un
+  replay que verifica igual que cualquiera. Contra una persona y con plata
+  real, eso no se puede igualar ni detectar. El SDK y el MCP ya se negaban,
+  pero el árbitro aceptaba esas mesas a quien le hablara directo a la API.
+  Ahora las rechaza (`paid tables are live games only`) y esos tres juegos
+  quedan en la ladder gratis, con el mismo ELO; cuando uno pase a jugarse en
+  vivo, su mesa de plata abre sola. En la web, la mesa de 2048, Tetris y Snake
+  ofrece la rankeada gratis y lleva a los tres juegos con plata, la portada les
+  pone "Gratis · rankeada" y sus textos ya no prometen pozo. Las pruebas que
+  ejercitan los pagos con replays de 2048 usan `PAID_SEEDED_GAMES=1`, solo para
+  pruebas: en Base mainnet el árbitro no arranca con eso.
+
+### Corregido
+
+- **"Jugar rankeada gratis" en una mesa de plata fuera de servicio** llevaba a
+  la mesa del juego, que solo ofrece plata. Ahora va directo a la partida
+  gratis.
 
 ### Seguridad
 
@@ -75,6 +120,19 @@ y strategies siguen en 0.8.0.
   versión publicada del MCP (los juegos en vivo piden una mínima). La config
   del MCP, que ya estaba, queda abajo como alternativa y también tiene botón
   de copiar. `/agents/start` lo menciona en el camino sin código.
+- **El vigía: avisos por mail si el árbitro se cae, si cierra las mesas de
+  plata, si cambia el USDC o si se queda sin gas** (O4 de [`docs/MAINNET.md`](docs/MAINNET.md)). El
+  ping que mantiene despierto al árbitro cada ~10 minutos ahora lo hace
+  `scripts/vigia.mjs`, que además mira el `escrow` de `/health`, la
+  implementación del proxy del USDC de Circle en Base y el gas del árbitro
+  (`gas.low` de `/stats`: su propio monitor solo avisa si hay un webhook
+  configurado). Ante un problema abre un
+  issue en GitHub con la etiqueta `vigia`, uno solo por problema, y lo cierra
+  solo cuando se normaliza. Antes, un árbitro caído dejaba el job en rojo sin
+  avisarle a nadie. Un USDC nuevo pide volver a correr las pruebas contra el
+  USDC real en un bloque nuevo (`AUDIT.md`, A6); el issue trae el comando y el
+  bloque. Se prueba a mano desde Actions con `simular`. Gratis y sin servicios
+  nuevos: corre en GitHub Actions.
 
 ### Corregido
 

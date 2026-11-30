@@ -138,6 +138,10 @@ En un hosting de Node (ej. Render), apuntando a `apps/server`:
     y `RL_MAX` / `RL_MAX_EXPENSIVE` / `RL_MAX_LIVE` (rate limit global / de
     endpoints caros / de los compromisos de las partidas en vivo, default 60
     cada 10 s).
+  - `PAID_SEEDED_GAMES` **no va** en producción: abre mesas de plata en 2048,
+    Tetris y Snake, que el árbitro tiene solo en los juegos en vivo (con la
+    semilla en la mano, un programa simula la partida antes de jugarla). Es para
+    las pruebas; en Base mainnet el árbitro no arranca con eso.
   - `PERSIST_DEBOUNCE_MS` — cada cuánto, como mucho, se sube el estado a Redis
     (default 20 s). **Ojo con bajarlo:** cada escritura se paga en ancho de
     banda, del hosting y de Upstash (el plan Free trae 10 GB por mes). Las
@@ -272,6 +276,16 @@ está en `.house-wallet.json` (local, gitignoreado — el repo es público).
   ~10 min para que el Render gratuito no duerma (sin eso, el runner de la
   casa se para hasta la próxima visita). Si GitHub desactiva el cron por
   inactividad del repo (60 días), se rehabilita desde la pestaña Actions.
+  Desde 2026-11-28 el ping lo hace el **vigía** (`scripts/vigia.mjs`): si el
+  árbitro no responde, si cerró las mesas de plata (`escrow` de `/health`
+  distinto de `ok`), si Circle cambió la implementación del USDC en Base o si
+  el árbitro se está quedando sin gas (`gas.low` de `/stats`, aunque no haya
+  `GAS_ALERT_WEBHOOK_URL`),
+  abre un issue con la etiqueta `vigia` (te llega por mail) y lo cierra solo
+  cuando se normaliza. Para probar el aviso: Actions → keep-alive → Run
+  workflow con `simular` = `arbitro`, `escrow`, `usdc` o `gas` (la corrida siguiente,
+  sin simular, lo cierra). Local y sin tocar issues:
+  `node scripts/vigia.mjs --dry-run`.
 - **Verificar:** `curl -s "https://arcade1v1.onrender.com/agents?owner=<address>"`
   debe listar 15 agentes con `"house": true`, y el ranking de la web debe
   mostrar el chip CASA. Con `AGENTS_ENABLED=false` (la palanca de costo del
@@ -341,12 +355,22 @@ A diferencia de testnet, mainnet usa el **USDC real de Base**
       solo): desplegado en testnet el 2026-09-24.
 - [~] **`Escrow1v1` revisado en la pre-auditoría** (tope al vencimiento del
   resultado, presupuesto fijo de gas por pago, duración máxima, comisión
-  congelada): hecho en el código y listo para la auditoría
-  ([`packages/contracts/AUDIT.md`](packages/contracts/AUDIT.md)); falta el
-  redespliegue en testnet
-  ([runbook](docs/REDEPLOY-escrow1v1-preauditoria.md)) y la auditoría.
+  congelada): hecho en el código, listo para la auditoría
+  ([`packages/contracts/AUDIT.md`](packages/contracts/AUDIT.md)) y
+  redesplegado en testnet el 2026-11-18
+  ([runbook](docs/REDEPLOY-escrow1v1-preauditoria.md)); falta la auditoría.
 - [ ] **El resto de la lista** (la operación, la auditoría y lo legal):
       [`docs/MAINNET.md`](docs/MAINNET.md).
+
+**El día del deploy, en orden** (qué tener listo antes, vaciar testnet, el
+deploy, Render, Vercel, la primera partida con plata real y cómo volver atrás):
+[`docs/DIA-DEL-DEPLOY-MAINNET.md`](docs/DIA-DEL-DEPLOY-MAINNET.md).
+
+**Antes de cambiar de red, vaciá testnet**: `STAKES_ALLOWED` vacía en Render y
+esperá a que `/health` diga `"paidOpen":0`. Las partidas no guardan su red: si
+quedan mesas de plata abiertas al cambiar, el árbitro de la red nueva no abre
+las suyas hasta que esas terminen solas (hasta ~3 h), y los depósitos quedan
+para reembolsar a mano en el contrato viejo (`network-switch.ts`).
 
 **Desplegar** (firma una Ledger, sin claves en disco). Primero, en
 `packages/contracts/.env.mainnet`:
@@ -381,7 +405,9 @@ Al final relee el contrato desplegado y dice los pasos que siguen:
    `bash packages/contracts/deploy-base-mainnet.sh verificar <dirección>` tiene
    que decir `✓ [duenio] la dueña es la Safe`.
 2. **El árbitro** (Render): `CHAIN_ID=8453`, `ESCROW_ADDRESS` y el RPC de
-   mainnet; `curl -s https://<árbitro>/health` tiene que dar `"escrow":"ok"`.
+   mainnet (y borrar el `STAKES_ALLOWED` vacío del vaciado);
+   `curl -s https://<árbitro>/health` tiene que dar `"escrow":"ok"` y no traer
+   `networkSwitch`.
 3. **La web** (Vercel): `NEXT_PUBLIC_CHAIN_ID=8453`,
    `NEXT_PUBLIC_ESCROW_ADDRESS` y `NEXT_PUBLIC_USDC_ADDRESS`.
 

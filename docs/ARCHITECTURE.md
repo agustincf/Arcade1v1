@@ -130,6 +130,13 @@ reason; an arbiter that could not read the chain to check a deposit
      `VERIFIERS` map — this is a default-deny allowlist, not just a type).
    - `stake` must be `0` (free ladder) or one of `STAKES_ALLOWED` (default
      `1,2,5,10`, must match the contract's `allowedStake`).
+   - A paid stake only in a live game (`paidTablesFor`: `isLiveMatch` under the
+     current `RULES_V`). A seeded game (2048, Tetris, Snake) at stake > 0 is
+     rejected with `paid tables are live games only`: its seed comes with the
+     seat, so a program could simulate the whole match before playing it. A
+     game that moves to live gets its paid tables with its rules bump.
+     `PAID_SEEDED_GAMES=1` lifts the rule for the tests (they exercise payments
+     with 2048 replays); the production config guard refuses it on Base mainnet.
    - In production (`AUTH_REQUIRED`), the caller must sign
      `matchmakeAuthMessage(game, stake, address, ts)` with their wallet
      (`game-sdk/auth.ts`); the arbiter recovers the signer with viem's
@@ -656,7 +663,13 @@ arcade:lease:epoch`, which is atomic; the owner is the instance holding the
   ended. With the 1v1 escrow on it adds `escrow` (`ok`/`blocked`/`unverified`):
   the `escrow-check` job compares the chain, `arbiter()`, `feeBps()` and
   `allowedStake` with the arbiter's config every minute, and paid tables stay
-  closed until they match.
+  closed until they match. It also adds `paidOpen` (the paid matches not yet
+  closed on chain) and, during a network change, `networkSwitch`
+  (`network-switch.ts`): the arbiter records its network (chain + escrow) in
+  Redis (`arcade:network1v1`); if it boots with another one while paid matches
+  of the previous network are still open, paid tables stay closed
+  (`escrow: "blocked"`) until those matches finish on their own, and the log
+  lists which deposits to refund by hand on the old network.
 
 Design: `docs/superpowers/specs/2026-09-18-traspaso-con-timbre-design.md`.
 

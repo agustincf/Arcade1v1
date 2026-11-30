@@ -3,7 +3,7 @@
 import { use, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LocaleLink as Link, useLocalePath } from "@/app/components/LocaleLink";
-import { getGame } from "@/app/lib/games";
+import { getGame, hasPaidTables } from "@/app/lib/games";
 import { getPayout, PLATFORM_FEE, IS_MAINNET } from "@/app/lib/config";
 import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon } from "@/app/components/PixelIcon";
@@ -105,6 +105,10 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   // juega. Antes se degradaba sola a gratis con la pantalla diciendo "5 USDC":
   // los dos jugadores creían estar apostando y no había depósito de por medio.
   const moneyBlocked = !free && moneyTableBlocked(bet, onchainEnabled);
+  // Plata en un juego con semilla (2048, Tetris, Snake), entrando por la URL:
+  // esas mesas no existen (solo los juegos en vivo, `hasPaidTables`) y el
+  // árbitro las rechaza. Pantalla honesta antes de pedir firma alguna.
+  const seededPaid = !free && bet > 0 && !!game && !hasPaidTables(game.id);
 
   const [seed, setSeed] = useState<number | null>(free ? rnd() : null);
   const [round, setRound] = useState(0);
@@ -222,7 +226,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
     if (free || matchId || error) return;
     // Mesa de plata sin escrow configurado: NO emparejar. Encolar acá dejaría a
     // dos personas jugando por una apuesta que no existe.
-    if (moneyBlocked) return;
+    if (moneyBlocked || seededPaid) return;
     // Modo plata on-chain: con la wallet conectada alcanza para emparejar (orden
     // de llegada). El depósito (approve + open/join) viene después, en un paso.
     if (needsWallet) return;
@@ -499,9 +503,10 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
 
   if (!game) return null;
 
-  // Mesa de plata con el pago on-chain apagado: pantalla honesta en vez de una
-  // partida "de 5 USDC" que en realidad no cobra ni paga nada.
-  if (moneyBlocked) {
+  // Mesa de plata con el pago on-chain apagado, o en un juego que no tiene mesas
+  // de plata: pantalla honesta en vez de una partida "de 5 USDC" que en
+  // realidad no cobra ni paga nada.
+  if (moneyBlocked || seededPaid) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-10">
         <div className="win">
@@ -509,9 +514,13 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
             <span>{t("match.tableUnavailable")}</span>
           </div>
           <div className="p-6 text-center">
-            <p className="text-base text-(--color-text)">{t("match.tableUnavailableBody")}</p>
+            <p className="text-base text-(--color-text)">
+              {seededPaid
+                ? t("match.seededPaidBody", { game: t(`game.${game.id}.name`) })
+                : t("match.tableUnavailableBody")}
+            </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href={`/game/${game.id}?bet=0`} className="btn3d btn3d--magenta">
+              <Link href={`/game/${game.id}/match?bet=0`} className="btn3d btn3d--magenta">
                 {t("match.playFreeInstead")}
               </Link>
               <Link href="/" className="btn3d btn3d--cyan">
@@ -1256,17 +1265,29 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
           </h2>
           <p className="mt-3 text-base text-(--color-muted-bright)">{t("match.yourScore")}</p>
           <p className="font-pixel mt-1 text-px32 text-(--color-gold)">{youScore}</p>
+          {/* Sin mesas de plata (2048, Tetris, Snake), el paso siguiente es la
+              rankeada gratis, no "jugar por USDC". */}
           <p className="mt-3 text-base leading-relaxed text-(--color-muted)">
-            {t("match.freeUpsell")}
+            {hasPaidTables(game.id) ? t("match.freeUpsell") : t("match.freeUpsellRanked")}
           </p>
           <div className="mt-5 flex flex-col gap-3">
-            <button
-              onClick={() => router.push(lp(`/game/${gameId}`))}
-              className="btn3d btn3d--magenta w-full"
-            >
-              <PixelIcon name="bill" className="mr-2" />
-              {t("match.playUsdc")}
-            </button>
+            {hasPaidTables(game.id) ? (
+              <button
+                onClick={() => router.push(lp(`/game/${gameId}`))}
+                className="btn3d btn3d--magenta w-full"
+              >
+                <PixelIcon name="bill" className="mr-2" />
+                {t("match.playUsdc")}
+              </button>
+            ) : (
+              <button
+                onClick={() => window.location.assign(lp(`/game/${gameId}/match?bet=0`))}
+                className="btn3d btn3d--magenta w-full"
+              >
+                <PixelIcon name="play" className="mr-2" />
+                {t("match.playFreeInstead")}
+              </button>
+            )}
             <div className="flex gap-3">
               <button onClick={replayFree} className="btn3d btn3d--cyan flex-1">
                 {t("match.playAgain")}

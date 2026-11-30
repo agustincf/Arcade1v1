@@ -1,6 +1,9 @@
 // Registro de juegos disponibles en el arcade.
 // Agregar un juego nuevo en el futuro = sumar una entrada aca (y su modulo).
 
+import { isLiveMatch } from "@arcade1v1/game-sdk/live";
+import { RULES_V } from "@arcade1v1/game-sdk/rules";
+
 export interface GameInfo {
   id: string;
   name: string;
@@ -48,6 +51,18 @@ export const GAMES: GameInfo[] = [
 export function getGame(id: string): GameInfo | undefined {
   return GAMES.find((g) => g.id === id);
 }
+
+/** ¿El juego tiene mesas de plata? Solo los que se juegan en vivo (hoy Flappy,
+ *  Carrera e Invaders): en 2048, Tetris y Snake la partida sale de una semilla
+ *  conocida desde el inicio y un programa podría simularla antes de jugarla.
+ *  Esos se juegan en la ladder gratis. El árbitro aplica la misma regla
+ *  (matchmaking.ts, `paidTablesFor`); cuando un juego pase a vivo, abre solo. */
+export function hasPaidTables(id: string): boolean {
+  return isLiveMatch(id, RULES_V[id] ?? 1);
+}
+
+/** Los juegos con mesas de plata, en el orden de exhibición. */
+export const PAID_GAMES: GameInfo[] = GAMES.filter((g) => hasPaidTables(g.id));
 
 /** ALEPH no es un cartucho: no es 1v1, no es asincrónico y no se gana por
  *  puntaje. Por eso NO entra en GAMES (que alimenta el home, el sitemap, el

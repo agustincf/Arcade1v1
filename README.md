@@ -132,6 +132,9 @@ hace mas puntos**. Empate o jugador que no juega a tiempo → reembolso.
 ## Stakes (mesas)
 
 Montos fijos: **1, 2, 5 y 10 USDC** (los dos lados depositan el mismo stake).
+Solo en los juegos en vivo (Flappy, Carrera y Space Invaders): en 2048, Tetris
+y Snake la semilla llega con el asiento y un programa podría simular la
+partida antes de jugarla, así que esos se juegan en la ladder gratis.
 Comision de la plataforma: **15% del pozo** (configurable), enviada
 automaticamente a la wallet de la plataforma.
 
