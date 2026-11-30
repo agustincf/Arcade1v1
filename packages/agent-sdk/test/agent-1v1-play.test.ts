@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import type { Hex } from "viem";
 import { createAgent } from "../src/agent.ts";
 import { Paid1v1Error } from "../src/paid1v1.ts";
+import { txLockFor } from "../src/tx-lock.ts";
 import { fakeRpc1v1, type Fake1v1State, type FakeRpc1v1 } from "./fake-rpc-1v1.ts";
 import {
   AGENT_KEY,
@@ -34,7 +35,7 @@ after(() => rpcs.forEach((r) => r.close()));
 
 const LIVE = { decide: () => null, maxTicks: TEST_MAX_TICKS };
 
-async function setup(state: Partial<Fake1v1State> = {}) {
+async function setup(state: Partial<Fake1v1State> = {}, bank: Record<string, unknown> = {}) {
   const rpc = await fakeRpc1v1("0x7a69", {
     escrow: ESCROW,
     usdc: USDC,
@@ -50,7 +51,7 @@ async function setup(state: Partial<Fake1v1State> = {}) {
   const agent = createAgent({
     client: fake,
     privateKey: AGENT_KEY,
-    paid1v1: { rpcUrl: rpc.url, escrow: ESCROW, chainId: 31337, maxStake: 2 },
+    paid1v1: { rpcUrl: rpc.url, escrow: ESCROW, chainId: 31337, maxStake: 2, ...bank },
     clock,
     sleep: async (ms: number) => {
       sleeps.push(ms);
@@ -421,4 +422,104 @@ test("con paid1v1, un árbitro por http a otra máquina no arranca", () => {
   createAgent({ arbiterUrl: "http://localhost:4000", privateKey: AGENT_KEY, paid1v1 });
   createAgent({ arbiterUrl: "http://127.0.0.1:4000", privateKey: AGENT_KEY, paid1v1 });
   createAgent({ arbiterUrl: "https://arcade1v1.onrender.com", privateKey: AGENT_KEY, paid1v1 });
+});
+
+// ---- La banca: barrido antes de jugar y el piso justo antes de depositar ------
+
+const BANK = { floor: 20, sweepTo: HUMAN, sweepAbove: 60 };
+
+test("barre antes de sentarse", async () => {
+  const { rpc, fake, agent } = await setup({ usdcBalance: 75n * UNITS }, BANK);
+  fake.script = [await paidView("p1", NOW)];
+  const r = await agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE });
+  assert.deepEqual(fns(rpc), ["transfer", "approve", "open"]);
+  assert.equal(r.bankroll?.swept?.amount, 15n * UNITS);
+  assert.equal(r.bankroll?.balance, 60n * UNITS);
+  assert.equal(r.bankroll?.floor, 20n * UNITS);
+  assert.equal(r.deposit?.step, "open");
+});
+
+test("un barrido que falla no corta el juego", async () => {
+  const { rpc, fake, agent } = await setup(
+    { usdcBalance: 75n * UNITS, minedRevert: "transfer" },
+    BANK,
+  );
+  fake.script = [await paidView("p1", NOW)];
+  const r = await agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE });
+  assert.deepEqual(fns(rpc), ["transfer", "approve", "open"]);
+  assert.equal(r.deposit?.step, "open");
+  assert.match(r.bankroll?.sweepError ?? "", /sweep/);
+  assert.ok(!r.bankroll!.sweepError!.includes(rpc.url), String(r.bankroll!.sweepError));
+  assert.equal(r.bankroll?.swept, undefined);
+});
+
+test("el saldo baja entre el preflight y el depósito", async () => {
+  const { rpc, fake, agent } = await setup({ usdcBalance: 22n * UNITS }, { floor: 21 });
+  const v = await paidView("p1", NOW);
+  fake.script = [v];
+  let asks = 0;
+  fake.onMatchmake = () => {
+    // El re-pedido, después del approve: otra cosa movió plata en el medio.
+    if (++asks === 2) rpc.state.usdcBalance = 21_500_000n;
+  };
+  await assert.rejects(
+    agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE }),
+    (e) => {
+      assert.ok(e instanceof Paid1v1Error);
+      assert.equal(e.stage, "deposit");
+      assert.equal(e.matchId, v.matchId);
+      assert.equal(e.deposited, false);
+      assert.match(e.message, /paid1v1\.floor/);
+      return true;
+    },
+  );
+  assert.deepEqual(fns(rpc), ["approve"]);
+});
+
+test("sweep1v1 a mano", async () => {
+  const { rpc, agent } = await setup({ usdcBalance: 75n * UNITS }, BANK);
+  const r = await agent.sweep1v1();
+  assert.equal(r.amount, 15n * UNITS);
+  assert.deepEqual(fns(rpc), ["transfer"]);
+  const bare = await setup({ usdcBalance: 75n * UNITS });
+  await assert.rejects(bare.agent.sweep1v1(), /sweepTo/);
+  assert.deepEqual(fns(bare.rpc), []);
+});
+
+test("el piso se vuelve a mirar adentro del candado de la wallet", async () => {
+  const { rpc, fake, agent } = await setup({ usdcBalance: 22n * UNITS }, { floor: 20 });
+  const v = await paidView("p1", NOW);
+  fake.script = [v];
+  let asks = 0;
+  fake.onMatchmake = () => {
+    if (++asks !== 2) return;
+    // Otro envío de la MISMA wallet en este proceso (un depósito de Aleph, otro
+    // agente con la misma clave) toma el candado justo antes del depósito y
+    // mueve 1,5 USDC: el depósito tiene que verlo.
+    void txLockFor(ME)(async () => {
+      await new Promise((r) => setTimeout(r, 100));
+      rpc.state.usdcBalance = 20_500_000n;
+    });
+  };
+  await assert.rejects(
+    agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE }),
+    (e) => {
+      assert.ok(e instanceof Paid1v1Error);
+      assert.equal(e.stage, "deposit");
+      assert.equal(e.matchId, v.matchId);
+      assert.equal(e.deposited, false);
+      assert.match(e.message, /paid1v1\.floor/);
+      return true;
+    },
+  );
+  assert.deepEqual(fns(rpc), ["approve"], "no se mandó el open");
+});
+
+test("sin banca configurada, el resultado es el de la 0.8.x", async () => {
+  const { fake, agent } = await setup();
+  fake.script = [await paidView("p1", NOW)];
+  const r = await agent.playAndSubmit({ game: "racing", stake: 1, liveStrategy: LIVE });
+  assert.equal(r.deposit?.step, "open");
+  assert.equal("bankroll" in r, false, "sin floor ni sweep no hay bankroll");
+  assert.doesNotThrow(() => JSON.stringify(r), "sigue pasando por JSON");
 });

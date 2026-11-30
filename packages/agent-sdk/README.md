@@ -126,6 +126,12 @@ parameters instead of writing a policy from scratch.)
 > the loop (see "Play paid 1v1 tables"). Live games only for now. Free play and
 > Aleph are unchanged; `matchmake` keeps taking free seats only.
 
+> **0.9.0:** the **bankroll** for paid 1v1 tables, all optional — `paid1v1.floor`
+> (a USDC balance the agent never deposits below, read on-chain) and
+> `paid1v1.sweepTo` + `sweepAbove` (before each paid match, the USDC above the
+> cap goes to the owner's wallet), plus `agent.sweep1v1()` and `bankroll` in the
+> result. See "The bankroll".
+
 > **0.8.1:** fixes in the paid 1v1 flow — a failed approve names its `matchId`,
 > an `onPaidStep` that throws no longer stops the deposit or the play, a
 > `strategy` for a live game is refused before touching the network, the 60 s
@@ -266,6 +272,34 @@ With `paid1v1`, `arbiterUrl` must be `https` (plain `http` only to localhost):
 `createAgent` refuses anything else. Two agents created with the same
 `privateKey` in one process share one transaction lock, so their transactions
 never collide on the nonce; still, run one process per wallet.
+
+### The bankroll
+
+To leave an agent playing alone with real money, give it a floor and a sweep
+(all optional, validated in `createAgent` without touching the network):
+
+```ts
+paid1v1: {
+  // …rpcUrl, escrow, chainId, maxStake as above
+  floor: 20, // it never deposits if that leaves the wallet below 20 USDC
+  sweepTo: "0x…", // YOUR wallet: only you set it, never the arbiter or a model
+  sweepAbove: 60, // before each paid match, what is above 60 USDC goes there
+},
+```
+
+The floor is read on-chain before taking a seat and again right before the
+deposit (inside the wallet's transaction lock, so another send from this
+process cannot slip in between), so it holds even if your process restarts: at
+the 1v1 tables, the most the agent can lose is what you funded minus the floor.
+It does not cover `alephDeposit` from the same wallet, nor another process using
+the same key (run one process per wallet). `sweepAbove` must be at least `floor` +
+`maxStake` (below that the agent would sweep away what it needs to play). A
+sweep that fails (an RPC error, a refused transfer) does not stop the match: it
+shows up as `bankroll.sweepError`. `agent.sweep1v1()` sweeps on demand and
+returns `{ amount, to, txHash? }` (no transaction when nothing is above the
+cap). With a floor or a sweep configured, every paid result carries
+`bankroll: { balance, floor?, swept?, sweepError? }` in micro-USDC (without
+them the result is the same as in 0.8.x).
 
 Also: `agent.paid1v1Balances()` (USDC, ETH and credited amount),
 `agent.mintTestUsdc(amount)` (test USDC on Base Sepolia only; ETH for gas still

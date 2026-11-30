@@ -30,7 +30,13 @@ import { playLive as playLiveGame, type LiveReply } from "@arcade1v1/game-sdk/li
 import { liveGameFor } from "@arcade1v1/game-sdk/live-games";
 import { waitUntilSealed } from "@arcade1v1/game-sdk/chain";
 import { validatePaid1v1, type Paid1v1Config } from "./paid1v1-config";
-import { createPaid1v1, Paid1v1Error, type Paid1v1Deposit } from "./paid1v1";
+import {
+  createPaid1v1,
+  Paid1v1Error,
+  type Paid1v1Bankroll,
+  type Paid1v1Deposit,
+  type Paid1v1Sweep,
+} from "./paid1v1";
 import { normalizeModel } from "@arcade1v1/game-sdk/auth";
 import {
   ALEPH_RULES_V,
@@ -183,11 +189,20 @@ export function createAgent(opts: {
     liveStrategy?: LiveStrategy;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
-    MatchView & { liveReceipt?: LiveReceipt; deposit?: Paid1v1Deposit; waitingForRival?: boolean }
+    MatchView & {
+      liveReceipt?: LiveReceipt;
+      deposit?: Paid1v1Deposit;
+      bankroll?: Paid1v1Bankroll;
+      waitingForRival?: boolean;
+    }
   >;
   /** Mesa de plata: cobra lo que el Escrow1v1 fijado le tiene acreditado a esta
    *  wallet (un pago que el USDC rechazó). Sin nada acreditado no transmite. */
   withdraw1v1(): Promise<{ amount: bigint; txHash?: Hex }>;
+  /** La banca: manda a `paid1v1.sweepTo` lo que el USDC de esta wallet pase de
+   *  `paid1v1.sweepAbove`. Sin excedente no transmite. Lo mismo que hace solo
+   *  `playAndSubmit` antes de cada partida de plata. */
+  sweep1v1(): Promise<Paid1v1Sweep>;
   /** Testnet: acuña USDC de PRUEBA para esta wallet (el TestUSDC del escrow
    *  fijado). En Base (8453) se niega antes de tocar la red. */
   mintTestUsdc(amountUsdc: number): Promise<{ amount: bigint; txHash: Hex }>;
@@ -258,7 +273,11 @@ export function createAgent(opts: {
   // en este campo se puede pegar una clave privada por error.
   // Las mesas 1v1 de plata se validan ANTES que todo lo demás: un campo mal
   // puesto no puede llegar a la red.
-  const paid1v1 = validatePaid1v1(opts.paid1v1, opts.privateKey !== undefined);
+  const paid1v1 = validatePaid1v1(
+    opts.paid1v1,
+    opts.privateKey !== undefined,
+    opts.privateKey ? privateKeyToAccount(opts.privateKey).address : undefined,
+  );
   if (paid1v1 && opts.arbiterUrl !== undefined) {
     let url: URL | undefined;
     try {
@@ -344,7 +363,12 @@ export function createAgent(opts: {
     liveStrategy?: LiveStrategy;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
-    MatchView & { liveReceipt?: LiveReceipt; deposit?: Paid1v1Deposit; waitingForRival?: boolean }
+    MatchView & {
+      liveReceipt?: LiveReceipt;
+      deposit?: Paid1v1Deposit;
+      bankroll?: Paid1v1Bankroll;
+      waitingForRival?: boolean;
+    }
   > {
     if (args.stake > 0) return playPaid(args);
     // Un juego en vivo se valida ANTES de emparejar: si esta llamada no puede
@@ -415,7 +439,12 @@ export function createAgent(opts: {
     liveStrategy?: LiveStrategy;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
-    MatchView & { liveReceipt?: LiveReceipt; deposit?: Paid1v1Deposit; waitingForRival?: boolean }
+    MatchView & {
+      liveReceipt?: LiveReceipt;
+      deposit?: Paid1v1Deposit;
+      bankroll?: Paid1v1Bankroll;
+      waitingForRival?: boolean;
+    }
   > {
     if (!paid) {
       throw new Error(
@@ -454,6 +483,19 @@ export function createAgent(opts: {
           throw new Paid1v1Error(`${(e as Error).message} — not taking a seat`, { stage: "check" });
         }
       }
+      // La banca: antes de sentarse, lo que pase del tope va a la wallet del
+      // dueño. Si el barrido falla, se juega igual (el piso sigue protegiendo)
+      // y el motivo va en el resultado.
+      let swept: Paid1v1Sweep | undefined;
+      let sweepError: string | undefined;
+      if (paid1v1?.sweepTo !== undefined) {
+        try {
+          const s = await paid.sweep();
+          if (s.amount > 0n) swept = s;
+        } catch (e) {
+          sweepError = (e as Error).message;
+        }
+      }
       // Todo lo que puede fallar sin gastar, ANTES de sentarse.
       const pre = await paid.preflight(args.game, args.stake);
       const seatedAt = clock();
@@ -463,6 +505,7 @@ export function createAgent(opts: {
       notify({ step: "seated", matchId: view.matchId });
 
       let deposit: Paid1v1Deposit;
+      let balance = pre.balance;
       const role = view.role as "p1" | "p2";
       if ((await paid.depositedRole(view.matchId).catch(() => null)) === role) {
         // Una partida propia que vuelve: ya depositó (se le cayó el proceso, o ya
@@ -492,7 +535,16 @@ export function createAgent(opts: {
             { stage: "deposit", matchId: view.matchId },
           );
         }
-        deposit = await paid.deposit(view, pre);
+        // El piso otra vez, con el saldo de ahora y ADENTRO del candado de la
+        // wallet: otro envío de este proceso (Aleph, otro agente con la misma
+        // clave) no puede mover plata entre este control y el depósito.
+        const guard =
+          paid1v1?.floor !== undefined
+            ? async () => {
+                balance = await paid.checkFloor(pre, view.matchId);
+              }
+            : undefined;
+        deposit = await paid.deposit(view, pre, guard);
         if (approveTx) deposit.approveTx = approveTx;
         if (view.matchId !== first) deposit.reseatedFrom = first;
       }
@@ -509,7 +561,23 @@ export function createAgent(opts: {
           { stage: "play", matchId: view.matchId, deposited: true, cause: e },
         );
       }
-      return { ...played, deposit, waitingForRival: played.status === "waiting" };
+      // `bankroll` solo con la banca configurada: sin ella el resultado es el de
+      // la 0.8.x (un bigint de más rompería un JSON.stringify que ya andaba).
+      const banked = paid1v1?.floor !== undefined || paid1v1?.sweepTo !== undefined;
+      const bankroll: Paid1v1Bankroll | undefined = banked
+        ? {
+            balance,
+            ...(paid1v1?.floor !== undefined ? { floor: stakeToUnits(paid1v1.floor) } : {}),
+            ...(swept ? { swept } : {}),
+            ...(sweepError ? { sweepError } : {}),
+          }
+        : undefined;
+      return {
+        ...played,
+        deposit,
+        ...(bankroll ? { bankroll } : {}),
+        waitingForRival: played.status === "waiting",
+      };
     } catch (e) {
       if (e instanceof Paid1v1Error) throw e;
       // Un error que no es de la plata (el árbitro no contestó al emparejar). El
@@ -533,6 +601,7 @@ export function createAgent(opts: {
     return paid;
   }
   const withdraw1v1 = async () => needPaid("withdraw1v1").withdraw();
+  const sweep1v1 = async () => needPaid("sweep1v1").sweep();
   const mintTestUsdc = async (amountUsdc: number) =>
     needPaid("mintTestUsdc").mintTestUsdc(amountUsdc);
   const paid1v1Balances = async () => needPaid("paid1v1Balances").balances();
@@ -1206,6 +1275,7 @@ export function createAgent(opts: {
     playAndSubmit,
     resume1v1,
     withdraw1v1,
+    sweep1v1,
     mintTestUsdc,
     paid1v1Balances,
     alephJoin,

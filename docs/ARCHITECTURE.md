@@ -543,7 +543,10 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
   `paid1v1.ts` (`playAndSubmit` with `stake > 0`, wrapped by the MCP's
   `play_paid`) checks everything before taking a seat, verifies the arbiter's
   EIP-712 seat against the operator-pinned `Escrow1v1`, approves exactly the
-  stake and sends `open` or `join`. Both go through one per-wallet send lock
+  stake and sends `open` or `join`; with the optional bankroll it also refuses
+  a deposit below `paid1v1.floor` (read on-chain, twice) and sweeps the USDC
+  above `sweepAbove` to the owner's `sweepTo` first. Both go through one
+  per-wallet send lock
   (`tx-lock.ts`, shared by every agent in the process created with the same
   key) so their nonces never collide. Since v2
   of the contract, every payment is pushed on its own and one the USDC token

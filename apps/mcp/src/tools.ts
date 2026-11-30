@@ -93,10 +93,49 @@ export const PAID_TABLES = [1, 2, 5, 10] as const;
  *  puede poner como máximo. */
 export interface Paid1v1Money {
   maxStake: number;
+  /** La banca, si el operador la configuró (ARCADE_1V1_FLOOR, _SWEEP_TO,
+   *  _SWEEP_ABOVE), en USDC. */
+  floor?: number;
+  sweepTo?: string;
+  sweepAbove?: number;
 }
 
-/** Lo que devuelve una partida pagada. */
+/** Lo que devuelve una partida pagada (del SDK, con bigints). */
 export type PaidResult = Awaited<ReturnType<Agent["playAndSubmit"]>>;
+
+/** La banca de una partida para el modelo: montos en micro-USDC como texto (un
+ *  bigint no pasa por JSON). */
+export interface BankrollText {
+  balance: string;
+  floor?: string;
+  swept?: { amount: string; to: string; txHash?: string };
+  sweepError?: string;
+}
+
+/** Una partida pagada como la ve el modelo. */
+export type PaidResultText = Omit<PaidResult, "bankroll"> & { bankroll?: BankrollText };
+
+function paidText(r: PaidResult): PaidResultText {
+  const { bankroll, ...rest } = r;
+  if (!bankroll) return rest;
+  return {
+    ...rest,
+    bankroll: {
+      balance: bankroll.balance.toString(),
+      ...(bankroll.floor !== undefined ? { floor: bankroll.floor.toString() } : {}),
+      ...(bankroll.swept
+        ? {
+            swept: {
+              amount: bankroll.swept.amount.toString(),
+              to: bankroll.swept.to.toLowerCase(),
+              ...(bankroll.swept.txHash ? { txHash: bankroll.swept.txHash } : {}),
+            },
+          }
+        : {}),
+      ...(bankroll.sweepError ? { sweepError: errorWithoutUrls(bankroll.sweepError).message } : {}),
+    },
+  };
+}
 
 /** Una partida pagada de esta corrida, y si su resultado ya le llegó al modelo
  *  por alguna de las llamadas que la esperaban. */
@@ -148,7 +187,7 @@ export async function playPaidTool(
   stake: number,
   paid: Paid1v1Money | undefined,
   signal?: AbortSignal,
-): Promise<PaidResult & { resumed?: boolean }> {
+): Promise<PaidResultText & { resumed?: boolean }> {
   assertGame(game);
   const refused = `not taking a seat at the ${stake} USDC table`;
   assertPaidOn(paid, refused);
@@ -171,7 +210,7 @@ export async function playPaidTool(
     try {
       const result = await run.promise;
       settle(run, { result });
-      return { ...result, resumed: true };
+      return { ...paidText(result), resumed: true };
     } catch (e) {
       const error = paidError(e);
       settle(run, { error });
@@ -183,7 +222,7 @@ export async function playPaidTool(
     const { result, error } = ledger.undelivered;
     ledger.undelivered = undefined;
     if (error) throw error;
-    return { ...result!, resumed: true };
+    return { ...paidText(result!), resumed: true };
   }
   if (!PAID_TABLES.includes(stake as never)) {
     throw new Error(`${refused}: the paid 1v1 tables are 1, 2, 5 and 10 USDC`);
@@ -198,7 +237,7 @@ export async function playPaidTool(
   try {
     const result = await run.promise;
     settle(run, { result });
-    return result;
+    return paidText(result);
   } catch (e) {
     const error = paidError(e);
     settle(run, { error });
@@ -229,6 +268,31 @@ export async function withdraw1v1Tool(
   try {
     const r = await agent.withdraw1v1();
     return { amount: r.amount.toString(), ...(r.txHash ? { txHash: r.txHash } : {}) };
+  } catch (e) {
+    throw errorWithoutUrls(e);
+  }
+}
+
+/** El barrido a mano: lo que pase de ARCADE_1V1_SWEEP_ABOVE va a
+ *  ARCADE_1V1_SWEEP_TO. El destino es solo el del operador: no hay parámetros. */
+export async function sweep1v1Tool(
+  agent: Agent,
+  paid: Paid1v1Money | undefined,
+): Promise<{ amount: string; to: string; txHash?: string }> {
+  assertPaidOn(paid, "not sweeping");
+  if (paid.sweepTo === undefined) {
+    throw new Error(
+      "not sweeping: there is no sweep on this MCP server. Its operator sets ARCADE_1V1_SWEEP_TO " +
+        "(the owner's wallet) and ARCADE_1V1_SWEEP_ABOVE (the USDC to keep) and restarts it.",
+    );
+  }
+  try {
+    const r = await agent.sweep1v1();
+    return {
+      amount: r.amount.toString(),
+      to: r.to.toLowerCase(),
+      ...(r.txHash ? { txHash: r.txHash } : {}),
+    };
   } catch (e) {
     throw errorWithoutUrls(e);
   }
@@ -494,14 +558,23 @@ export interface WhoAmI {
   links: { leaderboard?: string; agents?: string };
   /** Las mesas 1v1 de plata, si el operador las prendió: la red y los saldos
    *  de la wallet (micro-USDC y wei, como texto). */
-  paid1v1?: { chainId: number; usdc: string; eth: string; owed: string };
+  paid1v1?: {
+    chainId: number;
+    usdc: string;
+    eth: string;
+    owed: string;
+    /** La banca configurada, en micro-USDC como texto. */
+    floor?: string;
+    sweepTo?: string;
+    sweepAbove?: string;
+  };
   summary: string;
 }
 
 export async function whoamiTool(
   agent: Agent,
   client: ArbiterClient,
-  opts: { webUrl?: string; fixedWallet: boolean; paid1v1Enabled?: boolean },
+  opts: { webUrl?: string; fixedWallet: boolean; paid1v1?: Paid1v1Money },
 ): Promise<WhoAmI> {
   const address = agent.address.toLowerCase();
   const ratings = await client.rating(address);
@@ -512,14 +585,20 @@ export async function whoamiTool(
   const played = Object.entries(ratings).map(([g, r]) => `${g} ${r}`);
   // Los saldos de las mesas de plata: si la red no contesta, whoami no falla.
   let paid1v1: WhoAmI["paid1v1"];
-  if (opts.paid1v1Enabled) {
+  const bank = opts.paid1v1;
+  if (bank) {
     try {
       const b = await agent.paid1v1Balances();
+      const micro = (usdc: number) => Math.round(usdc * 1_000_000).toString();
       paid1v1 = {
         chainId: b.chainId,
         usdc: b.usdc.toString(),
         eth: b.eth.toString(),
         owed: b.owed.toString(),
+        ...(bank.floor !== undefined ? { floor: micro(bank.floor) } : {}),
+        ...(bank.sweepTo !== undefined && bank.sweepAbove !== undefined
+          ? { sweepTo: bank.sweepTo.toLowerCase(), sweepAbove: micro(bank.sweepAbove) }
+          : {}),
       };
     } catch {
       paid1v1 = undefined;
@@ -536,7 +615,18 @@ export async function whoamiTool(
       ? `Paid 1v1 tables are on (chain ${paid1v1.chainId}): ${(Number(paid1v1.usdc) / 1e6).toFixed(2)} USDC in the wallet` +
         (paid1v1.owed !== "0"
           ? `, ${(Number(paid1v1.owed) / 1e6).toFixed(2)} USDC credited in the escrow (collect it with withdraw_1v1).`
-          : ".")
+          : ".") +
+        (bank?.floor !== undefined || paid1v1.sweepTo !== undefined
+          ? " Bankroll:" +
+            (bank?.floor !== undefined
+              ? ` floor ${bank.floor} USDC (it never deposits below it)`
+              : "") +
+            (bank?.floor !== undefined && paid1v1.sweepTo !== undefined ? ";" : "") +
+            (paid1v1.sweepTo !== undefined
+              ? ` above ${bank!.sweepAbove} USDC goes to ${paid1v1.sweepTo} before each paid match (sweep_1v1 does it now)`
+              : "") +
+            "."
+          : "")
       : "",
   ]
     .filter(Boolean)

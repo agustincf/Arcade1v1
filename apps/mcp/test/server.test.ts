@@ -59,6 +59,7 @@ test("buildServer publica las herramientas 1v1 (gratis y de plata), whoami y las
       "play_paid",
       "rating",
       "resume_paid",
+      "sweep_1v1",
       "whoami",
       "withdraw_1v1",
     ]);
@@ -240,6 +241,20 @@ test("la versión del servidor MCP es la del package.json", async () => {
       version: string;
     };
     assert.equal(mcp.getServerVersion()?.version, pkg.version);
+  } finally {
+    await close();
+  }
+});
+
+test("sweep_1v1 mueve plata solo a la wallet del operador y no toma parámetros", async () => {
+  const { mcp, close } = await connected();
+  try {
+    const { tools } = await mcp.listTools();
+    const t = tools.find((x) => x.name === "sweep_1v1")!;
+    assert.equal(t.annotations?.destructiveHint, false, "solo manda a la wallet del dueño");
+    assert.equal(t.annotations?.idempotentHint, true, "otra llamada ya no tiene excedente");
+    const props = (t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    assert.deepEqual(Object.keys(props), [], "el destino nunca lo elige el modelo");
   } finally {
     await close();
   }

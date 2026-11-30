@@ -294,7 +294,12 @@ siguen la misma promesa con su propio pin (`paid1v1.escrow`,
 aprobar nada, el agente comprueba que el asiento que le dio el árbitro esté
 firmado por el `arbiter()` de ESE contrato para ESA red, con el stake que pidió
 y plazos razonables, y como segundo jugador relee la partida en la cadena. El
-permiso es exacto y solo hacia el pin. Lo cubren tests con un RPC falso que
+permiso es exacto y solo hacia el pin. La banca opcional (desde la 0.9.0) no
+abre ningún camino nuevo para la plata: el barrido solo puede mandar USDC a
+`paid1v1.sweepTo` (`ARCADE_1V1_SWEEP_TO`), que fija quien crea el agente y que
+no viaja por el árbitro ni lo elige el modelo (`sweep_1v1` no toma
+parámetros), y el piso (`paid1v1.floor`) se lee de la cadena antes de cada
+depósito. Lo cubren tests con un RPC falso que
 afirman que la wallet no transmite nada
 (`packages/agent-sdk/test/agent-aleph.test.ts` y
 `apps/mcp/test/tools-aleph.test.ts`), y el e2e en anvil

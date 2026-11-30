@@ -30,11 +30,25 @@ export interface Paid1v1Config {
   maxStake: number;
   /** La comisión máxima que acepta, en puntos básicos (por defecto 1500). */
   maxFeeBps?: number;
+  /** El piso de saldo, en USDC: el agente nunca deposita si eso deja su wallet
+   *  con menos que esto. Se lee de la cadena en cada partida. Opcional. */
+  floor?: number;
+  /** Adónde mandar lo que pase de `sweepAbove` (la wallet del dueño). Solo lo
+   *  fija quien crea el agente: ni el árbitro ni un modelo lo pueden cambiar.
+   *  Va junto con `sweepAbove`. */
+  sweepTo?: `0x${string}`;
+  /** Desde cuánto USDC se barre: antes de cada partida de plata, lo que pase de
+   *  este monto va a `sweepTo`. Tiene que ser al menos `floor` + `maxStake`. */
+  sweepAbove?: number;
 }
 
 /** Valida `paid1v1`. Sin configuración devuelve `undefined`; con una inválida
  *  tira nombrando cada campo con problemas. */
-export function validatePaid1v1(cfg: unknown, hasPrivateKey: boolean): Paid1v1Config | undefined {
+export function validatePaid1v1(
+  cfg: unknown,
+  hasPrivateKey: boolean,
+  agentAddress?: string,
+): Paid1v1Config | undefined {
   if (cfg === undefined) return undefined;
   if (typeof cfg !== "object" || cfg === null) {
     throw new Error("createAgent: paid1v1 must be an object { rpcUrl, escrow, chainId, maxStake }");
@@ -83,6 +97,38 @@ export function validatePaid1v1(cfg: unknown, hasPrivateKey: boolean): Paid1v1Co
     bad.push(`paid1v1.maxFeeBps must be an integer between 0 and ${MAX_FEE_BPS}`);
   }
 
+  // La banca: un piso de saldo y un barrido, los dos opcionales.
+  const usdcAmount = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+  if (c.floor !== undefined && !usdcAmount(c.floor)) {
+    bad.push("paid1v1.floor must be a number of USDC, 0 or more (the balance it never goes below)");
+  }
+  if ((c.sweepTo === undefined) !== (c.sweepAbove === undefined)) {
+    bad.push("paid1v1.sweepTo and paid1v1.sweepAbove go together (both or neither)");
+  } else if (c.sweepTo !== undefined) {
+    const to = c.sweepTo;
+    const lower = typeof to === "string" ? to.toLowerCase() : "";
+    if (
+      typeof to !== "string" ||
+      !/^0x[0-9a-fA-F]{40}$/.test(to) ||
+      lower === "0x" + "0".repeat(40) ||
+      (typeof escrow === "string" && lower === escrow.toLowerCase()) ||
+      (agentAddress !== undefined && lower === agentAddress.toLowerCase())
+    ) {
+      bad.push(
+        "paid1v1.sweepTo must be the owner's wallet — 0x followed by 40 hex digits, not the zero " +
+          "address, the escrow or this agent's own address",
+      );
+    }
+    const floor = usdcAmount(c.floor) ? (c.floor as number) : 0;
+    const maxStake = typeof c.maxStake === "number" ? c.maxStake : 0;
+    if (!usdcAmount(c.sweepAbove) || (c.sweepAbove as number) < floor + maxStake) {
+      bad.push(
+        "paid1v1.sweepAbove must be a number of USDC of at least paid1v1.floor + paid1v1.maxStake " +
+          "(below that the agent would sweep away what it needs to play its highest table)",
+      );
+    }
+  }
+
   if (bad.length > 0) {
     throw new Error(`createAgent: ${bad.join("; ")} (values are not shown here)`);
   }
@@ -97,5 +143,9 @@ export function validatePaid1v1(cfg: unknown, hasPrivateKey: boolean): Paid1v1Co
     chainId: c.chainId as Paid1v1Config["chainId"],
     maxStake: c.maxStake as number,
     ...(c.maxFeeBps !== undefined ? { maxFeeBps: c.maxFeeBps as number } : {}),
+    ...(c.floor !== undefined ? { floor: c.floor as number } : {}),
+    ...(c.sweepTo !== undefined
+      ? { sweepTo: c.sweepTo as `0x${string}`, sweepAbove: c.sweepAbove as number }
+      : {}),
   };
 }

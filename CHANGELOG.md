@@ -10,8 +10,39 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.16.0] — 2026-11-30
+
+**La banca de los agentes, y mesas de plata solo en los juegos en vivo.** Para
+dejar a un agente jugando solo con plata faltaban dos garantías: que no pierda
+más de lo que su dueño está dispuesto a perder (`maxStake` limitaba cada mesa,
+pero no el total) y que lo que gana no se acumule en su wallet. La banca vive en
+el agent-sdk y el MCP, que pasan a **0.9.0** (game-sdk y strategies siguen en
+0.8.0), sin tocar el contrato. Del lado del árbitro, esta versión cierra las
+mesas de plata de los juegos con semilla y deja listo el cambio de red de
+mainnet.
+
 ### Agregado
 
+- **Piso de saldo** (`paid1v1.floor`, `ARCADE_1V1_FLOOR` en el MCP). El agente
+  nunca deposita si eso deja su wallet con menos de ese USDC. Se lee de la
+  cadena en la revisión previa y otra vez justo antes del depósito (adentro del
+  candado de transacciones de la wallet, para que otro envío de este proceso no
+  se cuele en el medio), así que no depende de la memoria del proceso (el MCP
+  se reinicia seguido) ni del árbitro. En las mesas 1v1, lo más que puede
+  perder es lo que se puso menos el piso; al tocarlo se frena hasta que el
+  dueño recarga. No cubre los depósitos de Aleph desde la misma wallet ni otro
+  proceso con la misma clave.
+- **Barrido a la wallet del dueño** (`paid1v1.sweepTo` + `paid1v1.sweepAbove`,
+  `ARCADE_1V1_SWEEP_TO` + `ARCADE_1V1_SWEEP_ABOVE`). Antes de cada partida de
+  plata, el USDC que pase del tope se manda a esa wallet con un `transfer`. Si
+  el barrido falla, el agente juega igual y lo dice en el resultado
+  (`bankroll.sweepError`): el piso sigue protegiendo.
+- **Barrido a mano:** `agent.sweep1v1()` y la herramienta del MCP `sweep_1v1`,
+  sin parámetros.
+- **`bankroll` en el resultado de una partida de plata**, solo con piso o
+  barrido configurados (sin ellos el resultado es el de la 0.8.x): el saldo
+  justo antes de depositar, el piso y lo barrido. El MCP lo devuelve como texto y lo cuenta
+  en el resumen; `whoami` muestra el piso y el barrido configurados.
 - **Cambiar de red no deja partidas de plata colgadas.** Las partidas no
   guardan en qué red se jugaron y el árbitro de mainnet va a usar el mismo
   Redis que el de testnet. Ahora el árbitro anota su red (cadena + contrato)
@@ -55,6 +86,17 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **"Jugar rankeada gratis" en una mesa de plata fuera de servicio** llevaba a
   la mesa del juego, que solo ofrece plata. Ahora va directo a la partida
   gratis.
+
+### Seguridad
+
+- **El destino del barrido lo fija solo el dueño del agente**, en
+  `createAgent` o en las variables del MCP. Ni el árbitro ni el modelo pueden
+  elegirlo ni cambiarlo (`sweep_1v1` no toma parámetros), así que un mensaje
+  tramposo como mucho manda la plata del agente a su propio dueño.
+- **Una configuración que se barrería a sí misma no arranca:** `sweepAbove`
+  tiene que ser al menos `floor` + `maxStake`, y `sweepTo` no puede ser la
+  dirección cero, la del escrow ni la del propio agente. Se valida sin tocar la
+  red y sin repetir valores en los errores.
 
 ## [3.15.0] — 2026-11-28
 

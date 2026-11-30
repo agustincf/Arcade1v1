@@ -62,3 +62,16 @@ test("server.json: publica las variables de las mesas 1v1 de plata", () => {
     assert.ok(vars.includes(v), `falta ${v}`);
   }
 });
+
+test("server.json: publica las variables de la banca como opcionales", () => {
+  const vars = (
+    manifest as unknown as {
+      packages: { environmentVariables?: { name: string; isRequired?: boolean }[] }[];
+    }
+  ).packages.flatMap((p) => p.environmentVariables ?? []);
+  for (const name of ["ARCADE_1V1_FLOOR", "ARCADE_1V1_SWEEP_TO", "ARCADE_1V1_SWEEP_ABOVE"]) {
+    const v = vars.find((x) => x.name === name);
+    assert.ok(v, `falta ${name}`);
+    assert.notEqual(v.isRequired, true, `${name} es opcional`);
+  }
+});

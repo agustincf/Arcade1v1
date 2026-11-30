@@ -21,7 +21,9 @@ export interface WalletEnv {
    *  ARCADE_1V1_CHAIN_ID y ARCADE_1V1_MAX_STAKE: van las cuatro o ninguna, y
    *  exigen ARCADE_PRIVATE_KEY. Sin ellas, apagadas. Van APARTE de las de Aleph
    *  (en mainnet el 1v1 corre en Base y Aleph sigue en Base Sepolia), y el RPC
-   *  del 1v1 NO hereda RPC_URL, para no usar sin querer el de la otra red. */
+   *  del 1v1 NO hereda RPC_URL, para no usar sin querer el de la otra red.
+   *  Con ellas, la banca opcional: ARCADE_1V1_FLOOR (piso de saldo) y
+   *  ARCADE_1V1_SWEEP_TO + ARCADE_1V1_SWEEP_ABOVE (barrido a la wallet del dueño). */
   paid1v1?: Paid1v1Config;
 }
 
@@ -32,6 +34,8 @@ const ONE_V_ONE_VARS = [
   "ARCADE_1V1_MAX_STAKE",
 ] as const;
 const ONE_V_ONE_CHAINS = [8453, 84532, 31337] as const;
+/** La banca (opcional): el piso de saldo y el barrido a la wallet del dueño. */
+const BANK_VARS = ["ARCADE_1V1_FLOOR", "ARCADE_1V1_SWEEP_TO", "ARCADE_1V1_SWEEP_ABOVE"] as const;
 
 /** ¿Una URL que el transporte http de viem puede usar? */
 function httpUrl(value: string): boolean {
@@ -56,7 +60,14 @@ function paid1v1FromEnv(
   hasKey: boolean,
 ): Paid1v1Config | undefined {
   const got = ONE_V_ONE_VARS.map((k) => present(env[k]));
-  if (got.every((v) => v === undefined)) return undefined;
+  const bank = BANK_VARS.map((k) => present(env[k]));
+  if (got.every((v) => v === undefined)) {
+    if (bank.every((v) => v === undefined)) return undefined;
+    throw new Error(
+      `${BANK_VARS.filter((_, i) => bank[i] !== undefined).join(", ")} only work with the paid 1v1 ` +
+        `tables on: they need all four of ${ONE_V_ONE_VARS.join(", ")}`,
+    );
+  }
   const missing = ONE_V_ONE_VARS.filter((_, i) => got[i] === undefined);
   if (missing.length > 0) {
     throw new Error(
@@ -90,11 +101,35 @@ function paid1v1FromEnv(
       "ARCADE_1V1_MAX_STAKE must be a plain positive decimal number of USDC, like 2 or 10",
     );
   }
+  // La banca. Los controles cruzados (el tope por encima del piso más la mesa,
+  // que el destino no sea el propio agente) los hace el agent-sdk al crear el
+  // agente; acá, el formato de cada variable.
+  const [floorRaw, sweepTo, aboveRaw] = bank;
+  if (floorRaw !== undefined && !/^\d+(\.\d+)?$/.test(floorRaw)) {
+    throw new Error(
+      "ARCADE_1V1_FLOOR must be a plain decimal number of USDC, 0 or more, like 20 (the balance the wallet never goes below)",
+    );
+  }
+  if ((sweepTo === undefined) !== (aboveRaw === undefined)) {
+    throw new Error("ARCADE_1V1_SWEEP_TO and ARCADE_1V1_SWEEP_ABOVE go together (both or neither)");
+  }
+  if (sweepTo !== undefined && !contractAddress(sweepTo)) {
+    throw new Error(
+      "ARCADE_1V1_SWEEP_TO must be the owner's wallet address (0x + 40 hex digits), not the zero address",
+    );
+  }
+  if (aboveRaw !== undefined && !plainPositive(aboveRaw)) {
+    throw new Error(
+      "ARCADE_1V1_SWEEP_ABOVE must be a plain positive decimal number of USDC, like 60",
+    );
+  }
   return {
     escrow: escrow as Hex,
     rpcUrl,
     chainId: chainId as Paid1v1Config["chainId"],
     maxStake: Number(maxRaw),
+    ...(floorRaw !== undefined ? { floor: Number(floorRaw) } : {}),
+    ...(sweepTo !== undefined ? { sweepTo: sweepTo as Hex, sweepAbove: Number(aboveRaw) } : {}),
   };
 }
 

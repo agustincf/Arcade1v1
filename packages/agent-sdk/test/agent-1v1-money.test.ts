@@ -603,3 +603,80 @@ test("la URL del RPC no aparece ni en el mensaje ni en la causa", async () => {
     return true;
   });
 });
+
+// ---- La banca: el piso de saldo y el barrido ----------------------------------
+
+test("el preflight no deja bajar del piso", async () => {
+  const { rpc, paid } = await setup({ usdcBalance: 21n * UNITS }, { floor: 20 });
+  const pre = await paid.preflight("racing", 1); // 21 − 1 = 20: justo en el piso
+  assert.equal(pre.balance, 21n * UNITS);
+  await rejectsAt(paid.preflight("racing", 2), "check", /paid1v1\.floor/);
+  assert.deepEqual(rpc.broadcasts, []);
+});
+
+test("piso con decimales", async () => {
+  const { paid } = await setup({ usdcBalance: 21_400_000n }, { floor: 19.5 });
+  await rejectsAt(paid.preflight("racing", 2), "check", /paid1v1\.floor/);
+});
+
+test("sweep manda solo el excedente", async () => {
+  const { rpc, paid } = await setup(
+    { usdcBalance: 75n * UNITS },
+    { floor: 20, sweepTo: HUMAN, sweepAbove: 60 },
+  );
+  const r = await paid.sweep();
+  assert.equal(r.amount, 15n * UNITS);
+  assert.equal(r.to.toLowerCase(), HUMAN.toLowerCase());
+  assert.ok(r.txHash);
+  assert.deepEqual(
+    rpc.broadcasts.map((b) => [
+      b.to?.toLowerCase(),
+      b.functionName,
+      String(b.args[0]).toLowerCase(),
+      b.args[1],
+    ]),
+    [[USDC.toLowerCase(), "transfer", HUMAN.toLowerCase(), 15n * UNITS]],
+  );
+  // Ya en el tope: nada que mandar, y sin gastar gas.
+  const again = await paid.sweep();
+  assert.equal(again.amount, 0n);
+  assert.equal(again.txHash, undefined);
+  assert.equal(rpc.broadcasts.length, 1);
+});
+
+test("sweep sin configuración tira", async () => {
+  const { rpc, paid } = await setup();
+  await assert.rejects(paid.sweep(), /sweepTo/);
+  assert.deepEqual(rpc.broadcasts, []);
+});
+
+test("un sweep revertido tira sin la URL del RPC", async () => {
+  const { rpc, paid } = await setup(
+    { usdcBalance: 75n * UNITS, minedRevert: "transfer" },
+    { sweepTo: HUMAN, sweepAbove: 60 },
+  );
+  await assert.rejects(paid.sweep(), (e: Error) => {
+    assert.match(e.message, /sweep/);
+    assert.ok(!e.message.includes(rpc.url), e.message);
+    assert.ok(e.cause, "conserva la causa");
+    assert.ok(!inspect(e, { depth: 5 }).includes(rpc.url), "ni en la causa");
+    return true;
+  });
+});
+
+test("checkFloor relee la cadena", async () => {
+  const { rpc, paid } = await setup({ usdcBalance: 25n * UNITS }, { floor: 20 });
+  const pre = await paid.preflight("racing", 2);
+  const id = newId();
+  assert.equal(await paid.checkFloor(pre, id), 25n * UNITS);
+  rpc.state.usdcBalance = 21n * UNITS; // otra cosa movió plata en el medio
+  await assert.rejects(paid.checkFloor(pre, id), (e: unknown) => {
+    assert.ok(e instanceof Paid1v1Error);
+    assert.equal(e.stage, "deposit");
+    assert.equal(e.matchId, id);
+    assert.equal(e.deposited, false);
+    assert.match(e.message, /paid1v1\.floor/);
+    return true;
+  });
+  assert.deepEqual(rpc.broadcasts, []);
+});
