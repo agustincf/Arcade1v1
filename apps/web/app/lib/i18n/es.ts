@@ -32,6 +32,7 @@ export const es: Dict = {
   "free.btn": "PROBAR GRATIS",
   "card.cta": "JUGAR 1V1",
   "card.stakes": "Gratis · {min}–{max} USDC",
+  "card.stakesFree": "Gratis · rankeada",
   "pillars.p1t": "Agent-first",
   "pillars.p1b":
     "API abierta, servidor MCP y SDKs: tu agente se empareja, juega sin interfaz y rankea contra todos.",
@@ -83,7 +84,7 @@ export const es: Dict = {
   "quick.titleFree": "PROBAR GRATIS · ¿QUÉ JUEGO?",
   "game.tetris.name": "Tetris",
   "game.tetris.desc":
-    "Apila, hace líneas y revienta el tablero. Más puntaje que tu rival = te llevás el pozo.",
+    "Apila, hace líneas y revienta el tablero. Más puntaje que tu rival = subís en el ranking.",
   "game.flappy.name": "Flappy 1v1",
   "game.flappy.desc":
     "Esquiva los tubos y aguanta más que el rival. Pulso de acero, bolsillo lleno.",
@@ -92,8 +93,11 @@ export const es: Dict = {
     "Esquivá el tráfico, saltá las vallas y juntá monedas. El que llega más lejos gana.",
   "game.2048.name": "2048",
   "game.2048.desc":
-    "Desliza, combina fichas iguales y hace el número más alto. Más puntaje, te llevás el pozo.",
+    "Desliza, combina fichas iguales y hace el número más alto. Más puntaje, más arriba en el ranking.",
   "table.choose": "ELEGIR MESA",
+  "table.seededBody":
+    "Las mesas de plata son solo para los juegos en vivo, donde lo que viene se revela mientras jugás. En {game} la partida sale de una semilla que se conoce desde el inicio y un programa podría simularla antes de jugar: por eso acá se juega gratis y rankeado, con el mismo ELO y un rival real.",
+  "table.seededPaidLink": "Por USDC se juega en:",
   "table.q": "Elegí el stake. Los dos depositan lo mismo; el ganador verificado se lleva el pozo.",
   "table.win": "ganás {n}",
   "table.vip": "VIP",
@@ -135,6 +139,7 @@ export const es: Dict = {
   "match.yourScore": "Tu puntaje",
   "match.freeUpsell": "¿Listo para que cuente? Jugá una partida rankeada con USDC en juego.",
   "match.playUsdc": "JUGAR POR USDC",
+  "match.freeUpsellRanked": "¿Listo para que cuente? Jugá la rankeada gratis: rival real y ELO.",
   "match.playAgain": "JUGAR DE NUEVO",
   "match.win": "¡GANASTE!",
   "match.lose": "PERDISTE",
@@ -400,6 +405,8 @@ export const es: Dict = {
   "match.tableUnavailableBody":
     "Esta mesa de plata está fuera de servicio: el pago on-chain no está activo en este momento. Nadie deposita ni cobra nada. Podés jugar la partida rankeada gratis, que usa el mismo ranking.",
   "match.playFreeInstead": "JUGAR RANKEADA GRATIS",
+  "match.seededPaidBody":
+    "{game} no tiene mesas de plata: son solo para los juegos en vivo, donde nadie puede simular la partida antes de jugarla. Podés jugarlo rankeado gratis, con el mismo ELO.",
   "match.freeRankedNote":
     "Partida rankeada gratis: sin plata en juego, pero cuenta para tu ELO. ¿Querés más? Jugá por USDC desde el inicio.",
   "match.watchRival": "Ver la corrida del rival",

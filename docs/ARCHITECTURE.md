@@ -130,6 +130,13 @@ reason; an arbiter that could not read the chain to check a deposit
      `VERIFIERS` map — this is a default-deny allowlist, not just a type).
    - `stake` must be `0` (free ladder) or one of `STAKES_ALLOWED` (default
      `1,2,5,10`, must match the contract's `allowedStake`).
+   - A paid stake only in a live game (`paidTablesFor`: `isLiveMatch` under the
+     current `RULES_V`). A seeded game (2048, Tetris, Snake) at stake > 0 is
+     rejected with `paid tables are live games only`: its seed comes with the
+     seat, so a program could simulate the whole match before playing it. A
+     game that moves to live gets its paid tables with its rules bump.
+     `PAID_SEEDED_GAMES=1` lifts the rule for the tests (they exercise payments
+     with 2048 replays); the production config guard refuses it on Base mainnet.
    - In production (`AUTH_REQUIRED`), the caller must sign
      `matchmakeAuthMessage(game, stake, address, ts)` with their wallet
      (`game-sdk/auth.ts`); the arbiter recovers the signer with viem's

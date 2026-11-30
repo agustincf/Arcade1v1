@@ -36,9 +36,11 @@ ESCROW=$(forge create src/Escrow1v1.sol:Escrow1v1 --rpc-url $RPC \
   | grep "Deployed to:" | awk '{print $3}')
 
 # RPC_URL va pinchado: una variable heredada del entorno no puede desviar esta
-# prueba a una red de verdad.
+# prueba a una red de verdad. PAID_SEEDED_GAMES=1: la prueba juega mesas de
+# plata de 2048 (su replay se arma fácil); el árbitro real tiene plata solo en
+# los juegos en vivo.
 USDC_ADDR=$USDC ESCROW_ADDR=$ESCROW CHAIN_ID=31337 ESCROW_ADDRESS=$ESCROW \
-  ARBITER_PRIVATE_KEY=$ARB_KEY RPC_URL=$RPC \
+  ARBITER_PRIVATE_KEY=$ARB_KEY RPC_URL=$RPC PAID_SEEDED_GAMES=1 \
   "$ROOT/node_modules/.bin/tsx" "$ROOT/apps/server/src/onchain-e2e.ts"
 CODE=$?
 

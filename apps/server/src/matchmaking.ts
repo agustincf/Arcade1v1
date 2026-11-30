@@ -286,6 +286,25 @@ const STAKES_ALLOWED: number[] = (process.env.STAKES_ALLOWED ?? "1,2,5,10")
   .map((s) => Number(s.trim()))
   .filter((n) => Number.isFinite(n) && n > 0);
 
+// MESAS DE PLATA SOLO EN LOS JUEGOS EN VIVO (C13 de docs/MAINNET.md). En 2048,
+// Tetris y Snake el árbitro entrega la semilla al emparejar, y con ella un
+// programa simula la partida entera antes de jugarla, prueba miles de variantes
+// y presenta la mejor: el replay verifica igual que cualquier otro. Contra una
+// persona y con plata, es una ventaja imposible de igualar y de detectar. En
+// vivo (Flappy, Carrera, Invaders) el azar llega de a poco y no hay nada que
+// simular. Cuando un juego pasa a jugarse en vivo (sus reglas), su mesa de plata
+// abre sola; la ladder gratis sigue con los seis.
+//
+// `PAID_SEEDED_GAMES=1` abre también los de semilla. Es solo para las pruebas
+// (que usan 2048 para probar la liquidación, porque su replay se arma fácil), y
+// el árbitro no arranca con eso en mainnet (config-guard.ts). Se lee en cada
+// llamada para que una prueba la pueda prender sin recargar el módulo.
+
+/** ¿Este juego tiene mesas de plata? Solo si se juega en vivo. */
+export function paidTablesFor(game: string): boolean {
+  return process.env.PAID_SEEDED_GAMES === "1" || isLiveMatch(game, RULES_V[game] ?? 1);
+}
+
 /** Lo que este árbitro espera del escrow, para cruzarlo con la cadena
  *  (escrow-check.ts): la red y la llave con que firma, su comisión y sus mesas. */
 export function escrowExpect(): EscrowExpect {
@@ -591,6 +610,13 @@ export async function matchmake(
   // hosteados y cualquier humano que quiera ELO sin arriesgar plata.
   if (stake !== 0 && !STAKES_ALLOWED.includes(stake)) {
     throw new Error(`stake not allowed: ${stake} (mesas: 0, ${STAKES_ALLOWED.join(", ")})`);
+  }
+  if (stake !== 0 && !paidTablesFor(game)) {
+    const live = Object.keys(RULES_V).filter((g) => paidTablesFor(g));
+    throw new Error(
+      `paid tables are live games only: ${game} is seeded, play it at stake 0 ` +
+        `(paid: ${live.join(", ")})`,
+    );
   }
   // Ni un asiento firmado mientras el escrow no esté verificado contra la
   // cadena (escrow-check.ts): con la red o el rol equivocados, la gente

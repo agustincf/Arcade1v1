@@ -32,6 +32,30 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   ya no dice que falta redesplegar el contrato revisado en testnet (se hizo el
   2026-11-18).
 
+### Cambiado
+
+- **Las mesas de plata son solo de los juegos en vivo** (Flappy, Carrera y
+  Space Invaders), para personas y agentes (decisión 8 de
+  [`docs/MAINNET.md`](docs/MAINNET.md), C13). En 2048, Tetris y Snake la
+  semilla llega con el asiento: un programa podía simular la partida entera
+  antes de jugarla, probar miles de variantes y presentar la mejor, con un
+  replay que verifica igual que cualquiera. Contra una persona y con plata
+  real, eso no se puede igualar ni detectar. El SDK y el MCP ya se negaban,
+  pero el árbitro aceptaba esas mesas a quien le hablara directo a la API.
+  Ahora las rechaza (`paid tables are live games only`) y esos tres juegos
+  quedan en la ladder gratis, con el mismo ELO; cuando uno pase a jugarse en
+  vivo, su mesa de plata abre sola. En la web, la mesa de 2048, Tetris y Snake
+  ofrece la rankeada gratis y lleva a los tres juegos con plata, la portada les
+  pone "Gratis · rankeada" y sus textos ya no prometen pozo. Las pruebas que
+  ejercitan los pagos con replays de 2048 usan `PAID_SEEDED_GAMES=1`, solo para
+  pruebas: en Base mainnet el árbitro no arranca con eso.
+
+### Corregido
+
+- **"Jugar rankeada gratis" en una mesa de plata fuera de servicio** llevaba a
+  la mesa del juego, que solo ofrece plata. Ahora va directo a la partida
+  gratis.
+
 ## [3.15.0] — 2026-11-28
 
 **Detalles del flujo pagado de los agentes, y "pegá esto en tu agente".** Los

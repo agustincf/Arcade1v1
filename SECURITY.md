@@ -513,9 +513,11 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
       deshabilitada con `setAllowedStake(x, false)` no acepta `open` ni
       `join`/`deposit` (v2), y el árbitro deja de firmar asientos con
       `STAKES_ALLOWED=` / `ALEPH_STAKES=0`. Las salidas nunca se frenan.
-- [ ] Semilla anticipada en los otros tres juegos (2048, Tetris, Snake): se
-      puede optimizar la corrida offline — _medio_ (Flappy, Carrera y Space
-      Invaders ya se juegan en vivo)
+- [x] Semilla anticipada en los otros tres juegos (2048, Tetris, Snake): se
+      puede optimizar la corrida offline — _medio_ — mitigado: Flappy, Carrera
+      y Space Invaders se juegan en vivo, y las mesas de plata son solo de esos
+      tres (2026-11-30). Los de semilla quedan en la ladder gratis, donde se
+      arriesga ELO y no plata, hasta pasarlos a en vivo.
 
 > **Conclusión:** la base está sólida y el contrato es seguro en lo que cubre,
 > pero **NO se debe activar dinero real** hasta cerrar al menos los 4 puntos

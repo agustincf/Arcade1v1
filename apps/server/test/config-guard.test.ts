@@ -311,3 +311,19 @@ test("Aleph en su propia red (decisión 6): mainnet solo con el 1v1", () => {
     } as unknown as NodeJS.ProcessEnv).some((e) => /ALEPH_CHAIN_ID inválido/.test(e)),
   );
 });
+
+test("PAID_SEEDED_GAMES=1 (plata en 2048, Tetris y Snake) no arranca en Base mainnet", () => {
+  const errs = productionConfigErrors({ ...OK, PAID_SEEDED_GAMES: "1" });
+  assert.ok(errs.some((e) => e.includes("PAID_SEEDED_GAMES")));
+  assert.ok(
+    !productionConfigErrors({ ...OK, CHAIN_ID: "84532", PAID_SEEDED_GAMES: "1" }).some((e) =>
+      e.includes("PAID_SEEDED_GAMES"),
+    ),
+    "en testnet es cosa de quien opera",
+  );
+  assert.ok(
+    !productionConfigErrors({ ...OK, PAID_SEEDED_GAMES: "0" }).some((e) =>
+      e.includes("PAID_SEEDED_GAMES"),
+    ),
+  );
+});

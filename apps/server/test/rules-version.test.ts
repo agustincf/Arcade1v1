@@ -44,6 +44,9 @@ test("una partida que esperaba rival con reglas VIEJAS no empareja a nadie: sale
   // restaura en el deploy que sube la versión de un juego. El árbitro ya no
   // acepta puntajes de esas reglas: quien se emparejara con ella jugaría una
   // partida entera para que le rechacen el envío.
+  // Mesa de plata de Snake: el árbitro real ya no la tiene (solo los juegos en
+  // vivo), pero esto prueba la cola de cualquier mesa de plata.
+  process.env.PAID_SEEDED_GAMES = "1";
   const current = RULES_V.snake;
   RULES_V.snake = current - 1;
   let old;
@@ -53,7 +56,12 @@ test("una partida que esperaba rival con reglas VIEJAS no empareja a nadie: sale
     RULES_V.snake = current;
   }
   assert.equal(old.rulesV, current - 1);
-  const fresh = await matchmake("snake", 1, NEW);
+  let fresh;
+  try {
+    fresh = await matchmake("snake", 1, NEW);
+  } finally {
+    delete process.env.PAID_SEEDED_GAMES;
+  }
   assert.notEqual(fresh.matchId, old.matchId, "no la empareja con la partida vieja");
   assert.equal(fresh.status, "waiting");
   assert.equal(fresh.rulesV, current);

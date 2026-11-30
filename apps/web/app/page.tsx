@@ -1,7 +1,7 @@
 "use client";
 
 import { LocaleLink as Link } from "@/app/components/LocaleLink";
-import { GAMES } from "@/app/lib/games";
+import { GAMES, hasPaidTables } from "@/app/lib/games";
 import { BetQuickPlay } from "@/app/components/BetQuickPlay";
 import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon, type PixelIconName } from "@/app/components/PixelIcon";
@@ -89,7 +89,9 @@ export default function HomePage() {
                 <span className="inline-flex items-center gap-2 text-(--color-accent)">
                   {t("card.cta")} <PixelIcon name="play" />
                 </span>
-                <span className="text-(--color-gold)">{stakes}</span>
+                <span className="text-(--color-gold)">
+                  {hasPaidTables(game.id) ? stakes : t("card.stakesFree")}
+                </span>
               </div>
             </div>
           </Link>

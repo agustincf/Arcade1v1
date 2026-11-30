@@ -138,6 +138,10 @@ En un hosting de Node (ej. Render), apuntando a `apps/server`:
     y `RL_MAX` / `RL_MAX_EXPENSIVE` / `RL_MAX_LIVE` (rate limit global / de
     endpoints caros / de los compromisos de las partidas en vivo, default 60
     cada 10 s).
+  - `PAID_SEEDED_GAMES` **no va** en producción: abre mesas de plata en 2048,
+    Tetris y Snake, que el árbitro tiene solo en los juegos en vivo (con la
+    semilla en la mano, un programa simula la partida antes de jugarla). Es para
+    las pruebas; en Base mainnet el árbitro no arranca con eso.
   - `PERSIST_DEBOUNCE_MS` — cada cuánto, como mucho, se sube el estado a Redis
     (default 20 s). **Ojo con bajarlo:** cada escritura se paga en ancho de
     banda, del hosting y de Upstash (el plan Free trae 10 GB por mes). Las

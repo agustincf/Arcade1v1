@@ -20,14 +20,14 @@ const { escrowVerified } = await import("./escrow-ok.js");
 const A = "0x" + "1".repeat(40);
 
 test("sin chequear el escrow, la mesa paga se rechaza y la gratis anda", async () => {
-  await assert.rejects(matchmake("2048", 1, A), /paid tables disabled/);
+  await assert.rejects(matchmake("flappy", 1, A), /paid tables disabled/);
   const free = await matchmake("2048", 0, A);
   assert.equal(free.stake, 0);
 });
 
 test("con el escrow verificado, la mesa paga empareja y trae el asiento firmado", async () => {
   await escrowVerified();
-  const v = await matchmake("2048", 1, A);
+  const v = await matchmake("flappy", 1, A);
   assert.equal(v.stake, 1);
   assert.ok(v.seatSig, "el asiento viene firmado");
 });
