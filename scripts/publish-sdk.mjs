@@ -5,12 +5,13 @@
 // extensiones de los imports relativos (Node ESM las exige), genera un
 // package.json publicable (exports → dist) y publica desde .publish/.
 //
-// Uso:  node scripts/publish-sdk.mjs <game-sdk|strategies|agent-sdk> [--dry-run]
+// Uso:  node scripts/publish-sdk.mjs <game-sdk|strategies|agent-sdk|arcade1v1> [--dry-run]
 //       [--otp=<código 2FA>]
 //
 // El ORDEN importa: cada paquete pinea sus deps del workspace a la versión
-// exacta, así que `strategies` tiene que estar en npm antes que `agent-sdk` o
-// quien lo instale se come un 404 al resolver esa dependencia.
+// exacta, así que `strategies` tiene que estar en npm antes que `agent-sdk` (y
+// `agent-sdk` antes que `arcade1v1`) o quien lo instale se come un 404 al
+// resolver esa dependencia.
 import { execSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,8 +23,9 @@ const ROOT = new URL("..", import.meta.url).pathname;
 // desincronizó (la 0.5.0 habría salido sin /live ni /flappy-live, y el
 // agent-sdk publicado, que los importa, no se habría podido ni importar).
 // `strategies` es dependencia del agent-sdk: si no está en npm, el agent-sdk
-// publicado es ininstalable.
-const PACKAGES = ["game-sdk", "strategies", "agent-sdk"];
+// publicado es ininstalable. `arcade1v1` (sin scope) es solo el ejecutable de
+// `npx arcade1v1`: un `bin` que llama al agent-sdk.
+const PACKAGES = ["game-sdk", "strategies", "agent-sdk", "arcade1v1"];
 
 const name = process.argv[2];
 const dryRun = process.argv.includes("--dry-run");
@@ -41,8 +43,10 @@ const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
 
 // Cada export del workspace ("./live": "./src/live.ts") se publica como
 // dist/live.js + dist/live.d.ts. Un export que no siga esa forma cortaría la
-// correspondencia, así que se rechaza antes de compilar.
-const entries = Object.entries(pkg.exports ?? { ".": "./src/index.ts" }).map(([key, file]) => {
+// correspondencia, así que se rechaza antes de compilar. Un paquete que solo
+// trae un `bin` (arcade1v1) no exporta nada.
+const defaultExports = pkg.bin ? {} : { ".": "./src/index.ts" };
+const entries = Object.entries(pkg.exports ?? defaultExports).map(([key, file]) => {
   const entry = key === "." ? "index" : key.slice(2);
   if (file !== `./src/${entry}.ts`) {
     console.error(`${name}: el export "${key}" apunta a ${file}; se esperaba ./src/${entry}.ts`);
@@ -64,6 +68,9 @@ writeFileSync(
         module: "ESNext",
         moduleResolution: "bundler",
         lib: ["ES2022", "DOM"],
+        // TypeScript 6 ya no suma solos los tipos de node_modules/@types: la
+        // CLI (agent-sdk/cli, arcade1v1) usa process y node:fs.
+        types: ["node"],
         strict: true,
         skipLibCheck: true,
         esModuleInterop: true,
@@ -82,6 +89,20 @@ try {
 } finally {
   rmSync(tsconfigPath, { force: true });
 }
+
+// Cada `bin` del workspace ("./src/cli.ts") se publica como dist/cli.js (sin
+// "./": npm 11 lo toma por inválido y lo borra al publicar); tsc
+// conserva su primera línea (#!/usr/bin/env node).
+const bins = Object.fromEntries(
+  Object.entries(pkg.bin ?? {}).map(([cmd, file]) => {
+    const m = /^\.\/src\/([\w-]+)\.ts$/.exec(file);
+    if (!m) {
+      console.error(`${name}: el bin "${cmd}" apunta a ${file}; se esperaba ./src/<archivo>.ts`);
+      process.exit(1);
+    }
+    return [cmd, `dist/${m[1]}.js`];
+  }),
+);
 
 // 2) Node ESM exige extensión en los imports relativos; tsc no la agrega.
 for (const f of readdirSync(join(stage, "dist"))) {
@@ -125,8 +146,9 @@ writeFileSync(
       license: pkg.license,
       type: "module",
       engines: { node: ">=18" },
-      sideEffects: false,
-      exports: exportsMap,
+      // Un ejecutable corre al importarse: no es "sin efectos" para un bundler.
+      ...(Object.keys(bins).length ? { bin: bins } : { sideEffects: false }),
+      ...(Object.keys(exportsMap).length ? { exports: exportsMap } : {}),
       ...(Object.keys(deps).length ? { dependencies: deps } : {}),
     },
     null,
