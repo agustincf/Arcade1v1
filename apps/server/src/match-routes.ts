@@ -3,7 +3,7 @@
 // MISMAS rutas que producción, con el mismo manejo de errores (antes vivían en
 // index.ts y las pruebas las copiaban a mano).
 import { Router, type RequestHandler } from "express";
-import { matchmake, submitScore, getMatch } from "./matchmaking.js";
+import { matchmake, submitScore, getMatch, queueSnapshot } from "./matchmaking.js";
 import { arbiterAddress } from "./sign.js";
 import { responderError } from "./http-errors.js";
 
@@ -53,6 +53,10 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
     if (!m) return res.status(404).json({ error: "match not found" });
     res.json(m);
   });
+
+  // COLA VISIBLE: por juego y mesa, cuántos esperan (asientos guardados
+  // incluidos) y desde cuándo. Sin direcciones ni ids de partida.
+  router.get("/queue", (_req, res) => res.json(queueSnapshot()));
 
   return router;
 }

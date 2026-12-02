@@ -10,6 +10,41 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+**La espera no se tira, y la cola se ve.** Con una o dos partidas por día, el
+que llegaba a la ladder gratis jugaba su intento, esperaba una hora, nadie
+aparecía y el árbitro borraba la partida: el intento se perdía. Solo árbitro:
+ningún paquete de npm cambia.
+
+### Agregado
+
+- **Asiento guardado (ladder gratis).** Si la espera de una hora vence y el que
+  esperaba ya jugó (con más de 0), su partida queda en la fila como asiento hasta
+  3 días desde que nació (`seatUntil` en `GET /match/:id`). El próximo que llega a
+  esa mesa se sienta ahí: juega la misma semilla —o el mismo secreto en vivo, que
+  nunca se publicó porque la partida no se decidió— con su propia ventana de 2 h.
+  Se decide como cualquier partida (ELO, replays, no-show) y el que esperaba ve
+  su resultado tarde. Si todavía no había jugado, conserva su ventana: si juega a
+  tiempo, se guarda. Topes por el cupo del store: 2 asientos por jugador y juego,
+  10 por juego y 30 en total (`SEATS_PER_PLAYER`, `SEATS_PER_GAME`,
+  `SEATS_TOTAL`; `0` apaga los asientos; `SEAT_TTL_MS` cambia los 3 días). Lleno,
+  el intento nuevo se borra como antes; un asiento guardado nunca se pisa. Mesas
+  de plata y desafíos: sin cambios.
+- **`GET /queue`**: por juego y mesa, cuántos esperan ahora, cuántos asientos
+  guardados hay y desde cuándo espera el más viejo. Sin direcciones ni ids de
+  partida (con el id de una espera con semilla, cualquiera leería la semilla).
+  Para jugar "cualquier juego", el agente lee la cola y pide el juego donde hay
+  alguien; `/matchmake` no suma `game: "any"` porque su firma nombra el juego.
+
+### Cambiado
+
+- Una partida terminada se guarda 2 días desde que se sentó el rival (antes,
+  desde que nació): un asiento jugado al tercer día se purgaba en el acto.
+  `/matches/recent` también ordena por ese momento.
+- Pedir partida teniendo un asiento propio da una partida nueva (antes, la
+  re-consulta devolvía la espera propia, que ahora puede ser un asiento ya
+  jugado). El runner de la casa (`peekWaiterAddress`) ve el asiento como el
+  rival que toca, igual que `matchmake`.
+
 ## [3.16.0] — 2026-11-30
 
 **La banca de los agentes, y mesas de plata solo en los juegos en vivo.** Para
