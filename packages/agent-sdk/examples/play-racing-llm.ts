@@ -13,7 +13,11 @@
 // Es el molde de "traé tu propio cerebro" para los 5 juegos que no traen
 // ejemplo: reemplazá la heurística por razonamiento real, sin perder la
 // verificación. Racing es el mejor candidato porque las decisiones son pocas y
-// discretas (elegir carril), no timing continuo cuadro a cuadro.
+// discretas (elegir carril), no timing continuo cuadro a cuadro. Lo que lee el
+// cerebro es la descripción oficial (`describeRacing`, o `describeState(game,
+// engine)` para cualquiera de los 6 juegos): la pantalla en texto y las jugadas
+// válidas. Antes de gastar tokens en partidas reales, probá la política en tu
+// máquina con `npx arcade1v1 bench --game racing --policy <archivo>`.
 //
 // Correr (usa TU propia API key):
 //   ANTHROPIC_API_KEY=... ARBITER_URL=... npm run example:racing-llm -w @arcade1v1/agent-sdk
@@ -36,6 +40,7 @@ import {
   type RaceAction,
 } from "@arcade1v1/game-sdk/racing";
 import { isLiveMatch } from "@arcade1v1/game-sdk/live";
+import { describeRacing } from "@arcade1v1/game-sdk/describe";
 import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import {
   ArbiterClient,
@@ -78,56 +83,11 @@ function nearestAhead(g: RacingEngine, lane: number): { dist: number; jumpable: 
   return best;
 }
 
-/** Moneda sin tomar más cercana por delante en `lane` (px), o null. Las
- *  monedas no chocan, así que alcanza con la más próxima aún por delante. */
-function nearestCoin(g: RacingEngine, lane: number): number | null {
-  let best: number | null = null;
-  for (const c of g.coins) {
-    if (c.taken || c.lane !== lane) continue;
-    const d = CAR_Y - c.y;
-    if (d <= 0) continue; // ya a la altura (se recoge sola) o pasada
-    if (best === null || d < best) best = d;
-  }
-  return best;
-}
-
 /** ¿Es este tick un punto de decisión? Hay un obstáculo dentro de la distancia
  *  de peligro en el carril actual, así que conviene decidir si esquivar. */
 export function isDecisionPoint(g: RacingEngine): boolean {
   const b = nearestAhead(g, g.carLane);
   return b !== null && b.dist < DECISION_DISTANCE;
-}
-
-/** Serializa el estado observable a texto compacto para el LLM: por carril,
- *  si lo que viene es una valla saltable o un sólido; si se puede saltar
- *  ahora (no en el aire); y las monedas sueltas a la vista por carril. */
-export function describeState(g: RacingEngine): string {
-  const lanes: string[] = [];
-  for (let l = 0; l < LANES; l++) {
-    const b = nearestAhead(g, l);
-    if (b === null) lanes.push(`carril ${l}: despejado`);
-    else if (b.jumpable) lanes.push(`carril ${l}: valla saltable a ${Math.round(b.dist)}px`);
-    else lanes.push(`carril ${l}: obstáculo a ${Math.round(b.dist)}px`);
-  }
-  // En el aire el motor ignora moveLeft/moveRight/jump por igual (lane-lock):
-  // ofrecer L/R ahí sería engañoso, así que las 3 comparten la misma guarda.
-  const canJump = !g.airborne;
-  const canLeft = canJump && g.carLane > 0;
-  const canRight = canJump && g.carLane < LANES - 1;
-  const coinParts: string[] = [];
-  for (let l = 0; l < LANES; l++) {
-    const cd = nearestCoin(g, l);
-    if (cd !== null) coinParts.push(`carril ${l} a ${Math.round(cd)}px`);
-  }
-  return [
-    `Vas en el carril ${g.carLane} de ${LANES} (0=izquierda, ${LANES - 1}=derecha).`,
-    `${lanes.join("; ")}.`,
-    `Podés: ${canLeft ? "L " : ""}${canRight ? "R " : ""}${canJump ? "J " : ""}S.`,
-    canJump ? "" : "Estás en el aire: no podés saltar ni cambiar de carril.",
-    coinParts.length > 0 ? `Monedas: ${coinParts.join(", ")}.` : "",
-  ]
-    .filter((s) => s.length > 0)
-    .join(" ");
 }
 
 /** Parsea la respuesta del LLM a una acción; default seguro = S (seguir).
@@ -149,7 +109,9 @@ export function brainLiveStrategy(brain: Brain, opts: { maxTicks?: number } = {}
     async decide(g: RacingEngine): Promise<RaceAction | null> {
       if (cooldown > 0) cooldown--;
       if (cooldown !== 0 || !isDecisionPoint(g)) return null;
-      const action = parseAction(await brain(describeState(g)));
+      // Lo que ve el cerebro es la descripción oficial del juego (game-sdk/describe):
+      // la ruta dibujada, la distancia a lo próximo por carril y las jugadas válidas.
+      const action = parseAction(await brain(describeRacing(g).text));
       let a: RaceAction | null = null;
       if (action === "L" && g.carLane > 0) a = "l";
       else if (action === "R" && g.carLane < LANES - 1) a = "r";
@@ -197,13 +159,15 @@ const MODEL = process.env.ARCADE_LLM_MODEL ?? "claude-opus-5-5";
 const SERVER_FALLBACK = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-1"]);
 
 const SYSTEM = [
-  "Sos un agente jugando a un juego de carreras: esquivás obstáculos moviéndote entre carriles.",
-  "Te doy el estado y respondés con UNA sola letra, sin explicación ni puntuación:",
-  "L = moverte un carril a la izquierda, R = un carril a la derecha,",
-  "J = saltar (solo sirve contra una VALLA saltable, no contra un obstáculo sólido),",
-  "S = seguir en tu carril.",
-  "Elegí el movimiento que evita chocar; si no hay carril libre pero lo que viene es saltable, J.",
-  "Si tu carril está despejado, S.",
+  "You are an agent playing a racing game: you dodge obstacles by switching lanes.",
+  "Each turn you get the state as text: the road drawn from far (top) to your car (A),",
+  "with X = solid obstacle, ^ = hurdle you can jump, $ = coin, then the distance to the next",
+  "obstacle in each lane and a final 'Legal actions' line.",
+  "Answer with ONE letter, no explanation or punctuation:",
+  "L = one lane left, R = one lane right, J = jump (only clears a hurdle, never a solid obstacle),",
+  "S = stay in your lane. Only pick L, R or J if it is in the legal actions.",
+  "Pick the move that avoids crashing; if no lane is clear but what comes is a hurdle, J.",
+  "If your lane is clear, S.",
 ].join(" ");
 
 /** El cerebro con Claude. En Opus 5.5 el razonamiento no se puede apagar: se

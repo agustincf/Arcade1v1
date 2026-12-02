@@ -9,12 +9,12 @@ import {
 } from "@arcade1v1/game-sdk/racing";
 import { racingLive } from "@arcade1v1/game-sdk/racing-live";
 import { liveActions } from "@arcade1v1/game-sdk/live";
+import { describeState } from "@arcade1v1/game-sdk/describe";
 import {
   playRacingWithBrain,
   brainLiveStrategy,
   claudeBrain,
   parseAction,
-  describeState,
   type Action,
   type Brain,
 } from "../examples/play-racing-llm.js";
@@ -79,67 +79,22 @@ test("playRacingWithBrain: un cerebro que decide J salta y el replay igual verif
   );
 });
 
-test("describeState: describe el carril actual y qué carriles están despejados", () => {
+test("brainLiveStrategy: el cerebro recibe el estado oficial en texto (describeState)", async () => {
   const g = new RacingEngine(1);
   g.carLane = 1;
   g.obstacles.length = 0;
-  // Obstáculo por delante en el carril 0, y a la ALTURA del auto en el carril 2:
-  // el motor choca en una ventana simétrica, así que el carril 2 NO está despejado.
-  g.obstacles.push({ lane: 0, y: CAR_Y - 120, kind: 0, jumpable: false, passed: false });
-  g.obstacles.push({ lane: 2, y: CAR_Y, kind: 0, jumpable: false, passed: false });
-
-  const state = describeState(g);
-  assert.match(state, /carril 1 de 3/, "reporta el carril actual");
-  assert.match(
-    state,
-    /carril 0: obstáculo a 120px/,
-    "reporta la distancia al obstáculo de adelante",
-  );
-  // Regresión del fix de ventana de peligro: un obstáculo a la altura del auto
-  // es peligro inmediato (0px), no 'despejado'.
-  assert.match(state, /carril 2: obstáculo a 0px/, "un obstáculo a la altura no es 'despejado'");
-});
-
-test("describeState: distingue una valla saltable de un obstáculo sólido, y ofrece J", () => {
-  const g = new RacingEngine(1);
-  g.carLane = 1;
-  g.obstacles.length = 0;
-  g.obstacles.push({ lane: 0, y: CAR_Y - 90, kind: 0, jumpable: true, passed: false });
-  g.obstacles.push({ lane: 2, y: CAR_Y - 90, kind: 0, jumpable: false, passed: false });
-
-  const state = describeState(g);
-  assert.match(
-    state,
-    /carril 0: valla saltable a 90px/,
-    "una valla se describe distinta de un sólido",
-  );
-  assert.match(state, /carril 2: obstáculo a 90px/, "un sólido sigue siendo 'obstáculo'");
-  assert.match(state, /Podés: L R J S/, "puede saltar: no está en el aire");
-});
-
-test("describeState: en el aire no ofrece J ni cambiar de carril", () => {
-  const g = new RacingEngine(1);
-  g.carLane = 1;
-  g.jump(); // motor real: jumpTicks>0 => airborne
-  assert.ok(g.airborne, "precondición: el salto arrancó");
-
-  const state = describeState(g);
-  assert.match(state, /Podés: S\b/, "en el aire, J no está entre las opciones");
-  assert.doesNotMatch(state, /Podés:.*J/, "en el aire no se ofrece J");
-  assert.match(state, /en el aire/, "explica por qué no puede actuar");
-});
-
-test("describeState: reporta monedas sueltas por delante en su carril", () => {
-  const g = new RacingEngine(1);
-  g.carLane = 1;
-  g.obstacles.length = 0;
+  // Un sólido 120 px adelante en el carril del auto: es un punto de decisión.
+  g.obstacles.push({ lane: 1, y: CAR_Y - 120, kind: 0, jumpable: false, passed: false });
   g.coins.length = 0;
-  g.coins.push({ lane: 2, y: CAR_Y - 80, taken: false });
-  g.coins.push({ lane: 0, y: CAR_Y - 200, taken: true }); // ya tomada: no cuenta
-
-  const state = describeState(g);
-  assert.match(state, /Monedas: carril 2 a 80px/, "reporta la moneda suelta más cercana");
-  assert.doesNotMatch(state, /carril 0 a/, "una moneda ya tomada no se reporta");
+  const expected = describeState("racing", g).text;
+  const seen: string[] = [];
+  const strategy = brainLiveStrategy(async (state) => {
+    seen.push(state);
+    return "L";
+  });
+  assert.equal(await strategy.decide(g, 0), "l");
+  assert.deepEqual(seen, [expected], "una consulta, con el texto oficial tal cual");
+  assert.match(seen[0], /Legal actions: l r j/);
 });
 
 test("brainLiveStrategy: en vivo el cerebro decide lo mismo que de corrido, con los mismos estados", async () => {
