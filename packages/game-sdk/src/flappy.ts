@@ -145,7 +145,17 @@ export class FlappyEngine {
   }
 }
 
-export const FLAPPY_CONST = { WIDTH, HEIGHT, BIRD_X, BIRD_R, PIPE_W, GAP, GROUND_H };
+export const FLAPPY_CONST = {
+  WIDTH,
+  HEIGHT,
+  BIRD_X,
+  BIRD_R,
+  PIPE_W,
+  GAP,
+  GROUND_H,
+  GRAVITY,
+  FLAP_VY,
+};
 
 /** Replay: semilla + ticks totales + los ticks en los que se aleteo. */
 export interface ReplayFlappy {

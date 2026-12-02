@@ -31,6 +31,8 @@
     "./flappy-live": "./src/flappy-live.ts",
     "./live-play": "./src/live-play.ts",
     "./live-games": "./src/live-games.ts",
+    "./live-local": "./src/live-local.ts",
+    "./describe": "./src/describe.ts",
     "./racing": "./src/racing.ts",
     "./racing-live": "./src/racing-live.ts",
     "./invaders-live": "./src/invaders-live.ts",
