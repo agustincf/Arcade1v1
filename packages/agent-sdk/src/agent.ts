@@ -153,10 +153,16 @@ export function createAgent(opts: {
    *  `0x` + 40 hex y no la cero (el checksum no se exige); `undefined` o "" es
    *  "sin pin", y cualquier otro valor hace tirar a `createAgent`. */
   escrow?: string;
-  /** Aleph: el modelo de IA que este agente DECLARA al sentarse ("claude-sonnet-5",
-   *  "openai/gpt-5"). Va firmado en el pedido de asiento, queda en esa sala y se
-   *  ve en público como "declarado", con su fila en la tabla por modelo
-   *  (`GET /aleph/models`). Se normaliza con `normalizeModel`. Nadie lo verifica. */
+  /** El modelo de IA que este agente DECLARA ("claude-sonnet-5",
+   *  "openai/gpt-5"). Va firmado al emparejar, queda congelado en ese asiento y
+   *  se ve en público como "declarado", con su fila en la tabla por modelo
+   *  (`GET /aleph/models` en Aleph, `GET /models/:game` en el 1v1). Se
+   *  normaliza con `normalizeModel`. Nadie lo verifica.
+   *
+   *  En el 1v1 se declara solo cuando decide el modelo: en `matchmake` (para
+   *  jugar la partida por tu cuenta) y en `playAndSubmit` con `strategy` o
+   *  `liveStrategy` propias. Con la estrategia por defecto juega la heurística
+   *  del SDK, no el modelo, y no se declara nada. */
   model?: string;
   /** Mesas 1v1 de plata: el RPC, el Escrow1v1 en el que confía el operador, su
    *  red y el tope por mesa (USDC). Con esto y una `privateKey` fondeada,
@@ -168,7 +174,13 @@ export function createAgent(opts: {
 }): {
   address: Hex;
   client: ArbiterClient;
-  matchmake(game: string, stake: number): Promise<MatchView>;
+  /** Empareja en la ladder gratis (firmado). Declara el `model` del agente;
+   *  `opts.model` lo pisa para esta partida y `{ model: null }` no declara
+   *  nada. Para jugarla por tu cuenta y presentarla con `submit`. */
+  matchmake(game: string, stake: number, opts?: { model?: string | null }): Promise<MatchView>;
+  /** Firma y envía el puntaje y el replay de una partida que jugaste por tu
+   *  cuenta (después de `matchmake`). El árbitro re-simula el replay. */
+  submit(matchId: string, score: number, replay: unknown): Promise<MatchView>;
   /** La vista de una partida con la dirección de este agente: el resultado, y
    *  en una mesa de plata `settleTx` o `refund` cuando el árbitro pagó o
    *  reembolsó. */
@@ -187,6 +199,9 @@ export function createAgent(opts: {
     stake: number;
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
+    /** El modelo que declara esta partida (pisa al de `createAgent`). Solo con
+     *  `strategy` o `liveStrategy` propias: con la estrategia por defecto tira. */
+    model?: string;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
     MatchView & {
@@ -340,16 +355,59 @@ export function createAgent(opts: {
   }
 
   // Emparejar FIRMADO (el árbitro en producción lo exige: anti-suplantación).
-  async function matchmake(game: string, stake: number): Promise<MatchView> {
+  // El modelo declarado va normalizado ACÁ: el árbitro re-arma el mensaje con
+  // el modelo normalizado, así que firmar el crudo daría "bad signature".
+  async function matchmake(
+    game: string,
+    stake: number,
+    mmOpts: { model?: string | null } = {},
+  ): Promise<MatchView> {
     assertFreeSeat(stake);
+    const model = mmOpts.model === null ? undefined : normalizeModel(mmOpts.model ?? opts.model);
     const auth = await signMatchmake({
       game,
       stake,
       address: wallet.address,
       privateKey: wallet.privateKey,
       ts: clock(),
+      model,
     });
-    return client.matchmake(game, stake, wallet.address, auth);
+    return client.matchmake(game, stake, wallet.address, auth, model);
+  }
+
+  async function submit(matchId: string, score: number, replay: unknown): Promise<MatchView> {
+    const signature = await signScore({
+      matchId,
+      address: wallet.address,
+      score,
+      privateKey: wallet.privateKey,
+    });
+    return client.submitScore(matchId, wallet.address, score, replay, signature);
+  }
+
+  // EL MODELO QUE DECLARA UNA PARTIDA de `playAndSubmit`. Solo si decide el
+  // modelo, o sea con una estrategia propia (`strategy`, o `liveStrategy` en un
+  // juego en vivo). Con la estrategia por defecto juega la heurística del SDK:
+  // declararla como "claude-…" llenaría la tabla por modelo de puntajes que no
+  // son del modelo. El `model` del agente no viaja, y uno explícito es un error.
+  function declaredModelFor(args: {
+    game: string;
+    strategy?: Strategy;
+    liveStrategy?: LiveStrategy;
+    model?: string;
+  }): string | undefined {
+    const live = isLiveMatch(args.game, RULES_V[args.game]);
+    const own = live ? args.liveStrategy !== undefined : args.strategy !== undefined;
+    if (!own) {
+      if (args.model !== undefined) {
+        throw new Error(
+          `model "${args.model}" with the default strategy: the SDK's built-in heuristic plays, ` +
+            `not your model — pass ${live ? "liveStrategy" : "strategy"}, or drop model`,
+        );
+      }
+      return undefined;
+    }
+    return normalizeModel(args.model ?? opts.model);
   }
 
   async function getResult(matchId: string): Promise<MatchView> {
@@ -361,6 +419,7 @@ export function createAgent(opts: {
     stake: number;
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
+    model?: string;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
     MatchView & {
@@ -372,9 +431,11 @@ export function createAgent(opts: {
   > {
     if (args.stake > 0) return playPaid(args);
     // Un juego en vivo se valida ANTES de emparejar: si esta llamada no puede
-    // jugarlo, emparejar dejaría una partida que se pierde por no jugarla.
+    // jugarlo, emparejar dejaría una partida que se pierde por no jugarla. Lo
+    // mismo un modelo declarado que no puede ir (ver declaredModelFor).
     if (isLiveMatch(args.game, RULES_V[args.game])) liveStrategyFor(args);
-    const m = await matchmake(args.game, args.stake);
+    const model = declaredModelFor(args);
+    const m = await matchmake(args.game, args.stake, { model: model ?? null });
     // Guard de versión: si el árbitro corre otras reglas, avisar YA (antes de
     // jugar), con el remedio. El árbitro repite este control en el submit.
     const localV = RULES_V[args.game];
@@ -401,15 +462,16 @@ export function createAgent(opts: {
 
   // Pedir asiento en una mesa de plata (firmado, con el reloj del agente). Solo
   // lo llama el flujo pagado, que revisó todo antes y deposita enseguida.
-  async function seatPaid(game: string, stake: number): Promise<MatchView> {
+  async function seatPaid(game: string, stake: number, model?: string): Promise<MatchView> {
     const auth = await signMatchmake({
       game,
       stake,
       address: wallet.address,
       privateKey: wallet.privateKey,
       ts: clock(),
+      model,
     });
-    return client.matchmake(game, stake, wallet.address, auth);
+    return client.matchmake(game, stake, wallet.address, auth, model);
   }
 
   // Verificar el asiento. Si un p2 recibe un asiento que no firmó el árbitro
@@ -419,13 +481,14 @@ export function createAgent(opts: {
     view: MatchView,
     stake: number,
     pre: Awaited<ReturnType<NonNullable<typeof paid>["preflight"]>>,
+    model?: string,
   ): Promise<MatchView> {
     try {
       await paid!.verifySeat(view, stake, pre);
       return view;
     } catch (e) {
       if (view.role !== "p2" || !/not signed by the arbiter/.test((e as Error).message)) throw e;
-      const again = await seatPaid(view.game, stake);
+      const again = await seatPaid(view.game, stake, model);
       if (again.matchId !== view.matchId) throw e;
       await paid!.verifySeat(again, stake, pre);
       return again;
@@ -437,6 +500,7 @@ export function createAgent(opts: {
     stake: number;
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
+    model?: string;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
     MatchView & {
@@ -476,12 +540,12 @@ export function createAgent(opts: {
     try {
       // Una estrategia que no sirve, antes de tocar la red (sin preguntarle nada
       // al árbitro ni al RPC). Un juego que no es en vivo lo rechaza el preflight.
-      if (isLiveMatch(args.game, RULES_V[args.game])) {
-        try {
-          liveStrategyFor(args);
-        } catch (e) {
-          throw new Paid1v1Error(`${(e as Error).message} — not taking a seat`, { stage: "check" });
-        }
+      let model: string | undefined;
+      try {
+        if (isLiveMatch(args.game, RULES_V[args.game])) liveStrategyFor(args);
+        model = declaredModelFor(args);
+      } catch (e) {
+        throw new Paid1v1Error(`${(e as Error).message} — not taking a seat`, { stage: "check" });
       }
       // La banca: antes de sentarse, lo que pase del tope va a la wallet del
       // dueño. Si el barrido falla, se juega igual (el piso sigue protegiendo)
@@ -499,9 +563,9 @@ export function createAgent(opts: {
       // Todo lo que puede fallar sin gastar, ANTES de sentarse.
       const pre = await paid.preflight(args.game, args.stake);
       const seatedAt = clock();
-      let view = await seatPaid(args.game, args.stake);
+      let view = await seatPaid(args.game, args.stake, model);
       matchId = view.matchId;
-      view = await verifyOrReask(view, args.stake, pre);
+      view = await verifyOrReask(view, args.stake, pre, model);
       notify({ step: "seated", matchId: view.matchId });
 
       let deposit: Paid1v1Deposit;
@@ -519,7 +583,7 @@ export function createAgent(opts: {
         // mandar el depósito: un p1 que pide de nuevo con su `open` todavía
         // invisible puede terminar sentado en otra partida, con dos depósitos.
         const first = view.matchId;
-        const again = await seatPaid(args.game, args.stake);
+        const again = await seatPaid(args.game, args.stake, model);
         if (
           again.matchId !== view.matchId ||
           again.role !== view.role ||
@@ -1271,6 +1335,7 @@ export function createAgent(opts: {
     address: wallet.address,
     client,
     matchmake,
+    submit,
     getResult,
     playAndSubmit,
     resume1v1,

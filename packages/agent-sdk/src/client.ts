@@ -28,6 +28,11 @@ export interface MatchView {
   secret?: string;
   /** Versión de reglas del juego en esta partida (el SDK nuevo la valida). */
   rulesV?: number;
+  /** El modelo DECLARADO de cada jugador que declaró uno (dirección en
+   *  minúsculas -> modelo normalizado). Nadie lo verifica. Árbitros desde 3.17. */
+  models?: Record<string, string>;
+  /** Hasta cuándo se aceptan puntajes (epoch ms). Árbitros desde 3.17. */
+  submitDeadline?: number;
   status: "waiting" | "ready" | "settled" | "draw";
   role?: "p1" | "p2";
   opponent?: string;
@@ -72,6 +77,21 @@ export interface MatchView {
   rivalReplay?: unknown;
   rating?: number;
   ratingDelta?: number;
+}
+
+/** Una fila de la tabla por modelo de un juego 1v1 (`GET /models/:game`). */
+export interface ModelRow1v1 {
+  model: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  /** Partidas en las que presentó puntaje (un no-show no). */
+  scored: number;
+  avgScore: number | null;
+  bestScore: number | null;
+  firstAt: number;
+  lastAt: number;
 }
 
 /** Lo que contesta `GET /health`. `escrow` aparece solo con el escrow del 1v1
@@ -485,8 +505,22 @@ export class ArbiterClient {
     stake: number,
     address: string,
     auth?: { signature: string; ts: number },
+    /** El modelo que declara (ya normalizado: es el que va en la firma). */
+    model?: string,
   ): Promise<MatchView> {
-    return this.post("/matchmake", { game, stake, address, ...(auth ?? {}) });
+    return this.post("/matchmake", {
+      game,
+      stake,
+      address,
+      ...(auth ?? {}),
+      ...(model ? { model } : {}),
+    });
+  }
+
+  /** La tabla por modelo declarado de un juego 1v1 (`GET /models/:game`). */
+  async models(game: string): Promise<ModelRow1v1[]> {
+    const j = await this.get<{ models?: ModelRow1v1[] }>(`/models/${encodeURIComponent(game)}`);
+    return j.models ?? [];
   }
 
   submitScore(
