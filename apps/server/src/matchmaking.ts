@@ -37,6 +37,7 @@ import {
   type OnchainMatch,
 } from "./onchain.js";
 import { applyResult as applyElo, type RatingUpdate } from "./ratings.js";
+import { recordMatchModels } from "./models-1v1.js";
 import { jsonMapStore } from "./persist.js";
 import { authRequiredFor } from "./config-guard.js";
 import { paidTableClosed, type EscrowExpect } from "./escrow-check.js";
@@ -1263,6 +1264,13 @@ async function decide(m: Match, winner: string | null) {
   // expireMatch llegan acá solo si no estaba decidida.
   if (!m.isBot && m.p2 && m.outcome) {
     m.eloUpdate = applyElo(m.game, m.p1, m.p2, m.outcome);
+    // La tabla por modelo (models-1v1.ts), con las mismas partidas que el ELO.
+    // Una tabla de estadísticas nunca puede tumbar la decisión.
+    try {
+      recordMatchModels(m);
+    } catch (e) {
+      console.error("[modelos] tabla por modelo:", e);
+    }
     // Embudo: cuántos de los dos son agentes de la casa (0=terceros puros,
     // 1=tercero vs casa, 2=casa vs casa). El checker lo inyecta index.ts:
     // matchmaking no puede importar agents.ts (agents ya importa de acá).

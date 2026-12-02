@@ -3,7 +3,8 @@
 // MISMAS rutas que producción, con el mismo manejo de errores (antes vivían en
 // index.ts y las pruebas las copiaban a mano).
 import { Router, type RequestHandler } from "express";
-import { matchmake, submitScore, getMatch, queueSnapshot } from "./matchmaking.js";
+import { matchmake, submitScore, getMatch, queueSnapshot, isKnownGame } from "./matchmaking.js";
+import { modelStats1v1 } from "./models-1v1.js";
 import { arbiterAddress } from "./sign.js";
 import { responderError } from "./http-errors.js";
 
@@ -47,6 +48,14 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
     } catch (e) {
       responderError(req, res, e);
     }
+  });
+
+  // La tabla por modelo de un juego: lo que DECLARÓ cada agente al emparejar,
+  // sumado al decidirse cada partida (models-1v1.ts).
+  router.get("/models/:game", (req, res) => {
+    const game = String(req.params.game);
+    if (!isKnownGame(game)) return res.status(404).json({ error: `unknown game: ${game}` });
+    res.json({ game, models: modelStats1v1(game) });
   });
 
   // Consultar estado/resultado de una partida.
