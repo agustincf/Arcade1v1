@@ -14,16 +14,18 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
   router.get("/arbiter", (_req, res) => res.json({ address: arbiterAddress() }));
 
   // Emparejar: el 2do en llegar se junta con el 1ro. En producción exige la firma
-  // del jugador ({ signature, ts }; ver matchmakeAuthMessage en el game-sdk).
+  // del jugador ({ signature, ts }; ver matchmakeAuthMessage en el game-sdk),
+  // que cubre también el `model` declarado si viene.
   router.post("/matchmake", async (req, res) => {
-    const { game, stake, address, signature, ts } = req.body ?? {};
+    const { game, stake, address, signature, ts, model } = req.body ?? {};
     // Ojo: stake 0 (ladder gratis) es válido -> chequear presencia, no truthiness.
     if (!game || stake === undefined || stake === null || !address) {
       return res.status(400).json({ error: "faltan game, stake o address" });
     }
     try {
       const auth = signature ? { signature: String(signature), ts: Number(ts) } : undefined;
-      res.json(await matchmake(String(game), Number(stake), String(address), auth));
+      // `model`: el modelo de IA que declara (opcional, firmado con el resto).
+      res.json(await matchmake(String(game), Number(stake), String(address), auth, model));
     } catch (e) {
       responderError(req, res, e);
     }
