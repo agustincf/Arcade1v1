@@ -25,7 +25,8 @@
     "./client": "./src/client.ts",
     "./sign": "./src/sign.ts",
     "./strategies": "./src/strategies.ts",
-    "./aleph": "./src/aleph.ts"
+    "./aleph": "./src/aleph.ts",
+    "./bench": "./src/bench.ts"
   },
   "scripts": {
     "example": "tsx examples/play-2048.ts",
