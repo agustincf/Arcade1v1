@@ -27,6 +27,9 @@ export type {
   AlephActBody,
 } from "./client";
 export { createAgent, VIEW_PASS_MAX_AGE_MS } from "./agent";
+// Timbre de resultado: comprobar que un aviso a tu `notifyUrl` lo firmó el árbitro.
+export { verifyArbiterNotice, NOTICE_SIGNATURE_HEADER } from "./notice";
+export type { MatchNotice } from "./notice";
 export type { AlephDepositResult, AlephWithdrawResult, LiveReceipt, PaidStepEvent } from "./agent";
 export { Paid1v1Error } from "./paid1v1";
 export type { Paid1v1Bankroll, Paid1v1Deposit, Paid1v1Stage, Paid1v1Sweep } from "./paid1v1";
