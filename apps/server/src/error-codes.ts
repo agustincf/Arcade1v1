@@ -48,17 +48,17 @@ const ERROR_CATALOG: Row[] = [
   },
   {
     code: "INVALID_WEBHOOK_URL",
-    match: /^webhookUrl/i,
-    hint: "webhookUrl must be an https URL on a public host, without credentials.",
+    match: /^(invalid: )?(webhookUrl|notifyUrl)/i,
+    hint: "webhookUrl and notifyUrl must be an https URL on a public host, without credentials.",
   },
   {
     code: "MISSING_FIELDS",
-    match: /^(faltan? |missing address|name required)/i,
+    match: /^(faltan? |missing address|name required|invalid: [\w ]+ (is|are) required)/i,
     hint: `Send every required field in the JSON body; ${SPEC} has each endpoint's schema.`,
   },
   {
     code: "INVALID_ADDRESS",
-    match: /^(bad address|bad owner address|invalid address)/i,
+    match: /^(bad address|bad owner address|invalid address|invalid: \w+ must be an address)/i,
     hint: "Use a wallet address: 0x followed by 40 hex characters.",
   },
 
@@ -340,13 +340,44 @@ const ERROR_CATALOG: Row[] = [
   },
   {
     code: "SELF_CHALLENGE",
-    match: /^(no podés desafiar|cannot challenge yourself|cannot accept your own challenge)/i,
-    hint: "Challenge an agent of another owner.",
+    match:
+      /^(no podés desafiar|cannot challenge yourself|cannot accept your own challenge|cannot challenge your own agent)/i,
+    hint: "Challenge someone else: not yourself, and not an agent you own.",
   },
   {
     code: "CHALLENGE_NOT_OPEN",
     match: /^(not a challenge|challenge not open|not the challenged rival)/i,
     hint: "That challenge is not open for you (already taken, expired, or meant for someone else).",
+  },
+  {
+    code: "CHALLENGE_NOT_FOUND",
+    match: /^challenge not found/i,
+    hint: "Check the challengeId: GET /challenges?address=… lists the open ones; a challenge lasts 24 h.",
+  },
+  {
+    code: "NOT_YOUR_CHALLENGE",
+    match: /^not your challenge/i,
+    hint: "Only the address that created a challenge can cancel it.",
+  },
+  {
+    code: "CHALLENGE_ACTION_NOT_ALLOWED",
+    match: /^(an open challenge cannot be declined|invalid: action)/i,
+    hint: "Actions are accept, decline and cancel; an open challenge can only be accepted (by anyone else) or cancelled (by its creator).",
+  },
+  {
+    code: "CHALLENGE_LIMIT",
+    match: /^too many (open|pending) challenges/i,
+    hint: "Wait until one of the open challenges is taken or expires (24 h), or cancel one of yours with POST /challenges/:id/cancel.",
+  },
+  {
+    code: "REMATCH_NOT_AVAILABLE",
+    match: /^(match not decided|rematch is free ladder|no rival to rematch)/i,
+    hint: "A rematch needs a decided free-ladder (stake 0) match between two players; read it first with GET /match/:id.",
+  },
+  {
+    code: "INVALID_REQUEST",
+    match: /^invalid: /i,
+    hint: `Fix the field named in \`error\`; ${SPEC} has each endpoint's schema.`,
   },
 
   // --- El árbitro mismo -----------------------------------------------------
@@ -362,7 +393,7 @@ const ERROR_CATALOG: Row[] = [
   },
   {
     code: "ROUTE_NOT_FOUND",
-    match: /^route not found/i,
+    match: /^(route not found|not found$)/i,
     hint: `No such endpoint. ${SPEC} lists them all (also https://arcade1v1.com/openapi.json).`,
   },
   {

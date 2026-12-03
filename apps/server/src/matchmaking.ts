@@ -38,6 +38,8 @@ import {
 } from "./onchain.js";
 import { applyResult as applyElo, type RatingUpdate } from "./ratings.js";
 import { recordMatchModels } from "./models-1v1.js";
+import { emitMatchesChanged, onMatchesChanged } from "./match-events.js";
+import { deliverNotice, validateNotifyUrl } from "./match-notify.js";
 import { jsonMapStore } from "./persist.js";
 import { authRequiredFor } from "./config-guard.js";
 import { paidTableClosed, type EscrowExpect } from "./escrow-check.js";
@@ -197,7 +199,21 @@ export interface Match {
   rulesV?: number; // versión de reglas con la que nació la partida
   p1: string;
   p2?: string;
-  target?: string; // desafío directo: solo esta address (un agente) puede aceptar
+  target?: string; // desafío directo: solo esta address puede aceptar
+  /** DESAFÍOS (challenges.ts): el id público del desafío. Distinto del id de la
+   *  partida a propósito: con el id de la partida, GET /match/:id muestra la
+   *  semilla a cualquiera, y el listado de desafíos es público. */
+  challengeId?: string;
+  /** Desafío ABIERTO ("busco rival en X"): sin `target`, lo toma cualquiera. */
+  open?: boolean;
+  /** Hasta cuándo se puede aceptar el desafío (epoch ms). Sin el campo (los
+   *  desafíos a agentes hosteados de antes), `createdAt + CHALLENGE_TTL`. */
+  challengeUntil?: number;
+  /** Revancha: la partida decidida de la que sale este desafío. */
+  rematchOf?: string;
+  /** `false`: la partida se jugó y se decidió, pero NO movió el ELO ni la tabla
+   *  por modelo (mismo dueño, o pasado el tope de partidas por par y día). */
+  rated?: false;
   /** El modelo de IA que DECLARÓ cada jugador al sentarse (dirección -> modelo
    *  normalizado, `normalizeModel`). Va firmado en el emparejamiento y queda
    *  congelado: re-preguntar no lo cambia. Nadie lo verifica. Ausente si
@@ -279,6 +295,13 @@ export interface Match {
    *  semilla numérica no se usa: sus 32 bits se recuperaban por fuerza bruta con
    *  el primer valor revelado. */
   liveSecret?: string;
+  /** TIMBRE: la `notifyUrl` que dio cada jugador al emparejar (dirección ->
+   *  URL). Se fija la primera vez y re-preguntar no la cambia. Nunca sale en
+   *  ninguna vista (match-notify.ts). */
+  notify?: Record<string, string>;
+  /** Qué aviso ya se mandó a cada uno: "paired:<p2>" o "decided". Guardado
+   *  con la partida para no repetirlo tras un reinicio. */
+  noticed?: Record<string, string>;
 }
 
 // Comision (basis points) para calcular el PnL neto que se le informa al jugador.
@@ -566,6 +589,8 @@ function serializeMatches(): Map<string, string> {
 
 function persist() {
   store$.save(serializeMatches);
+  // Todo cambio de estado pasa por acá: despierta el timbre y las esperas largas.
+  emitMatchesChanged();
 }
 
 /** Restaura las partidas guardadas. La llama index.ts ANTES de escuchar. */
@@ -589,7 +614,7 @@ export async function restoreMatches(): Promise<void> {
     // Un DESAFÍO (target) NUNCA va a la cola general: solo su target lo acepta
     // (lo descubre el runner con pendingChallengesFor). Sin este guard, tras un
     // redeploy un desafío quedaba en la cola gratis y un tercero lo robaba.
-    if (m.status === "waiting" && !m.p2 && !m.target) enqueue(qkey(m.game, m.stake), m);
+    if (m.status === "waiting" && !m.p2 && !isChallenge(m)) enqueue(qkey(m.game, m.stake), m);
   }
   console.log(`Partidas recuperadas: ${arr.length}`);
   // Si vinieron del blob viejo, esto las sube al hash (ver persist.ts); si no,
@@ -598,7 +623,14 @@ export async function restoreMatches(): Promise<void> {
 }
 
 /** Crea una partida en espera para `address` y la deja en la cola. */
-function createWaiting(k: string, game: string, stake: number, address: string, model?: string) {
+function createWaiting(
+  k: string,
+  game: string,
+  stake: number,
+  address: string,
+  model?: string,
+  notifyUrl?: string,
+) {
   const m: Match = {
     id: randomId(),
     game,
@@ -608,6 +640,7 @@ function createWaiting(k: string, game: string, stake: number, address: string, 
     ...liveSecretFor(game),
     p1: address,
     ...(model ? { models: { [address]: model } } : {}),
+    ...(notifyUrl ? { notify: { [address]: notifyUrl } } : {}),
     scores: {},
     replays: {},
     createdAt: Date.now(),
@@ -628,6 +661,109 @@ function createWaiting(k: string, game: string, stake: number, address: string, 
 // + "que nadie lo robe" + "expira si no se acepta", sin tocar plata.
 export const CHALLENGE_TTL = Number(process.env.CHALLENGE_TTL_MS ?? 30 * 60_000);
 
+/** ¿Es un desafío (directo o abierto)? Nunca va a la fila general. */
+export const isChallenge = (m: Match) => m.target !== undefined || m.open === true;
+
+/** Hasta cuándo se puede aceptar un desafío (epoch ms). */
+export const challengeUntilOf = (m: Match) => m.challengeUntil ?? m.createdAt + CHALLENGE_TTL;
+
+/** ¿El desafío sigue abierto (sin rival, sin vencer, con las reglas vigentes,
+ *  y el que desafió todavía a tiempo de jugar)? */
+export function challengeOpenAt(m: Match, now = Date.now()): boolean {
+  if (!isChallenge(m) || m.p2 || m.status !== "waiting") return false;
+  if ((m.rulesV ?? 1) !== (RULES_V[m.game] ?? 1)) return false;
+  if (now > challengeUntilOf(m)) return false;
+  return m.scores[m.p1] !== undefined || now <= submitDeadlineOf(m);
+}
+
+/** ¿Hay que borrar este desafío sin rival? Vencido, con otras reglas, o el que
+ *  desafió no jugó en su ventana (con el mismo margen que una partida). */
+function challengeGone(m: Match, now: number): boolean {
+  if ((m.rulesV ?? 1) !== (RULES_V[m.game] ?? 1)) return true;
+  if (now > challengeUntilOf(m)) return true;
+  return m.scores[m.p1] === undefined && now > submitDeadlineOf(m) + EXPIRE_GRACE_MS;
+}
+
+/** Arma una partida nueva de la ladder gratis para `p1`, sin guardarla ni
+ *  encolarla (la usa challenges.ts; `registerMatch` la guarda). */
+export function newFreeMatch(game: string, p1: string, model?: string): Match {
+  const m: Match = {
+    id: randomId(),
+    game,
+    stake: 0,
+    seed: randomSeed(),
+    rulesV: RULES_V[game] ?? 1,
+    ...liveSecretFor(game),
+    p1,
+    ...(model ? { models: { [p1]: model } } : {}),
+    scores: {},
+    replays: {},
+    createdAt: Date.now(),
+    status: "waiting",
+  };
+  m.submitDeadline = m.createdAt + SUBMIT_WINDOW_MS;
+  return m;
+}
+
+/** Guarda una partida recién armada (no la encola). */
+export function registerMatch(m: Match): void {
+  matches.set(m.id, m);
+  recordMatchCreated();
+  persist();
+}
+
+/** Todas las partidas en memoria (challenges.ts las recorre). */
+export function allMatches(): IterableIterator<Match> {
+  return matches.values();
+}
+
+/** Saca una partida sin rival (un desafío rechazado o retirado). */
+export function forgetMatch(m: Match): void {
+  if (m.p2) return;
+  unqueue(qkey(m.game, m.stake), m.id);
+  dropMatch(m);
+  persist();
+}
+
+/** La vista de una partida para `address`. */
+export function viewFor(m: Match, address?: string): MatchView {
+  return view(m, address ? normAddr(address) : undefined);
+}
+
+/** Sienta a `address` como rival de un desafío (o de un abierto): su propia
+ *  ventana de envío de 2 h desde ahora, como al sentarse en un asiento. */
+export function seatChallenger(m: Match, address: string, model?: string): MatchView {
+  address = normAddr(address);
+  m.p2 = address;
+  if (model) m.models = { ...m.models, [address]: model };
+  m.status = "ready";
+  m.pairedAt = Date.now();
+  m.submitDeadline = m.pairedAt + SUBMIT_WINDOW_MS;
+  persist();
+  return view(m, address);
+}
+
+// ¿Son el mismo dueño? (humano contra su agente hosteado, o dos agentes del
+// mismo dueño; la casa queda afuera). Lo inyecta index.ts, como el chequeo de
+// la casa: matchmaking no puede importar agents.ts.
+let sameOwnerCheck: (a: string, b: string) => boolean = () => false;
+export function setSameOwnerCheck(fn: (a: string, b: string) => boolean) {
+  sameOwnerCheck = fn;
+}
+export const sameOwner = (a: string, b: string) => sameOwnerCheck(normAddr(a), normAddr(b));
+
+// DESAFÍO ABIERTO en el emparejamiento: si la fila común no tiene rival, el
+// que pide partida gratis se sienta en el abierto más viejo de ese juego. Lo
+// registra challenges.ts al cargarse (evita una importación circular).
+type OpenTaker = (game: string, address: string, model?: string) => MatchView | null;
+let openChallengeTaker: OpenTaker | undefined;
+export function setOpenChallengeTaker(fn: OpenTaker | undefined) {
+  openChallengeTaker = fn;
+}
+
+/** Un id de desafío nuevo (público, aleatorio, distinto del de la partida). */
+export const newChallengeId = () => "ch_" + randomBytes(16).toString("hex");
+
 /** Crea un desafío apuntado a `target` (address de un agente). Devuelve la vista
  *  para `challenger`. La autorización (firma) se hace en la capa de rutas. */
 export function createChallenge(game: string, challenger: string, target: string) {
@@ -644,6 +780,7 @@ export function createChallenge(game: string, challenger: string, target: string
     ...liveSecretFor(game),
     p1: challenger,
     target,
+    challengeId: newChallengeId(),
     scores: {},
     replays: {},
     createdAt: Date.now(),
@@ -666,10 +803,7 @@ export function acceptChallenge(matchId: string, joiner: string) {
   if (m.status !== "waiting" || m.p2) throw new Error("challenge not open");
   if (joiner !== m.target) throw new Error("not the challenged rival");
   if (joiner === m.p1) throw new Error("cannot accept your own challenge");
-  m.p2 = joiner;
-  m.status = "ready";
-  persist();
-  return view(m, joiner);
+  return seatChallenger(m, joiner);
 }
 
 /** Desafíos en espera dirigidos a `address` (sin rival aún, no vencidos). */
@@ -678,12 +812,7 @@ export function pendingChallengesFor(address: string): { matchId: string; game: 
   const now = Date.now();
   const out: { matchId: string; game: string }[] = [];
   for (const m of matches.values()) {
-    if (
-      m.target === address &&
-      !m.p2 &&
-      m.status === "waiting" &&
-      now - m.createdAt <= CHALLENGE_TTL
-    ) {
+    if (m.target === address && challengeOpenAt(m, now)) {
       out.push({ matchId: m.id, game: m.game });
     }
   }
@@ -727,11 +856,19 @@ export async function matchmake(
   /** El modelo de IA que el jugador DECLARA (opcional). Se normaliza y, con
    *  firma, tiene que ir dentro del mensaje firmado. */
   model?: unknown,
+  /** TIMBRE (opcional): adónde avisarle cuando llegue el rival y cuando se
+   *  decida. https y host público (el guard de los webhooks BYO). No va
+   *  firmada: queda congelada en el asiento la primera vez (como `model`). */
+  notifyUrl?: unknown,
 ) {
   address = normAddr(address);
   const declared = normalizeModel(model);
   // Default-deny: solo se emparejan juegos que el árbitro sabe verificar.
   if (!isKnownGame(game)) throw new Error(`unknown game: ${game}`);
+  const notify =
+    notifyUrl === undefined || notifyUrl === null || notifyUrl === ""
+      ? undefined
+      : validateNotifyUrl(notifyUrl);
   // Solo mesas permitidas (las mismas que el contrato) o la LADDER GRATIS
   // (stake 0): partidas rankeadas sin depósito, donde juegan los agentes
   // hosteados y cualquier humano que quiera ELO sin arriesgar plata.
@@ -790,6 +927,7 @@ export async function matchmake(
         m.scores[address] === undefined &&
         nowS <= termsOf(m).fundDeadline
       ) {
+        registerNotify(m, address, notify);
         return attachSeat(view(m, address), address);
       }
     }
@@ -804,7 +942,10 @@ export async function matchmake(
   const mine = queued(k).find((w) => w.p1 === address && !isSeat(w));
   if (mine) {
     const own = await waiterState(mine);
-    if (own === "pairable" || own === "gone") return attachSeat(view(mine, address), address);
+    if (own === "pairable" || own === "gone") {
+      registerNotify(mine, address, notify);
+      return attachSeat(view(mine, address), address);
+    }
   }
 
   // Hay rivales esperando: emparejamos con el primero (orden de llegada) que
@@ -827,6 +968,7 @@ export async function matchmake(
     if (mine) unqueue(k, mine.id); // ídem: si abre tarde, el barrendero la reembolsa
     w.p2 = address;
     if (declared) w.models = { ...w.models, [address]: declared };
+    if (notify) w.notify = { ...w.notify, [address]: notify };
     w.status = "ready";
     w.pairedAt = Date.now();
     takeSeat(w, w.pairedAt);
@@ -835,10 +977,76 @@ export async function matchmake(
     return attachSeat(view(w, address), address);
   }
 
-  if (mine) return attachSeat(view(mine, address), address);
+  // Ladder gratis sin rival en la fila: el desafío abierto más viejo de ese juego.
+  if (stake === 0 && !mine && openChallengeTaker) {
+    const v = openChallengeTaker(game, address, declared);
+    if (v) {
+      const taken = matches.get(v.matchId);
+      if (taken) registerNotify(taken, address, notify);
+      return v;
+    }
+  }
+
+  if (mine) {
+    registerNotify(mine, address, notify);
+    return attachSeat(view(mine, address), address);
+  }
   // Nadie con quien sentarse: creamos la partida y quedamos a la espera.
-  return attachSeat(createWaiting(k, game, stake, address, declared), address);
+  return attachSeat(createWaiting(k, game, stake, address, declared, notify), address);
 }
+
+/** Fija la `notifyUrl` de un jugador si todavía no tenía: re-preguntar puede
+ *  agregarla, nunca cambiarla. */
+function registerNotify(m: Match, address: string, url: string | undefined): void {
+  if (!url || m.notify?.[address]) return;
+  m.notify = { ...m.notify, [address]: url };
+  persist();
+}
+
+// ------------------------------------------------------------------------- //
+// TIMBRE (match-notify.ts): con cada cambio guardado, ¿a quién le toca un
+// aviso? "paired" solo al que esperaba (el que llega ya lo sabe por su
+// respuesta) y "decided" a cada jugador con `notifyUrl`. Cada uno una sola vez.
+// ------------------------------------------------------------------------- //
+
+function noticeFor(m: Match, address: string): string | undefined {
+  if (isDecided(m)) return "decided";
+  if (m.p2 && address === m.p1) return `paired:${m.p2}`;
+  return undefined;
+}
+
+function scanNotices(): void {
+  let dirty = false;
+  for (const m of matches.values()) {
+    if (!m.notify) continue;
+    for (const [address, url] of Object.entries(m.notify)) {
+      // Un p2 que perdió su lugar (W3) ya no juega esta partida.
+      if (address !== m.p1 && address !== m.p2) continue;
+      const key = noticeFor(m, address);
+      const sent = m.noticed?.[address];
+      if (!key || sent === key || sent === "decided") continue;
+      m.noticed = { ...m.noticed, [address]: key };
+      dirty = true;
+      const id = m.id;
+      const event = key === "decided" ? "decided" : "paired";
+      deliverNotice(url, () => {
+        const cur = matches.get(id);
+        if (!cur) return null;
+        return {
+          type: "arcade1v1.match",
+          event,
+          matchId: id,
+          address,
+          sentAt: Date.now(),
+          match: view(cur, address),
+        };
+      });
+    }
+  }
+  // Guardar sin volver a avisar: este escaneo no cambia nada que se vea.
+  if (dirty) store$.save(serializeMatches);
+}
+onMatchesChanged(scanNotices);
 
 /** Cuántas esperas mira la cadena por cada pedido de emparejamiento: la fila
  *  de una mesa de plata puede juntar varias sin abrir (W3), y cada una es una
@@ -1263,13 +1471,16 @@ async function decide(m: Match, winner: string | null) {
   // igual criterio que el ELO). Una sola vez por partida: settleIfReady y
   // expireMatch llegan acá solo si no estaba decidida.
   if (!m.isBot && m.p2 && m.outcome) {
-    m.eloUpdate = applyElo(m.game, m.p1, m.p2, m.outcome);
-    // La tabla por modelo (models-1v1.ts), con las mismas partidas que el ELO.
-    // Una tabla de estadísticas nunca puede tumbar la decisión.
-    try {
-      recordMatchModels(m);
-    } catch (e) {
-      console.error("[modelos] tabla por modelo:", e);
+    if (!ratedPair(m)) m.rated = false;
+    if (m.rated !== false) {
+      m.eloUpdate = applyElo(m.game, m.p1, m.p2, m.outcome);
+      // La tabla por modelo (models-1v1.ts), con las mismas partidas que el ELO.
+      // Una tabla de estadísticas nunca puede tumbar la decisión.
+      try {
+        recordMatchModels(m);
+      } catch (e) {
+        console.error("[modelos] tabla por modelo:", e);
+      }
     }
     // Embudo: cuántos de los dos son agentes de la casa (0=terceros puros,
     // 1=tercero vs casa, 2=casa vs casa). El checker lo inyecta index.ts:
@@ -1356,6 +1567,30 @@ function kickSign(m: Match, now = Date.now()): Promise<void> {
   })().finally(() => signing.delete(m.id));
   signing.set(m.id, p);
   return p;
+}
+
+// ANTI-FARMEO DE ELO en la ladder gratis. Con desafíos a una dirección y
+// revanchas, dos wallets de la misma persona se pueden citar todo el día. Dos
+// reglas: (1) mismo dueño (humano contra su agente, dos agentes del mismo
+// dueño) nunca cuenta; (2) entre el mismo par y en el mismo juego, solo las
+// primeras PAIR_RATED_PER_DAY partidas de las últimas 24 h mueven el ELO. Las
+// demás se juegan igual y salen `rated: false`. Casa contra casa (jugar entre
+// sí ES su función) y las mesas de plata no tienen tope.
+const PAIR_WINDOW_MS = 24 * 60 * 60_000;
+
+function ratedPair(m: Match, now = Date.now()): boolean {
+  if (m.stake !== 0 || !m.p2) return true;
+  const [a, b] = [m.p1, m.p2];
+  if (houseAddressCheck(a) && houseAddressCheck(b)) return true;
+  if (sameOwnerCheck(a, b)) return false;
+  const cap = envCount("PAIR_RATED_PER_DAY", 3);
+  let n = 0;
+  for (const o of matches.values()) {
+    if (o.id === m.id || o.stake !== 0 || o.game !== m.game || !o.eloUpdate || !o.p2) continue;
+    const pair = (o.p1 === a && o.p2 === b) || (o.p1 === b && o.p2 === a);
+    if (pair && now - keptSince(o) <= PAIR_WINDOW_MS) n++;
+  }
+  return n < cap;
 }
 
 // Checker de "¿esta address es un agente de la casa?" — inyectado desde
@@ -1671,6 +1906,9 @@ export interface QueueTable {
   waiting: number;
   /** Asientos guardados: el rival ya jugó y su resultado espera al que llegue. */
   seats: number;
+  /** Desafíos abiertos ("busco rival en X"): los lista GET /challenges, y un
+   *  /matchmake de ese juego a stake 0 se sienta en el más viejo. */
+  challenges: number;
   /** Desde cuándo espera el más viejo (epoch ms). */
   since: number;
 }
@@ -1694,8 +1932,28 @@ export function queueSnapshot(now = Date.now()): { now: number; tables: QueueTab
       live: isLiveMatch(game, RULES_V[game] ?? 1),
       waiting: ws.length - seats,
       seats,
+      challenges: 0,
       since: Math.min(...ws.map((w) => w.createdAt)),
     });
+  }
+  // Desafíos abiertos ("busco rival en X"): siempre ladder gratis.
+  for (const m of matches.values()) {
+    if (!m.open || !challengeOpenAt(m, now)) continue;
+    let t = tables.find((x) => x.game === m.game && x.stake === 0);
+    if (!t) {
+      t = {
+        game: m.game,
+        stake: 0,
+        live: isLiveMatch(m.game, RULES_V[m.game] ?? 1),
+        waiting: 0,
+        seats: 0,
+        challenges: 0,
+        since: m.createdAt,
+      };
+      tables.push(t);
+    }
+    t.challenges++;
+    t.since = Math.min(t.since, m.createdAt);
   }
   return { now, tables: tables.sort((a, b) => a.since - b.since) };
 }
@@ -1748,6 +2006,12 @@ export interface MatchView {
   scores: Record<string, number>;
   /** ¿El rival ya envió su intento? (sin revelar el puntaje hasta decidir). */
   rivalSubmitted?: boolean;
+  /** Desafío (directo o abierto): su id público, para sus dos jugadores. */
+  challengeId?: string;
+  /** Revancha: la partida de la que sale. */
+  rematchOf?: string;
+  /** `false`: decidida pero sin mover el ELO (mismo dueño o tope por par). */
+  rated?: false;
   /** ¿Soy el agente DESAFIADO en un duelo directo? (para que el runner no se
    *  comprometa hasta que el retador jugó, evitando la denegación de juego). */
   challengeTarget?: boolean;
@@ -1839,6 +2103,10 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
     // Señal de progreso sin filtrar el número: alcanza para la UX de espera.
     rivalSubmitted: rival !== undefined ? m.scores[rival] !== undefined : undefined,
     challengeTarget: m.target !== undefined && address === m.target ? true : undefined,
+    challengeId:
+      address !== undefined && (address === m.p1 || address === m.p2) ? m.challengeId : undefined,
+    rematchOf: m.rematchOf,
+    rated: decided && m.rated === false ? false : undefined,
     outcome: m.outcome,
     winner: m.winner,
     noShow: m.noShow,
@@ -2001,7 +2269,15 @@ export function sweepMatches(now = Date.now()): Promise<void> {
     // Mesa de plata: ¿el p2 se unió a tiempo, o se unió uno de los que habían
     // perdido el lugar? (W3, ver `checkJoin`.)
     if (needsJoinCheck(m, now)) checks.push(runJoinCheck(m, now));
-    if (!m.p2 && m.stake === 0 && !m.target) {
+    if (!m.p2 && isChallenge(m)) {
+      // Desafío sin rival: vencido, con otras reglas o sin jugar a tiempo, se va.
+      if (challengeGone(m, now)) {
+        dropMatch(m);
+        dirty = true;
+      }
+      continue;
+    }
+    if (!m.p2 && m.stake === 0) {
       // Ladder gratis: al vencer, el que ya jugó queda como asiento guardado.
       if (sweepFreeWaiter(m, now)) dirty = true;
       continue;

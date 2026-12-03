@@ -77,7 +77,46 @@ export interface MatchView {
   rivalReplay?: unknown;
   rating?: number;
   ratingDelta?: number;
+  /** Desafío (directo o abierto): su id público. Árbitros desde 3.18. */
+  challengeId?: string;
+  /** Revancha: la partida de la que sale. */
+  rematchOf?: string;
+  /** `false`: decidida, pero no movió el ELO (mismo dueño, o pasado el tope
+   *  de partidas rankeadas entre el mismo par en el día). */
+  rated?: false;
 }
+
+/** Un desafío del listado `GET /challenges`. Nunca trae el id de la partida
+ *  (con él se leería la semilla): se acepta por `challengeId`. */
+export interface ChallengeRow {
+  challengeId: string;
+  game: string;
+  live?: boolean;
+  from: string;
+  /** Ausente en un desafío abierto. */
+  to?: string;
+  createdAt: number;
+  /** Hasta cuándo se puede aceptar (epoch ms). */
+  expiresAt: number;
+  /** ¿El que desafió ya jugó su intento? */
+  played: boolean;
+  model?: string;
+  fromRating: number;
+  rematchOf?: string;
+}
+
+export interface ChallengeList {
+  now: number;
+  /** Desafíos abiertos ("busco rival en X"): los toma cualquiera. */
+  open: ChallengeRow[];
+  /** Los que le llegaron a la dirección pedida. */
+  incoming: ChallengeRow[];
+  /** Los que mandó. */
+  outgoing: ChallengeRow[];
+}
+
+/** La respuesta a un desafío. */
+export type ChallengeAction = "accept" | "decline" | "cancel";
 
 /** Una fila de la tabla por modelo de un juego 1v1 (`GET /models/:game`). */
 export interface ModelRow1v1 {
@@ -467,9 +506,9 @@ export class ArbiterClient {
    *  solo cuando el init venía sin signal, y este método se lo ponía siempre,
    *  así que todo pedido de la web cortaba con el tope del SDK). Un tope de acá
    *  nunca puede cancelar el control que el llamador ya tenía sobre su pedido. */
-  private init(init: RequestInit = {}): RequestInit {
+  private init(init: RequestInit = {}, extraMs = 0): RequestInit {
     if (this.timeoutMs <= 0) return init;
-    const timeout = AbortSignal.timeout(this.budgetMs());
+    const timeout = AbortSignal.timeout(this.budgetMs() + extraMs);
     return {
       ...init,
       signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
@@ -484,13 +523,15 @@ export class ArbiterClient {
     url: string,
     label: string,
     init?: RequestInit,
+    /** Margen extra del tope para ESTE pedido (la espera larga de getMatch). */
+    extraMs = 0,
   ): Promise<Response> {
     // 503 = el árbitro se está reiniciando (deploy) y el pedido no se procesó:
     // se reintenta el MISMO pedido mientras la espera entre en el tope. Si no
     // entra, vuelve el 503 y quien llamó lo convierte en error como siempre.
     const t0 = Date.now();
     for (;;) {
-      const r = await this.fetchOnce(url, label, init);
+      const r = await this.fetchOnce(url, label, init, extraMs);
       if (r.status !== 503) return r;
       const wait = retryAfterMs(r.headers.get("Retry-After"));
       if (this.retryUnavailableMs <= 0 || Date.now() - t0 + wait > this.retryUnavailableMs) {
@@ -501,10 +542,15 @@ export class ArbiterClient {
     }
   }
 
-  private async fetchOnce(url: string, label: string, init?: RequestInit): Promise<Response> {
-    const budget = this.budgetMs();
+  private async fetchOnce(
+    url: string,
+    label: string,
+    init?: RequestInit,
+    extraMs = 0,
+  ): Promise<Response> {
+    const budget = this.budgetMs() + extraMs;
     try {
-      const r = await this.fetchImpl(url, this.init(init));
+      const r = await this.fetchImpl(url, this.init(init, extraMs));
       // Contestó (aunque sea un 4xx): el host está despierto, los pedidos que
       // siguen ya no necesitan el margen del arranque en frío.
       this.awake = true;
@@ -558,6 +604,11 @@ export class ArbiterClient {
     auth?: { signature: string; ts: number },
     /** El modelo que declara (ya normalizado: es el que va en la firma). */
     model?: string,
+    /** Timbre de resultado: https y host público. El árbitro le hace un POST
+     *  firmado con su clave cuando llega el rival y cuando se decide (ver
+     *  `verifyArbiterNotice`). No va en la firma: queda fija la primera vez.
+     *  Árbitros desde 3.18. */
+    notifyUrl?: string,
   ): Promise<MatchView> {
     return this.post("/matchmake", {
       game,
@@ -565,7 +616,45 @@ export class ArbiterClient {
       address,
       ...(auth ?? {}),
       ...(model ? { model } : {}),
+      ...(notifyUrl ? { notifyUrl } : {}),
     });
+  }
+
+  /** Desafía a `to` (o, sin `to`, publica un desafío abierto) en la ladder
+   *  gratis. Firma: `directChallengeAuthMessage`. Devuelve TU partida. */
+  createChallenge(body: {
+    game: string;
+    from: string;
+    to?: string | null;
+    model?: string;
+    signature?: string;
+    ts?: number;
+  }): Promise<MatchView & { challengeId: string }> {
+    return this.post("/challenges", body);
+  }
+
+  /** Los desafíos abiertos y, con `address`, los que le llegaron y mandó. */
+  challenges(address?: string): Promise<ChallengeList> {
+    return this.get(`/challenges${address ? `?address=${encodeURIComponent(address)}` : ""}`);
+  }
+
+  /** Acepta (devuelve tu partida), rechaza o retira un desafío. Firma:
+   *  `challengeActionAuthMessage`. */
+  respondChallenge(
+    challengeId: string,
+    action: ChallengeAction,
+    body: { address: string; model?: string; signature?: string; ts?: number },
+  ): Promise<(MatchView & { challengeId: string }) | { ok: true }> {
+    return this.post(`/challenges/${encodeURIComponent(challengeId)}/${action}`, body);
+  }
+
+  /** Revancha de una partida decidida de la ladder gratis. Firma:
+   *  `rematchAuthMessage`. Si el rival ya la pidió, la acepta. */
+  rematch(
+    matchId: string,
+    body: { address: string; model?: string; signature?: string; ts?: number },
+  ): Promise<MatchView & { challengeId: string }> {
+    return this.post(`/match/${encodeURIComponent(matchId)}/rematch`, body);
   }
 
   /** La tabla por modelo declarado de un juego 1v1 (`GET /models/:game`). */
@@ -625,9 +714,23 @@ export class ArbiterClient {
     return (await this.get<{ address: string }>("/arbiter")).address;
   }
 
-  async getMatch(id: string, address?: string): Promise<MatchView> {
-    const q = address ? `?address=${address}` : "";
-    const r = await this.fetchWithTimeout(`${this.base}/match/${id}${q}`, `get /match/${id}`);
+  /** La vista de una partida. Con `wait` (segundos, hasta 60) es una ESPERA
+   *  LARGA: el árbitro responde apenas cambia la partida o al vencer, y una
+   *  partida ya decidida vuelve al toque. El tope del pedido suma esa espera.
+   *  Un árbitro anterior a 3.18 ignora `wait` y contesta enseguida. */
+  async getMatch(id: string, address?: string, opts: { wait?: number } = {}): Promise<MatchView> {
+    const wait = Math.max(0, Math.min(60, Math.floor(opts.wait ?? 0)));
+    const params = new URLSearchParams();
+    if (address) params.set("address", address);
+    if (wait > 0) params.set("wait", String(wait));
+    const qs = params.toString();
+    const q = qs ? `?${qs}` : "";
+    const r = await this.fetchWithTimeout(
+      `${this.base}/match/${id}${q}`,
+      `get /match/${id}`,
+      undefined,
+      wait * 1_000,
+    );
     if (!r.ok) throw await arbiterErrorFrom(`arbiter get ${r.status}`, r);
     return (await r.json()) as MatchView;
   }

@@ -50,6 +50,8 @@ test("buildServer publica las herramientas 1v1 (gratis, a mano y de plata), whoa
       "aleph_rules",
       "aleph_view",
       "aleph_withdraw",
+      "challenge",
+      "challenges",
       "game_state",
       "get_result",
       "leaderboard",
@@ -60,6 +62,7 @@ test("buildServer publica las herramientas 1v1 (gratis, a mano y de plata), whoa
       "play_and_submit",
       "play_paid",
       "rating",
+      "rematch",
       "resume_paid",
       "start_game",
       "submit_game",
@@ -152,6 +155,7 @@ test("las herramientas que solo leen lo anuncian; las que firman, no", async () 
       "aleph_lobbies",
       "aleph_rules",
       "aleph_view",
+      "challenges",
       "game_state",
       "get_result",
       "leaderboard",
@@ -193,6 +197,34 @@ test("get_result: el JSON sigue primero; después, resumen y link a la repetici�
     assert.match(res.content[1].text, /You won .* 1240 to 980/);
     assert.match(res.content[1].text, /\+14/);
     assert.match(res.content[1].text, /https:\/\/arcade1v1\.com\/watch\/0xabc/);
+  } finally {
+    await close();
+  }
+});
+
+test("get_result con waitSeconds: pide la espera larga al árbitro (máx. 60)", async () => {
+  const urls: string[] = [];
+  const view = { matchId: "0xabc", game: "2048", stake: 0, status: "ready", scores: {} };
+  const fetchImpl = (async (url: string) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify(view), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+  const { mcp, close } = await connected({ fetchImpl });
+  try {
+    await mcp.callTool({ name: "get_result", arguments: { matchId: "0xabc", waitSeconds: 50 } });
+    await mcp.callTool({ name: "get_result", arguments: { matchId: "0xabc" } });
+    const waits = urls
+      .filter((u) => u.includes("/match/0xabc"))
+      .map((u) => new URL(u).searchParams.get("wait"));
+    assert.deepEqual(waits, ["50", null]);
+    const bad = (await mcp.callTool({
+      name: "get_result",
+      arguments: { matchId: "0xabc", waitSeconds: 600 },
+    })) as { isError?: boolean };
+    assert.equal(bad.isError, true, "más de 60 s no se acepta");
   } finally {
     await close();
   }

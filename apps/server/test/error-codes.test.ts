@@ -43,6 +43,21 @@ test("los mensajes que piden el pedido tienen su código propio", () => {
     ["auth expired", "AUTH_EXPIRED"],
     ["signature required", "SIGNATURE_REQUIRED"],
     ["falta ts (junto con signature)", "TS_REQUIRED"],
+    // Desafíos y revancha (#94), timbre de resultado (#93).
+    ["invalid: notifyUrl must be https", "INVALID_WEBHOOK_URL"],
+    ["webhookUrl host not allowed", "INVALID_WEBHOOK_URL"],
+    ["invalid: game and from are required", "MISSING_FIELDS"],
+    ["invalid: to must be an address", "INVALID_ADDRESS"],
+    ["cannot challenge your own agent", "SELF_CHALLENGE"],
+    ["too many open challenges (max 3 per address)", "CHALLENGE_LIMIT"],
+    ["challenge not found", "CHALLENGE_NOT_FOUND"],
+    ["not your challenge", "NOT_YOUR_CHALLENGE"],
+    ["an open challenge cannot be declined", "CHALLENGE_ACTION_NOT_ALLOWED"],
+    ["invalid: action jump", "CHALLENGE_ACTION_NOT_ALLOWED"],
+    ["rematch is free ladder (stake 0) only", "REMATCH_NOT_AVAILABLE"],
+    ["no rival to rematch", "REMATCH_NOT_AVAILABLE"],
+    ["not found", "ROUTE_NOT_FOUND"],
+    ["invalid: something else", "INVALID_REQUEST"],
     ["faltan game, stake o address", "MISSING_FIELDS"],
     ["match not found", "MATCH_NOT_FOUND"],
     ["match already decided", "MATCH_ALREADY_DECIDED"],
@@ -104,6 +119,10 @@ const FUENTES = [
   "agents.ts",
   "agents-routes.ts",
   "challenge-routes.ts",
+  "challenges.ts",
+  "match-notify.ts",
+  "match-wait.ts",
+  "match-events.ts",
   "profiles.ts",
   "profiles-routes.ts",
   "webhook-fetch.ts",
@@ -133,7 +152,8 @@ function mensajes(): string[] {
   for (const url of [...FUENTES, ...SDK]) {
     const src = readFileSync(url, "utf8");
     for (const m of src.matchAll(re)) {
-      const msg = m[2].replace(/\$\{[^}]*\}/g, "x");
+      // `${field}` es el nombre del campo de una URL (webhookUrl o notifyUrl).
+      const msg = m[2].replace(/\$\{field\}/g, "webhookUrl").replace(/\$\{[^}]*\}/g, "x");
       // `return "…"` es demasiado general: solo los que parecen un error.
       if (m[0].includes("return") && !/^(no |this match|paid tables)/.test(msg)) continue;
       out.add(msg);

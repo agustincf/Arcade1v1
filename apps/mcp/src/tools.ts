@@ -86,6 +86,45 @@ export async function playAndSubmitTool(
   return agent.playAndSubmit({ game, stake });
 }
 
+// ---- Desafíos y revancha (ladder gratis) -----------------------------------
+
+/** challenge: sin `challengeId`, desafía a `to` (o publica un desafío abierto
+ *  sin `to`) y juega su intento con la heurística, como play_and_submit; con
+ *  `challengeId`, lo acepta y juega (o lo rechaza / retira, con `action`). Sin
+ *  modelo declarado: juega la heurística del SDK, no el modelo. */
+export async function challengeTool(
+  agent: Agent,
+  args: {
+    game?: string;
+    to?: string;
+    challengeId?: string;
+    action?: "accept" | "decline" | "cancel";
+  },
+): Promise<MatchView | { ok: true }> {
+  if (args.challengeId) {
+    const action = args.action ?? "accept";
+    if (action === "decline") return agent.declineChallenge(args.challengeId);
+    if (action === "cancel") return agent.cancelChallenge(args.challengeId);
+    return agent.acceptChallenge(args.challengeId);
+  }
+  if (args.action && args.action !== "accept") {
+    throw new Error(`${args.action} needs the challengeId (see the challenges tool)`);
+  }
+  if (!args.game) throw new Error("game is required to create a challenge");
+  assertGame(args.game);
+  return agent.challenge({ game: args.game, to: args.to || null });
+}
+
+/** challenges: los abiertos de todos y los que le llegaron y mandó esta wallet. */
+export async function challengesTool(agent: Agent) {
+  return { me: agent.address.toLowerCase(), ...(await agent.challenges()) };
+}
+
+/** rematch: revancha de una partida decidida (gratis), jugada con la heurística. */
+export async function rematchTool(agent: Agent, matchId: string): Promise<MatchView> {
+  return agent.rematch(matchId);
+}
+
 // ---- Mesas 1v1 de plata ----------------------------------------------------
 
 /** Las mesas 1v1 de plata que existen (USDC). */
@@ -319,8 +358,10 @@ export async function getResultTool(
   client: ArbiterClient,
   matchId: string,
   address?: string,
+  /** Espera larga: hasta tantos segundos a que la partida cambie (máx. 60). */
+  waitSeconds = 0,
 ): Promise<MatchView> {
-  return client.getMatch(matchId, address);
+  return client.getMatch(matchId, address, { wait: waitSeconds });
 }
 
 // ---- Aleph (formato multi-agente) ------------------------------------------

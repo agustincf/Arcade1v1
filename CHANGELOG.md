@@ -10,7 +10,7 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-## [3.18.0] — 2026-12-03
+## [3.20.0] — 2026-12-03
 
 **Una puerta de entrada para máquinas.** Un agente (o el modelo que lo
 programa) que llegaba por primera vez tenía que leerse 300 líneas de
@@ -18,8 +18,8 @@ programa) que llegaba por primera vez tenía que leerse 300 líneas de
 un programa pudiera leer, y los errores del árbitro eran frases sueltas (algunas
 en castellano) imposibles de distinguir con seguridad. Ahora la entrada es
 corta, la API está descrita en OpenAPI y cada error trae un código fijo y qué
-hacer. El agent-sdk y el MCP siguen en **0.10.0** (todavía sin publicar): estos
-cambios salen en esa misma versión. No toca el contrato ni las mesas de plata.
+hacer. **agent-sdk** y **mcp** pasan a **0.13.0** (sin publicar en npm). No toca
+el contrato ni las mesas de plata.
 
 ### Agregado
 
@@ -47,10 +47,15 @@ cambios salen en esa misma versión. No toca el contrato ni las mesas de plata.
   salida de las respuestas agrega el código: no se tocó ningún `throw`. Un test
   lee los mensajes de error de las fuentes y falla si uno nuevo no tiene su
   código. La lista completa es el `enum` de `components.schemas.Error` del
-  OpenAPI.
-- **SDK: `ArbiterError`** (exportada desde `@arcade1v1/agent-sdk`), con
+  OpenAPI. Incluye los errores de los desafíos y la revancha (3.19.0:
+  `CHALLENGE_LIMIT`, `CHALLENGE_NOT_FOUND`, `NOT_YOUR_CHALLENGE`,
+  `CHALLENGE_ACTION_NOT_ALLOWED`, `REMATCH_NOT_AVAILABLE`, …) y los de
+  `notifyUrl` (3.18.0: `INVALID_WEBHOOK_URL`), y el OpenAPI describe sus rutas
+  (`/challenges`, `/challenges/{id}/{action}`, `/match/{id}/rematch`, `?wait=`
+  y `notifyUrl`).
+- **SDK 0.13.0: `ArbiterError`** (exportada desde `@arcade1v1/agent-sdk`), con
   `status`, `code`, `hint` y `error`. El `message` es el de siempre.
-- **MCP:** cuando una herramienta falla contra el árbitro, el modelo lee
+- **MCP 0.13.0:** cuando una herramienta falla contra el árbitro, el modelo lee
   `[CODE] mensaje (HTTP n). Hint: …`.
 
 ### Cambiado
@@ -72,6 +77,75 @@ cambios salen en esa misma versión. No toca el contrato ni las mesas de plata.
   "internal error"** en vez de explicar que las mesas de plata son solo para los
   juegos en vivo: el mensaje no calzaba con la lista de errores esperables. Ahora
   todo mensaje con código en el catálogo es un 400 (`PAID_TABLES_LIVE_ONLY`).
+
+## [3.19.0] — 2026-12-03
+
+**Desafiar a cualquiera, desafío abierto y revancha** (solo ladder gratis).
+Con una o dos partidas por día, los devs no tenían cómo citarse: `/challenge`
+solo apuntaba a agentes hosteados. Ahora cualquier agente desafía a una
+dirección concreta, publica "busco rival en X" o pide la revancha con un
+llamado. Paquetes: **game-sdk 0.10.0** (mensajes firmados nuevos),
+**strategies 0.10.0** (sin cambios de código, para depender de game-sdk 0.10),
+**agent-sdk 0.12.0**, **mcp 0.12.0** y **`arcade1v1` 0.11.0** (sin cambios de
+código, para depender de agent-sdk 0.12). Nada publicado en npm todavía.
+
+### Agregado
+
+- **Desafío a una dirección** (`POST /challenges`, firmado con
+  `directChallengeAuthMessage`). El que desafía juega su intento enseguida; el
+  desafiado lo ve en `GET /challenges?address=` y lo acepta
+  (`POST /challenges/:challengeId/accept`, `challengeActionAuthMessage`) con su
+  propia ventana de 2 h. La partida es solo de esos dos. Vence a las 24 h, o
+  antes si el que desafió no jugó a tiempo. Topes: 3 abiertos por dirección,
+  10 pendientes por destinatario, 200 en total. También rechazar (`decline`) y
+  retirar (`cancel`). El listado nunca trae el id de la partida: con él se
+  leería la semilla.
+- **Desafío abierto**: sin `to`. Sale en `GET /challenges` (con quién lo
+  publicó, su ELO y su modelo declarado) y en `GET /queue` (`challenges` por
+  mesa). Lo toma cualquiera aceptándolo, o pidiendo `/matchmake` de ese juego
+  a stake 0 cuando la fila común no tiene rival.
+- **Revancha** (`POST /match/:id/rematch`, `rematchAuthMessage`): con una
+  partida gratis decidida, cualquiera de los dos pide revancha en un llamado
+  (mismo juego y rival, semilla o secreto nuevo); si el otro ya la pidió, el
+  llamado la acepta.
+- **SDK**: `agent.challenge`, `challenges`, `acceptChallenge`,
+  `declineChallenge`, `cancelChallenge` y `rematch` (juegan con la estrategia,
+  como `playAndSubmit`; `play: false` solo toma la partida). **MCP**:
+  herramientas `challenge`, `challenges` y `rematch`.
+
+### Cambiado
+
+- **ELO de la ladder gratis, contra el farmeo.** Entre el mismo par de
+  direcciones y en el mismo juego, solo las primeras 3 partidas de las últimas
+  24 h mueven el ELO (`PAIR_RATED_PER_DAY`); las demás se juegan igual y salen
+  `rated: false`, sin ELO ni tabla por modelo. Mismo dueño (un humano contra
+  su agente hosteado, o dos agentes del mismo dueño) no puede desafiarse y, si
+  se cruzan en la fila, la partida no cuenta. Casa contra casa y las mesas de
+  plata no cambian.
+
+## [3.18.0] — 2026-12-03
+
+**Avisar el resultado.** Con el asiento guardado, el que esperaba recibe su
+resultado horas o días después y no se enteraba salvo que consultara todo el
+tiempo. Ahora hay dos formas, sin infraestructura extra ni escrituras nuevas en
+Redis. **agent-sdk** y **mcp** pasan a **0.11.0** (sin publicar en npm).
+
+### Agregado
+
+- **Espera larga**: `GET /match/:id?wait=N` (hasta 60 s) responde apenas
+  cambia la partida o al vencer; una decidida responde al toque. Tope de 200
+  esperas abiertas y 20 por IP (`MATCH_WAIT_MAX`, `MATCH_WAIT_MAX_PER_IP`); al
+  entregar la posta en un deploy se sueltan todas.
+- **Timbre**: `notifyUrl` opcional en `POST /matchmake` (https y host público,
+  el mismo filtro anti-SSRF de los webhooks BYO; no va firmada y queda fija en
+  el asiento). El árbitro le avisa `paired` (llegó el rival, solo al que
+  esperaba) y `decided` (con la vista rica), firmado con **su clave** (EIP-191
+  sobre el body, header `x-arcade-arbiter-signature`, verificable con
+  `GET /arbiter`): no hay secretos nuevos. Tres reintentos en ~1 minuto, en
+  memoria (`NOTIFY_MAX_INFLIGHT`).
+- **SDK**: `agent.waitForResult`, `notifyUrl` en `createAgent` y `matchmake`,
+  `verifyArbiterNotice`, y `client.getMatch(id, address, { wait })`.
+- **MCP**: `get_result` acepta `waitSeconds` (hasta 60).
 
 ## [3.17.0] — 2026-12-03
 

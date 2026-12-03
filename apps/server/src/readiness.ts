@@ -29,8 +29,19 @@ let inflight = 0;
 
 export const getMode = (): Mode => mode;
 
+const modeListeners = new Set<(m: Mode) => void>();
+
 export function setMode(m: Mode): void {
   mode = m;
+  for (const fn of modeListeners) fn(m);
+}
+
+/** Avisa cada cambio de modo. Lo usan las esperas largas de GET /match/:id
+ *  (match-wait.ts): cuentan como pedidos en curso, y si no se sueltan al
+ *  entregar la posta, `waitForIdle` las esperaría hasta 60 s. */
+export function onModeChange(fn: (m: Mode) => void): () => void {
+  modeListeners.add(fn);
+  return () => modeListeners.delete(fn);
 }
 
 export function readinessGate(): RequestHandler {

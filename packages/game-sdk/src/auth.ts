@@ -155,3 +155,69 @@ export function liveStartAuthMessage(matchId: string, address: string, ts: numbe
     `ts: ${ts}`,
   ].join("\n");
 }
+
+/** Mensaje a firmar para DESAFIAR a una dirección concreta (`to`) o, con
+ *  `to = null`, para publicar un desafío ABIERTO ("busco rival en X"). Solo
+ *  ladder gratis. Ata: juego + quién desafía + a quién + modelo declarado
+ *  (opcional, normalizado) + momento (ts, válido MATCHMAKE_AUTH_TTL_MS). */
+export function directChallengeAuthMessage(
+  game: string,
+  from: string,
+  to: string | null | undefined,
+  ts: number,
+  model?: string,
+): string {
+  const m = normalizeModel(model);
+  return [
+    "Arcade1v1: desafío",
+    `game: ${game}`,
+    `from: ${from.toLowerCase()}`,
+    `to: ${to ? to.toLowerCase() : "anyone"}`,
+    ...(m ? [`model: ${m}`] : []),
+    `ts: ${ts}`,
+  ].join("\n");
+}
+
+/** Las respuestas a un desafío: aceptarlo, rechazarlo (el desafiado) o
+ *  retirarlo (el que desafió). */
+export type ChallengeAction = "accept" | "decline" | "cancel";
+
+/** Mensaje a firmar para RESPONDER un desafío (`challengeId`, el que da
+ *  GET /challenges). Ata: acción + desafío + jugador + modelo declarado
+ *  (opcional; solo tiene sentido al aceptar) + momento (ts). */
+export function challengeActionAuthMessage(
+  action: ChallengeAction,
+  challengeId: string,
+  address: string,
+  ts: number,
+  model?: string,
+): string {
+  const m = normalizeModel(model);
+  return [
+    "Arcade1v1: respondo un desafío",
+    `action: ${action}`,
+    `challenge: ${challengeId}`,
+    `player: ${address.toLowerCase()}`,
+    ...(m ? [`model: ${m}`] : []),
+    `ts: ${ts}`,
+  ].join("\n");
+}
+
+/** Mensaje a firmar para pedir REVANCHA de una partida decidida de la ladder
+ *  gratis: mismo juego y mismo rival, semilla o secreto nuevo. Ata: partida +
+ *  jugador + modelo declarado (opcional) + momento (ts). */
+export function rematchAuthMessage(
+  matchId: string,
+  address: string,
+  ts: number,
+  model?: string,
+): string {
+  const m = normalizeModel(model);
+  return [
+    "Arcade1v1: pido revancha",
+    `match: ${matchId.toLowerCase()}`,
+    `player: ${address.toLowerCase()}`,
+    ...(m ? [`model: ${m}`] : []),
+    `ts: ${ts}`,
+  ].join("\n");
+}
