@@ -73,27 +73,27 @@ export function isPrivateAddress(ip: string): boolean {
 /** Validación SINTÁCTICA de la URL (para el registro; sync a propósito:
  *  createHostedAgent es sync). El guard autoritativo con DNS corre en cada
  *  notificación (notifyWebhook), que además cubre cambios de DNS posteriores. */
-export function validateWebhookUrl(raw: unknown): string {
+export function validateWebhookUrl(raw: unknown, field = "webhookUrl"): string {
   const s = String(raw ?? "").trim();
-  if (!s) throw new Error("webhookUrl required");
-  if (s.length > MAX_URL_LEN) throw new Error(`webhookUrl too long (max ${MAX_URL_LEN})`);
+  if (!s) throw new Error(`${field} required`);
+  if (s.length > MAX_URL_LEN) throw new Error(`${field} too long (max ${MAX_URL_LEN})`);
   let url: URL;
   try {
     url = new URL(s);
   } catch {
-    throw new Error("webhookUrl inválida");
+    throw new Error(`${field} inválida`);
   }
   const okProtocols = allowPrivate() ? ["https:", "http:"] : ["https:"];
-  if (!okProtocols.includes(url.protocol)) throw new Error("webhookUrl must be https");
-  if (url.username || url.password) throw new Error("webhookUrl must not contain credentials");
+  if (!okProtocols.includes(url.protocol)) throw new Error(`${field} must be https`);
+  if (url.username || url.password) throw new Error(`${field} must not contain credentials`);
   const host = url.hostname.toLowerCase();
-  if (!host) throw new Error("webhookUrl inválida");
+  if (!host) throw new Error(`${field} inválida`);
   if (!allowPrivate()) {
     if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
-      throw new Error("webhookUrl host not allowed");
+      throw new Error(`${field} host not allowed`);
     }
     if (isIP(host.replace(/^\[|\]$/g, "")) && isPrivateAddress(host.replace(/^\[|\]$/g, ""))) {
-      throw new Error("webhookUrl host not allowed");
+      throw new Error(`${field} host not allowed`);
     }
   }
   return url.toString();
@@ -127,7 +127,29 @@ export async function notifyWebhook(
   hook: { url: string; secret: string },
   payload: object,
 ): Promise<void> {
-  const url = new URL(validateWebhookUrl(hook.url));
+  const body = JSON.stringify(payload);
+  await guardedPost(hook.url, body, {
+    "x-arcade-signature": `sha256=${webhookSignature(hook.secret, body)}`,
+  });
+}
+
+/** Un POST que el webhook respondió con un status que no es 2xx. */
+export class WebhookStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`webhook responded ${status}`);
+  }
+}
+
+/** POST protegido a una URL escrita por un extraño (webhook BYO o el timbre
+ *  de `notifyUrl`): re-valida la URL, resuelve DNS y rechaza si CUALQUIER
+ *  address es privada, POST con timeout corto y sin seguir redirects. Tira si
+ *  algo falla; la respuesta se ignora salvo el status. */
+export async function guardedPost(
+  rawUrl: string,
+  body: string,
+  headers: Record<string, string>,
+): Promise<void> {
+  const url = new URL(validateWebhookUrl(rawUrl));
   if (!allowPrivate()) {
     const host = url.hostname.replace(/^\[|\]$/g, "");
     // Host con IP literal ya validado arriba; los nombres se resuelven acá.
@@ -143,16 +165,13 @@ export async function notifyWebhook(
       }
     }
   }
-  const body = JSON.stringify(payload);
   const r = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-arcade-signature": `sha256=${webhookSignature(hook.secret, body)}`,
-    },
+    headers: { "Content-Type": "application/json", ...headers },
     body,
     redirect: "manual", // un 3xx cae al !r.ok de abajo: no seguimos redirects
     signal: AbortSignal.timeout(NOTIFY_TIMEOUT_MS),
   });
-  if (!r.ok) throw new Error(`webhook responded ${r.status}`);
+  await r.body?.cancel().catch(() => {});
+  if (!r.ok) throw new WebhookStatusError(r.status);
 }

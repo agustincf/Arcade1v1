@@ -7,6 +7,7 @@ import { matchmake, submitScore, getMatch, queueSnapshot, isKnownGame } from "./
 import { modelStats1v1 } from "./models-1v1.js";
 import { arbiterAddress } from "./sign.js";
 import { responderError } from "./http-errors.js";
+import { parseWait, waitForChange } from "./match-wait.js";
 
 export function matchRouter(limits: { score: RequestHandler }): Router {
   const router = Router();
@@ -18,7 +19,7 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
   // del jugador ({ signature, ts }; ver matchmakeAuthMessage en el game-sdk),
   // que cubre también el `model` declarado si viene.
   router.post("/matchmake", async (req, res) => {
-    const { game, stake, address, signature, ts, model } = req.body ?? {};
+    const { game, stake, address, signature, ts, model, notifyUrl } = req.body ?? {};
     // Ojo: stake 0 (ladder gratis) es válido -> chequear presencia, no truthiness.
     if (!game || stake === undefined || stake === null || !address) {
       return res.status(400).json({ error: "faltan game, stake o address" });
@@ -26,7 +27,10 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
     try {
       const auth = signature ? { signature: String(signature), ts: Number(ts) } : undefined;
       // `model`: el modelo de IA que declara (opcional, firmado con el resto).
-      res.json(await matchmake(String(game), Number(stake), String(address), auth, model));
+      // `notifyUrl`: el timbre de resultado (opcional, match-notify.ts).
+      res.json(
+        await matchmake(String(game), Number(stake), String(address), auth, model, notifyUrl),
+      );
     } catch (e) {
       responderError(req, res, e);
     }
@@ -58,11 +62,30 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
     res.json({ game, models: modelStats1v1(game) });
   });
 
-  // Consultar estado/resultado de una partida.
-  router.get("/match/:id", (req, res) => {
-    const m = getMatch(req.params.id, req.query.address as string | undefined);
+  // Consultar estado/resultado de una partida. Con `?wait=N` (segundos, máx.
+  // 60) es una ESPERA LARGA: responde apenas cambia la vista o al vencer
+  // (match-wait.ts). Una partida ya decidida responde al toque.
+  router.get("/match/:id", async (req, res) => {
+    const id = String(req.params.id);
+    const address = req.query.address as string | undefined;
+    const read = () => getMatch(id, address);
+    const m = read();
     if (!m) return res.status(404).json({ error: "match not found" });
-    res.json(m);
+    const wait = parseWait(req.query.wait);
+    if (wait === 0 || m.status === "settled" || m.status === "draw") return res.json(m);
+    const ctl = new AbortController();
+    res.on("close", () => ctl.abort());
+    const outcome = await waitForChange({
+      read,
+      seconds: wait,
+      key: req.ip ?? "?",
+      signal: ctl.signal,
+    });
+    if (res.writableEnded || res.destroyed) return;
+    res.setHeader("x-arcade-wait", outcome);
+    const now = read();
+    if (!now) return res.status(404).json({ error: "match not found" });
+    res.json(now);
   });
 
   // COLA VISIBLE: por juego y mesa, cuántos esperan (asientos guardados

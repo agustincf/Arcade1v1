@@ -189,6 +189,13 @@ export function createAgent(opts: {
    *  `playAndSubmit({ game, stake > 0 })` deposita y juega solo. Se valida al
    *  crear el agente, sin tocar la red (paid1v1-config.ts). */
   paid1v1?: Paid1v1Config;
+  /** TIMBRE DE RESULTADO (1v1): una URL https pública de TU servidor. El
+   *  árbitro le hace un POST firmado con su clave cuando llega tu rival y
+   *  cuando la partida se decide (`MatchNotice`; comprobalo con
+   *  `verifyArbiterNotice`). Va en cada emparejamiento de este agente;
+   *  `matchmake(..., { notifyUrl })` la pisa para una partida. Sin servidor,
+   *  usá `waitForResult`. */
+  notifyUrl?: string;
   /** Espera inyectable (tests): las pausas entre reintentos. */
   sleep?: (ms: number) => Promise<void>;
 }): {
@@ -197,7 +204,11 @@ export function createAgent(opts: {
   /** Empareja en la ladder gratis (firmado). Declara el `model` del agente;
    *  `opts.model` lo pisa para esta partida y `{ model: null }` no declara
    *  nada. Para jugarla por tu cuenta y presentarla con `submit`. */
-  matchmake(game: string, stake: number, opts?: { model?: string | null }): Promise<MatchView>;
+  matchmake(
+    game: string,
+    stake: number,
+    opts?: { model?: string | null; notifyUrl?: string | null },
+  ): Promise<MatchView>;
   /** Firma y envía el puntaje y el replay de una partida que jugaste por tu
    *  cuenta (después de `matchmake`). El árbitro re-simula el replay. */
   submit(matchId: string, score: number, replay: unknown): Promise<MatchView>;
@@ -205,6 +216,15 @@ export function createAgent(opts: {
    *  en una mesa de plata `settleTx` o `refund` cuando el árbitro pagó o
    *  reembolsó. */
   getResult(matchId: string): Promise<MatchView>;
+  /** Espera el resultado sin martillar al árbitro: consultas de espera larga
+   *  (`GET /match/:id?wait=60`) hasta que la partida se decide ("settled" o
+   *  "draw") o vence `timeoutMs` (default 15 min; `Infinity` para esperar un
+   *  asiento guardado días). Al vencer devuelve la última vista, sin decidir.
+   *  `onUpdate` recibe cada vista que cambió (por ejemplo, llegó el rival). */
+  waitForResult(
+    matchId: string,
+    opts?: { timeoutMs?: number; onUpdate?: (v: MatchView) => void },
+  ): Promise<MatchView>;
   /** Empareja y juega. En un juego EN VIVO (la vista dice `live: true`) abre el
    *  intento firmado y compromete las jugadas mientras recibe el azar de a poco;
    *  `liveStrategy` reemplaza a la estrategia por defecto, y la vista vuelve con
@@ -398,9 +418,10 @@ export function createAgent(opts: {
   async function matchmake(
     game: string,
     stake: number,
-    mmOpts: { model?: string | null } = {},
+    mmOpts: { model?: string | null; notifyUrl?: string | null } = {},
   ): Promise<MatchView> {
     assertFreeSeat(stake);
+    const notifyUrl = mmOpts.notifyUrl === null ? undefined : (mmOpts.notifyUrl ?? opts.notifyUrl);
     const model = mmOpts.model === null ? undefined : normalizeModel(mmOpts.model ?? opts.model);
     const auth = await signMatchmake({
       game,
@@ -410,7 +431,7 @@ export function createAgent(opts: {
       ts: clock(),
       model,
     });
-    return client.matchmake(game, stake, wallet.address, auth, model);
+    return client.matchmake(game, stake, wallet.address, auth, model, notifyUrl);
   }
 
   async function submit(matchId: string, score: number, replay: unknown): Promise<MatchView> {
@@ -450,6 +471,31 @@ export function createAgent(opts: {
 
   async function getResult(matchId: string): Promise<MatchView> {
     return client.getMatch(matchId, wallet.address);
+  }
+
+  async function waitForResult(
+    matchId: string,
+    wOpts: { timeoutMs?: number; onUpdate?: (v: MatchView) => void } = {},
+  ): Promise<MatchView> {
+    const decided = (v: MatchView) => v.status === "settled" || v.status === "draw";
+    const until = clock() + (wOpts.timeoutMs ?? 15 * 60_000);
+    let last: string | undefined;
+    for (;;) {
+      const left = until - clock();
+      const wait = Math.max(0, Math.min(60, Math.floor(left / 1_000)));
+      const t0 = clock();
+      const v = await client.getMatch(matchId, wallet.address, { wait });
+      const fp = JSON.stringify(v);
+      const changed = fp !== last;
+      last = fp;
+      if (changed) wOpts.onUpdate?.(v);
+      if (decided(v) || wait === 0 || clock() >= until) return v;
+      // Volvió enseguida y sin cambios: un árbitro sin espera larga (< 3.18).
+      // Esperar un rato en vez de consultar sin pausa.
+      if (!changed && clock() - t0 < 1_000) {
+        await sleep(Math.max(1_000, Math.min(5_000, until - clock())));
+      }
+    }
   }
 
   async function playAndSubmit(args: {
@@ -621,7 +667,7 @@ export function createAgent(opts: {
       ts: clock(),
       model,
     });
-    return client.matchmake(game, stake, wallet.address, auth, model);
+    return client.matchmake(game, stake, wallet.address, auth, model, opts.notifyUrl);
   }
 
   // Verificar el asiento. Si un p2 recibe un asiento que no firmó el árbitro
@@ -1487,6 +1533,7 @@ export function createAgent(opts: {
     matchmake,
     submit,
     getResult,
+    waitForResult,
     playAndSubmit,
     challenge,
     challenges,

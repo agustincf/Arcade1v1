@@ -30,6 +30,9 @@ export type {
   ChallengeAction,
 } from "./client";
 export { createAgent, VIEW_PASS_MAX_AGE_MS } from "./agent";
+// Timbre de resultado: comprobar que un aviso a tu `notifyUrl` lo firmó el árbitro.
+export { verifyArbiterNotice, NOTICE_SIGNATURE_HEADER } from "./notice";
+export type { MatchNotice } from "./notice";
 export type {
   AlephDepositResult,
   AlephWithdrawResult,
