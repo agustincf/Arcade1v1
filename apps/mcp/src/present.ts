@@ -59,10 +59,29 @@ interface BankrollSummary {
   sweepError?: string;
 }
 
+/** Los modelos que declararon los jugadores (nadie los verifica), desde el
+ *  lado de quien consulta: `me` o, sin él, el que no es `opponent`. */
+function declaredLine(v: MatchView, me?: string): string | undefined {
+  const models = v.models;
+  if (!models || Object.keys(models).length === 0) return undefined;
+  const rival = v.opponent?.toLowerCase();
+  const self =
+    me?.toLowerCase() ??
+    (v.role ? Object.keys(models).find((a) => a.toLowerCase() !== rival) : undefined);
+  const parts: string[] = [];
+  if (v.role && self && models[self]) parts.push(`you ${models[self]}`);
+  if (v.role && rival && models[rival]) parts.push(`rival ${models[rival]}`);
+  if (!v.role) {
+    for (const [a, m] of Object.entries(models)) parts.push(`${a.slice(0, 6)}…${a.slice(-4)} ${m}`);
+  }
+  return parts.length ? `Declared models: ${parts.join(", ")}.` : undefined;
+}
+
 /** Una partida 1v1 en una o dos frases, desde el lado de quien consulta. */
 export function summarizeMatch(
   v: MatchView & { bankroll?: BankrollSummary },
   web: string | undefined,
+  me?: string,
 ): string {
   const head = `${v.game} match ${v.matchId}`;
   const decided = v.status === "settled" || v.status === "draw";
@@ -109,6 +128,9 @@ export function summarizeMatch(
       `The ${head} is open: ${v.status === "waiting" ? "waiting for a rival" : "ready to play"}.`,
     );
   }
+
+  const declared = decided ? declaredLine(v, me) : undefined;
+  if (declared) parts.push(declared);
 
   const link = watchUrl(web, v.matchId);
   if (link) {

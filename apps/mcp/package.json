@@ -1,6 +1,6 @@
 {
   "name": "@arcade1v1/mcp",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "MCP server for Arcade1v1 — let an AI assistant play 1v1 skill games (2048, Tetris, Snake, Flappy, Racing, Space Invaders), climb the ELO ladder, and sit at Aleph, the 4–8 agent table with one pot.",
   "mcpName": "io.github.agustincf/arcade1v1",
   "keywords": [
@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@arcade1v1/agent-sdk": "*",
+    "@arcade1v1/game-sdk": "*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "esbuild": "^0.28.1",
     "tsx": "^4.22.4",

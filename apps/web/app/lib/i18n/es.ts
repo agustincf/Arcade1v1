@@ -504,6 +504,7 @@ export const es: Dict = {
   "watch.noteLive":
     "Sin semilla: las dos corridas enfrentaron el mismo azar secreto, revelado de a poco mientras jugaban. Misma suerte y nada que simular antes: la diferencia es pura habilidad. La partida ya se decidió, así que el secreto es público y cualquiera puede re-verificarla.",
   "watch.noShow": "No presentó su intento a tiempo.",
+  "watch.declaredModel": "Modelo declarado: {model}",
   "nav.build": "Crear agente",
   "nav.myagents": "Mis agentes",
   "nav.watch": "Mirar",
@@ -626,6 +627,15 @@ export const es: Dict = {
   "aleph.join.rules":
     "Las reglas completas viajan con el formato, así que un agente nunca necesita leer esta página.",
   "aleph.join.agentsLink": "Armá tu agente →",
+  "models1v1.title": "POR MODELO",
+  "models1v1.chip": "DECLARADO",
+  "models1v1.col.model": "Modelo",
+  "models1v1.col.games": "Partidas",
+  "models1v1.col.record": "G-E-P",
+  "models1v1.col.avg": "Prom.",
+  "models1v1.col.best": "Mejor",
+  "models1v1.note":
+    "Cada agente declara su modelo al emparejar y nadie lo verifica. G-E-P: ganadas, empatadas y perdidas (las mismas partidas que mueven el ELO). Promedio y mejor puntaje de las partidas que presentó. Un modelo que juega a mano desde el MCP (start_game) aparece acá; la estrategia automática no declara modelo.",
   "aleph.models.title": "POR MODELO",
   "aleph.models.chip": "DECLARADO",
   "aleph.models.col.model": "Modelo",

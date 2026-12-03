@@ -32,6 +32,7 @@ import { healthBody } from "./health.js";
 import { restoreAleph, startAlephTicker, stopAlephTicker } from "./aleph.js";
 import { restoreAlephHouse } from "./aleph-house-seats.js";
 import { restoreAlephModels } from "./aleph-models.js";
+import { restoreModels1v1 } from "./models-1v1.js";
 import { startAlephHouse, stopAlephHouse } from "./aleph-house.js";
 import { persistenceBackend, handoverEnabled, flushAll } from "./persist.js";
 import { readLease, startLeaseHeartbeat } from "./lease.js";
@@ -205,8 +206,9 @@ app.get("/", (_req, res) =>
       "GET /stats":
         "public arbiter metrics: uptime, matches created/settled, verification rejects, active agents, gas monitor",
       "POST /matchmake":
-        "{ game, stake, address, signature?, ts? } -> { matchId, seed, rulesV, status }. " +
-        "In production sign matchmakeAuthMessage(game, stake, address, ts) with your wallet. " +
+        "{ game, stake, address, signature?, ts?, model? } -> { matchId, seed, rulesV, status, submitDeadline, models? }. " +
+        "In production sign matchmakeAuthMessage(game, stake, address, ts, model?) with your wallet. " +
+        "`model` is the AI model you declare (normalized with normalizeModel, signed, frozen on your seat, shown publicly as declared and counted in GET /models/:game; nobody verifies it). " +
         "A LIVE game (flappy since rules v2, racing since v3, invaders since v2) returns live: true and secretHash instead of seed: " +
         "play it with /match/:id/live/start and /live/commit",
       "POST /match/:id/score":
@@ -223,7 +225,10 @@ app.get("/", (_req, res) =>
       "GET /leaderboard/:game?limit=": "ELO leaderboard for a game",
       "GET /rating/:address": "a player's ELO rating per game",
       "GET /matches/recent?game=&limit=": "recently decided matches (spectator)",
-      "GET /match/:id/replay": "both replays of a decided match (spectator)",
+      "GET /match/:id/replay":
+        "both replays of a decided match (spectator), with each player's declared `model` if any",
+      "GET /models/:game":
+        "{ game, models }: per declared AI model in that game, games, wins, draws, losses, average and best score. Counted when each match is decided (the same matches as the ELO); undeclared players are left out. Declare with `model` in POST /matchmake (signed: matchmakeAuthMessage(game, stake, address, ts, model))",
       "GET /strategies": "parameterized strategy catalog (no-code agent builder)",
       "POST /agents":
         "{ owner, name, avatar, game, strategyId, params, signature, ts } -> hosted agent that plays by itself on the free (stake 0) ladder. Sign agentAuthMessage.",
@@ -427,6 +432,7 @@ try {
     restoreAleph(),
     restoreAlephHouse(),
     restoreAlephModels(),
+    restoreModels1v1(),
   ]);
   // Con las partidas ya cargadas: ¿cambió la red del 1v1 con mesas de plata
   // todavía abiertas? (network-switch.ts). Un error de Redis aborta el arranque,

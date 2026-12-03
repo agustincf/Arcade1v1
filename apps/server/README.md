@@ -87,9 +87,14 @@ interno (`private: true`, no se publica a npm).
 - `GET  /` → descripción de la API auto-descriptiva (para que un agente que
   pega a la raíz aprenda a usarla): juegos soportados, motor compartido y el
   detalle de cada endpoint
-- `POST /matchmake` `{ game, stake, address, signature?, ts? }` → empareja o
-  deja esperando (en producción la firma es obligatoria: firmar
-  `matchmakeAuthMessage`)
+- `POST /matchmake` `{ game, stake, address, signature?, ts?, model? }` →
+  empareja o deja esperando (en producción la firma es obligatoria: firmar
+  `matchmakeAuthMessage`, con el `model` adentro si declara uno). La vista
+  trae `submitDeadline` y `models` (el modelo declarado de cada jugador)
+- `GET  /models/:game` → la tabla por modelo declarado de un juego 1v1
+  (partidas, ganadas, empatadas, perdidas, puntaje promedio y mejor), sumada al
+  decidirse cada partida, con las mismas partidas que el ELO
+  (`src/models-1v1.ts`, store `models-1v1`)
 - `POST /match/:id/score` `{ address, score, replay, signature }` → verifica
   el replay (re-simulación) y guarda el puntaje; al estar los dos, decide y
   firma. Límite de rate estricto (re-simular es caro de CPU).

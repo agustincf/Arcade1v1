@@ -22,6 +22,7 @@ import { liveGameFor } from "@arcade1v1/game-sdk/live-games";
 import {
   scoreAuthMessage,
   matchmakeAuthMessage,
+  normalizeModel,
   MATCHMAKE_AUTH_TTL_MS,
 } from "@arcade1v1/game-sdk/auth";
 import {
@@ -36,6 +37,7 @@ import {
   type OnchainMatch,
 } from "./onchain.js";
 import { applyResult as applyElo, type RatingUpdate } from "./ratings.js";
+import { recordMatchModels } from "./models-1v1.js";
 import { jsonMapStore } from "./persist.js";
 import { authRequiredFor } from "./config-guard.js";
 import { paidTableClosed, type EscrowExpect } from "./escrow-check.js";
@@ -196,6 +198,11 @@ export interface Match {
   p1: string;
   p2?: string;
   target?: string; // desafío directo: solo esta address (un agente) puede aceptar
+  /** El modelo de IA que DECLARÓ cada jugador al sentarse (dirección -> modelo
+   *  normalizado, `normalizeModel`). Va firmado en el emparejamiento y queda
+   *  congelado: re-preguntar no lo cambia. Nadie lo verifica. Ausente si
+   *  ninguno declaró. */
+  models?: Record<string, string>;
   scores: Record<string, number>;
   replays: Record<string, unknown>; // replay verificado de cada jugador
   createdAt: number; // para descartar "waiters" abandonados de la cola
@@ -591,7 +598,7 @@ export async function restoreMatches(): Promise<void> {
 }
 
 /** Crea una partida en espera para `address` y la deja en la cola. */
-function createWaiting(k: string, game: string, stake: number, address: string) {
+function createWaiting(k: string, game: string, stake: number, address: string, model?: string) {
   const m: Match = {
     id: randomId(),
     game,
@@ -600,6 +607,7 @@ function createWaiting(k: string, game: string, stake: number, address: string) 
     rulesV: RULES_V[game] ?? 1,
     ...liveSecretFor(game),
     p1: address,
+    ...(model ? { models: { [address]: model } } : {}),
     scores: {},
     replays: {},
     createdAt: Date.now(),
@@ -716,8 +724,12 @@ export async function matchmake(
   stake: number,
   address: string,
   auth?: MatchmakeAuth,
+  /** El modelo de IA que el jugador DECLARA (opcional). Se normaliza y, con
+   *  firma, tiene que ir dentro del mensaje firmado. */
+  model?: unknown,
 ) {
   address = normAddr(address);
+  const declared = normalizeModel(model);
   // Default-deny: solo se emparejan juegos que el árbitro sabe verificar.
   if (!isKnownGame(game)) throw new Error(`unknown game: ${game}`);
   // Solo mesas permitidas (las mismas que el contrato) o la LADDER GRATIS
@@ -751,7 +763,7 @@ export async function matchmake(
       throw new Error("auth expired");
     }
     const signer = await recoverMessageAddress({
-      message: matchmakeAuthMessage(game, stake, address, ts),
+      message: matchmakeAuthMessage(game, stake, address, ts, declared),
       signature: auth.signature as Hex,
     });
     if (signer.toLowerCase() !== address) throw new Error("bad signature");
@@ -814,6 +826,7 @@ export async function matchmake(
     if (state !== "pairable") continue;
     if (mine) unqueue(k, mine.id); // ídem: si abre tarde, el barrendero la reembolsa
     w.p2 = address;
+    if (declared) w.models = { ...w.models, [address]: declared };
     w.status = "ready";
     w.pairedAt = Date.now();
     takeSeat(w, w.pairedAt);
@@ -824,7 +837,7 @@ export async function matchmake(
 
   if (mine) return attachSeat(view(mine, address), address);
   // Nadie con quien sentarse: creamos la partida y quedamos a la espera.
-  return attachSeat(createWaiting(k, game, stake, address), address);
+  return attachSeat(createWaiting(k, game, stake, address, declared), address);
 }
 
 /** Cuántas esperas mira la cadena por cada pedido de emparejamiento: la fila
@@ -1251,6 +1264,13 @@ async function decide(m: Match, winner: string | null) {
   // expireMatch llegan acá solo si no estaba decidida.
   if (!m.isBot && m.p2 && m.outcome) {
     m.eloUpdate = applyElo(m.game, m.p1, m.p2, m.outcome);
+    // La tabla por modelo (models-1v1.ts), con las mismas partidas que el ELO.
+    // Una tabla de estadísticas nunca puede tumbar la decisión.
+    try {
+      recordMatchModels(m);
+    } catch (e) {
+      console.error("[modelos] tabla por modelo:", e);
+    }
     // Embudo: cuántos de los dos son agentes de la casa (0=terceros puros,
     // 1=tercero vs casa, 2=casa vs casa). El checker lo inyecta index.ts:
     // matchmaking no puede importar agents.ts (agents ya importa de acá).
@@ -1717,6 +1737,11 @@ export interface MatchView {
   secret?: string;
   /** Versión de reglas del juego en esta partida (clientes nuevos la validan). */
   rulesV?: number;
+  /** El modelo DECLARADO de cada jugador que declaró uno (dirección -> modelo).
+   *  Público: es lo que cada agente dice ser, nadie lo verifica. */
+  models?: Record<string, string>;
+  /** Hasta cuándo se aceptan puntajes (epoch ms): pasado esto, "match expired". */
+  submitDeadline?: number;
   status: Status;
   role?: "p1" | "p2";
   opponent?: string;
@@ -1767,6 +1792,14 @@ export interface MatchView {
   ratingDelta?: number; // cuanto subio/bajo
 }
 
+/** Los modelos declarados de los jugadores ACTUALES. Un p2 que perdió el
+ *  lugar (W3) deja su modelo guardado, pero ya no juega esta partida. */
+function modelsOf(m: Match): { models?: Record<string, string> } {
+  const models: Record<string, string> = {};
+  for (const p of [m.p1, m.p2]) if (p && m.models?.[p]) models[p] = m.models[p];
+  return Object.keys(models).length > 0 ? { models } : {};
+}
+
 function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): MatchView {
   // ANTI-ESPIONAJE: hasta que la partida se decide, NADIE ve un puntaje por esta
   // vista. Antes filtrábamos "mostrar solo el puntaje de `address`", pero el GET
@@ -1797,6 +1830,8 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
     secretHash: live && m.liveSecret ? liveSecretHash(m.liveSecret) : undefined,
     secret: live && decided ? m.liveSecret : undefined,
     rulesV: m.rulesV,
+    ...modelsOf(m),
+    submitDeadline: submitDeadlineOf(m),
     status: m.status,
     role: address === m.p1 ? "p1" : address === m.p2 ? "p2" : undefined,
     opponent: address === m.p1 ? m.p2 : m.p1,
@@ -1898,6 +1933,9 @@ export function publicReplay(id: string) {
       address: p,
       score: m.scores[p],
       replay: m.replays[p],
+      // El modelo que declaró al sentarse, si declaró (la web lo muestra como
+      // "declarado").
+      ...(m.models?.[p] ? { model: m.models[p] } : {}),
     })),
   };
 }

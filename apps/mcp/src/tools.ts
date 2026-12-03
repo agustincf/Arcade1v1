@@ -69,8 +69,10 @@ function assertFree(stake: number): void {
 export async function matchmakeTool(agent: Agent, game: string, stake: number): Promise<MatchView> {
   assertGame(game);
   assertFree(stake);
-  // Firmado con la wallet del agente (el árbitro en producción lo exige).
-  return agent.matchmake(game, stake);
+  // Firmado con la wallet del agente (el árbitro en producción lo exige). Sin
+  // modelo declarado: esta herramienta no juega, y quien juegue la partida
+  // (o nadie) no es necesariamente el modelo. "Jugá vos" es start_game.
+  return agent.matchmake(game, stake, { model: null });
 }
 
 export async function playAndSubmitTool(

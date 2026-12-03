@@ -3,7 +3,8 @@
 // MISMAS rutas que producción, con el mismo manejo de errores (antes vivían en
 // index.ts y las pruebas las copiaban a mano).
 import { Router, type RequestHandler } from "express";
-import { matchmake, submitScore, getMatch, queueSnapshot } from "./matchmaking.js";
+import { matchmake, submitScore, getMatch, queueSnapshot, isKnownGame } from "./matchmaking.js";
+import { modelStats1v1 } from "./models-1v1.js";
 import { arbiterAddress } from "./sign.js";
 import { responderError } from "./http-errors.js";
 
@@ -14,16 +15,18 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
   router.get("/arbiter", (_req, res) => res.json({ address: arbiterAddress() }));
 
   // Emparejar: el 2do en llegar se junta con el 1ro. En producción exige la firma
-  // del jugador ({ signature, ts }; ver matchmakeAuthMessage en el game-sdk).
+  // del jugador ({ signature, ts }; ver matchmakeAuthMessage en el game-sdk),
+  // que cubre también el `model` declarado si viene.
   router.post("/matchmake", async (req, res) => {
-    const { game, stake, address, signature, ts } = req.body ?? {};
+    const { game, stake, address, signature, ts, model } = req.body ?? {};
     // Ojo: stake 0 (ladder gratis) es válido -> chequear presencia, no truthiness.
     if (!game || stake === undefined || stake === null || !address) {
       return res.status(400).json({ error: "faltan game, stake o address" });
     }
     try {
       const auth = signature ? { signature: String(signature), ts: Number(ts) } : undefined;
-      res.json(await matchmake(String(game), Number(stake), String(address), auth));
+      // `model`: el modelo de IA que declara (opcional, firmado con el resto).
+      res.json(await matchmake(String(game), Number(stake), String(address), auth, model));
     } catch (e) {
       responderError(req, res, e);
     }
@@ -45,6 +48,14 @@ export function matchRouter(limits: { score: RequestHandler }): Router {
     } catch (e) {
       responderError(req, res, e);
     }
+  });
+
+  // La tabla por modelo de un juego: lo que DECLARÓ cada agente al emparejar,
+  // sumado al decidirse cada partida (models-1v1.ts).
+  router.get("/models/:game", (req, res) => {
+    const game = String(req.params.game);
+    if (!isKnownGame(game)) return res.status(404).json({ error: `unknown game: ${game}` });
+    res.json({ game, models: modelStats1v1(game) });
   });
 
   // Consultar estado/resultado de una partida.

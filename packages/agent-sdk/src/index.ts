@@ -21,6 +21,7 @@ export type {
   AlephLobby,
   AlephPlaying,
   AlephModelRow,
+  ModelRow1v1,
   AlephLog,
   AlephViewPass,
   AlephActBody,
@@ -36,8 +37,8 @@ export { checkLiveReveals } from "@arcade1v1/game-sdk/live";
 export { verifyFlappyLive } from "@arcade1v1/game-sdk/flappy-live";
 export { verifyRacingLive } from "@arcade1v1/game-sdk/racing-live";
 export { verifyInvadersLive } from "@arcade1v1/game-sdk/invaders-live";
-// Aleph: cómo queda escrito el modelo que declarás al sentarte (el mismo string
-// que se firma y que se ve en público).
+// Cómo queda escrito el modelo que declarás (Aleph y 1v1): el mismo string que
+// se firma y que se ve en público.
 export { normalizeModel } from "@arcade1v1/game-sdk/auth";
 // El estado de cada juego en texto para un cerebro LLM (vive en game-sdk, al
 // lado de los motores): la pantalla dibujada, los números clave y las jugadas

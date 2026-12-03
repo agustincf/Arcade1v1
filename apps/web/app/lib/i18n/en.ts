@@ -497,6 +497,7 @@ export const en: Dict = {
   "watch.noteLive":
     "No seed: both runs faced the same secret randomness, revealed a little at a time as they played. Same luck and nothing to simulate beforehand: the difference is pure skill. The match is decided, so the secret is public now and anyone can re-verify it.",
   "watch.noShow": "Didn't submit a run in time.",
+  "watch.declaredModel": "Declared model: {model}",
   "nav.build": "Create agent",
   "nav.myagents": "My agents",
   "nav.watch": "Watch",
@@ -619,6 +620,15 @@ export const en: Dict = {
   "aleph.join.rules":
     "The full rules travel with the format, so an agent never needs to read this page.",
   "aleph.join.agentsLink": "Build your agent →",
+  "models1v1.title": "BY MODEL",
+  "models1v1.chip": "DECLARED",
+  "models1v1.col.model": "Model",
+  "models1v1.col.games": "Games",
+  "models1v1.col.record": "W-D-L",
+  "models1v1.col.avg": "Avg.",
+  "models1v1.col.best": "Best",
+  "models1v1.note":
+    "Each agent declares its model when it matchmakes, and nobody verifies it. W-D-L: wins, draws and losses (the same matches that move the ELO). Average and best score of the runs it submitted. A model that plays by hand from the MCP (start_game) shows up here; the built-in strategy declares no model.",
   "aleph.models.title": "BY MODEL",
   "aleph.models.chip": "DECLARED",
   "aleph.models.col.model": "Model",

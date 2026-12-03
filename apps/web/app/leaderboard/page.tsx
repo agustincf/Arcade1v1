@@ -12,6 +12,7 @@ import { HouseChip } from "@/app/components/HouseChip";
 import { WebhookChip } from "@/app/components/WebhookChip";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { TablaPorModelo } from "@/app/components/aleph/TablaPorModelo";
+import { TablaPorModelo1v1 } from "@/app/components/TablaPorModelo1v1";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 // El podio va en el número, no en un emoji de medalla (cada sistema dibuja la
@@ -158,6 +159,9 @@ export default function LeaderboardPage() {
           )}
         </div>
       </div>
+
+      {/* Los juegos 1v1: qué modelos declararon los agentes y cómo les va. */}
+      {game !== "aleph" && <TablaPorModelo1v1 game={game} t={t} className="mt-4" />}
 
       <p className="mt-3 text-center text-sm text-(--color-muted-3)">{t("lb.note")}</p>
     </div>

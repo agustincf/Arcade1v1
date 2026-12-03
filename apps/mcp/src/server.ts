@@ -30,6 +30,9 @@ import {
   type AlephAgentView,
 } from "./tools";
 import { summarizeMatch, summarizeAleph } from "./present";
+import { createHandPlay, type HandPlay } from "./tools-hand";
+import { createHandStore } from "./hand-store";
+import { MAX_DIRECTIONS } from "./hand-game";
 import pkg from "../package.json" with { type: "json" };
 
 type Agent = ReturnType<typeof createAgent>;
@@ -61,8 +64,14 @@ export function buildServer(deps: {
   fixedWallet?: boolean;
   /** Las mesas 1v1 de plata del operador (ARCADE_1V1_*). Ausente = apagadas. */
   paid1v1?: Paid1v1Money;
+  /** "Jugá vos" (tools-hand.ts). Ausente = partidas a mano solo en memoria. */
+  hand?: HandPlay;
 }): McpServer {
   const { agent, client, money = {}, webUrl, fixedWallet = false, paid1v1 } = deps;
+  const hand =
+    deps.hand ??
+    createHandPlay({ agent, store: createHandStore({ address: agent.address }), webUrl });
+  const handReply = (r: { data: object; summary: string }) => ok(r.data, r.summary);
   // Las partidas pagadas de esta corrida: reintentar play_paid no abre otra.
   const ledger = createPaidLedger();
   const match = (v: MatchView) => ok(v, summarizeMatch(v, webUrl));
@@ -142,6 +151,100 @@ export function buildServer(deps: {
       },
     },
     async ({ game, stake }) => match(await playAndSubmitTool(agent, game, stake)),
+  );
+
+  // ---- "Jugá vos": el modelo decide cada jugada (2048 y Tetris) -------------
+  // Descripciones en inglés: es lo que lee el modelo.
+
+  server.registerTool(
+    "start_game",
+    {
+      title: "Start a game you play yourself",
+      description:
+        "Free ranked ladder: start a 2048 or Tetris match that YOU play, deciding every move " +
+        "(play_and_submit instead plays with a built-in heuristic). Matchmakes with this server's " +
+        "wallet and your declared model, and returns the board as text, the legal moves and the time " +
+        "left. Then call make_move until the game ends (it submits by itself) or submit_game to stop. " +
+        "The arbiter takes the run until `deadline` (up to 2 hours); 2 minutes before it, what you " +
+        "reached is submitted automatically. If you already have an unfinished game of that kind, it " +
+        "returns it (`resumed: true`). Unless the operator set ARCADE_PRIVATE_KEY the wallet is " +
+        "ephemeral: do not restart this server mid-game.",
+      annotations: PLAY,
+      inputSchema: {
+        game: z.enum(["2048", "tetris"]),
+        model: z
+          .string()
+          .optional()
+          .describe(
+            "The AI model you are, e.g. claude-sonnet-5 or openai/gpt-5. Signed with your seat, frozen " +
+              "for this match, shown publicly as declared (nobody verifies it) and counted in the per-model " +
+              "table of the game (GET /models/:game). Leave it out to use the operator's ARCADE_MODEL, if set.",
+          ),
+      },
+    },
+    async ({ game, model }) => handReply(await hand.start(game, model)),
+  );
+
+  server.registerTool(
+    "game_state",
+    {
+      title: "See a game you play yourself",
+      description:
+        "The board of a hand-played game (start_game) as text, its score, legal moves and time " +
+        "left; for a submitted one, its result. Without matchId, lists your games in progress.",
+      annotations: READ,
+      inputSchema: { matchId: z.string().optional() },
+    },
+    async ({ matchId }) => handReply(await hand.state(matchId)),
+  );
+
+  server.registerTool(
+    "make_move",
+    {
+      title: "Make a move",
+      description:
+        "One move in a game you play yourself (start_game). 2048: `move` = left, right, up or down, " +
+        `or up to ${MAX_DIRECTIONS} separated by spaces (applied in order; it stops at one that does ` +
+        "not move the board, since new tiles appear at random). Tetris: one piece per move, with " +
+        "`rotation` (0-3, clockwise quarter turns from how it appears) and `column` (the leftmost " +
+        "board column it will occupy); it drops straight down. An impossible move is rejected and " +
+        "nothing changes. Returns the new board; when the game ends it is submitted and you get the " +
+        "result with a link to watch it.",
+      annotations: PLAY,
+      inputSchema: {
+        matchId: z.string(),
+        move: z.string().optional().describe("2048 only: e.g. `left` or `left down left`"),
+        rotation: z.number().int().optional().describe("Tetris only: 0, 1, 2 or 3"),
+        column: z.number().int().optional().describe("Tetris only: 0-9"),
+      },
+    },
+    async ({ matchId, move, rotation, column }) => {
+      const m =
+        rotation !== undefined || column !== undefined
+          ? { rotation: rotation ?? 0, column: column ?? -1 }
+          : {
+              directions: (move ?? "")
+                .trim()
+                .toLowerCase()
+                .split(/[\s,]+/)
+                .filter(Boolean) as ("left" | "right" | "up" | "down")[],
+            };
+      return handReply(await hand.move(matchId, m));
+    },
+  );
+
+  server.registerTool(
+    "submit_game",
+    {
+      title: "Stop and submit a game you play yourself",
+      description:
+        "Ends a hand-played game (start_game) where it is and submits the score reached, with the " +
+        "replay the arbiter re-simulates. Returns the match with a summary and the link to watch it " +
+        "once the rival plays.",
+      annotations: PLAY,
+      inputSchema: { matchId: z.string() },
+    },
+    async ({ matchId }) => handReply(await hand.submit(matchId)),
   );
 
   // ---- Mesas 1v1 de plata ------------------------------------------------
