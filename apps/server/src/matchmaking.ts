@@ -38,6 +38,8 @@ import {
 } from "./onchain.js";
 import { applyResult as applyElo, type RatingUpdate } from "./ratings.js";
 import { recordMatchModels } from "./models-1v1.js";
+import { emitMatchesChanged, onMatchesChanged } from "./match-events.js";
+import { deliverNotice, validateNotifyUrl } from "./match-notify.js";
 import { jsonMapStore } from "./persist.js";
 import { authRequiredFor } from "./config-guard.js";
 import { paidTableClosed, type EscrowExpect } from "./escrow-check.js";
@@ -279,6 +281,13 @@ export interface Match {
    *  semilla numérica no se usa: sus 32 bits se recuperaban por fuerza bruta con
    *  el primer valor revelado. */
   liveSecret?: string;
+  /** TIMBRE: la `notifyUrl` que dio cada jugador al emparejar (dirección ->
+   *  URL). Se fija la primera vez y re-preguntar no la cambia. Nunca sale en
+   *  ninguna vista (match-notify.ts). */
+  notify?: Record<string, string>;
+  /** Qué aviso ya se mandó a cada uno: "paired:<p2>" o "decided". Guardado
+   *  con la partida para no repetirlo tras un reinicio. */
+  noticed?: Record<string, string>;
 }
 
 // Comision (basis points) para calcular el PnL neto que se le informa al jugador.
@@ -566,6 +575,8 @@ function serializeMatches(): Map<string, string> {
 
 function persist() {
   store$.save(serializeMatches);
+  // Todo cambio de estado pasa por acá: despierta el timbre y las esperas largas.
+  emitMatchesChanged();
 }
 
 /** Restaura las partidas guardadas. La llama index.ts ANTES de escuchar. */
@@ -598,7 +609,14 @@ export async function restoreMatches(): Promise<void> {
 }
 
 /** Crea una partida en espera para `address` y la deja en la cola. */
-function createWaiting(k: string, game: string, stake: number, address: string, model?: string) {
+function createWaiting(
+  k: string,
+  game: string,
+  stake: number,
+  address: string,
+  model?: string,
+  notifyUrl?: string,
+) {
   const m: Match = {
     id: randomId(),
     game,
@@ -608,6 +626,7 @@ function createWaiting(k: string, game: string, stake: number, address: string, 
     ...liveSecretFor(game),
     p1: address,
     ...(model ? { models: { [address]: model } } : {}),
+    ...(notifyUrl ? { notify: { [address]: notifyUrl } } : {}),
     scores: {},
     replays: {},
     createdAt: Date.now(),
@@ -727,11 +746,19 @@ export async function matchmake(
   /** El modelo de IA que el jugador DECLARA (opcional). Se normaliza y, con
    *  firma, tiene que ir dentro del mensaje firmado. */
   model?: unknown,
+  /** TIMBRE (opcional): adónde avisarle cuando llegue el rival y cuando se
+   *  decida. https y host público (el guard de los webhooks BYO). No va
+   *  firmada: queda congelada en el asiento la primera vez (como `model`). */
+  notifyUrl?: unknown,
 ) {
   address = normAddr(address);
   const declared = normalizeModel(model);
   // Default-deny: solo se emparejan juegos que el árbitro sabe verificar.
   if (!isKnownGame(game)) throw new Error(`unknown game: ${game}`);
+  const notify =
+    notifyUrl === undefined || notifyUrl === null || notifyUrl === ""
+      ? undefined
+      : validateNotifyUrl(notifyUrl);
   // Solo mesas permitidas (las mismas que el contrato) o la LADDER GRATIS
   // (stake 0): partidas rankeadas sin depósito, donde juegan los agentes
   // hosteados y cualquier humano que quiera ELO sin arriesgar plata.
@@ -790,6 +817,7 @@ export async function matchmake(
         m.scores[address] === undefined &&
         nowS <= termsOf(m).fundDeadline
       ) {
+        registerNotify(m, address, notify);
         return attachSeat(view(m, address), address);
       }
     }
@@ -804,7 +832,10 @@ export async function matchmake(
   const mine = queued(k).find((w) => w.p1 === address && !isSeat(w));
   if (mine) {
     const own = await waiterState(mine);
-    if (own === "pairable" || own === "gone") return attachSeat(view(mine, address), address);
+    if (own === "pairable" || own === "gone") {
+      registerNotify(mine, address, notify);
+      return attachSeat(view(mine, address), address);
+    }
   }
 
   // Hay rivales esperando: emparejamos con el primero (orden de llegada) que
@@ -827,6 +858,7 @@ export async function matchmake(
     if (mine) unqueue(k, mine.id); // ídem: si abre tarde, el barrendero la reembolsa
     w.p2 = address;
     if (declared) w.models = { ...w.models, [address]: declared };
+    if (notify) w.notify = { ...w.notify, [address]: notify };
     w.status = "ready";
     w.pairedAt = Date.now();
     takeSeat(w, w.pairedAt);
@@ -835,10 +867,66 @@ export async function matchmake(
     return attachSeat(view(w, address), address);
   }
 
-  if (mine) return attachSeat(view(mine, address), address);
+  if (mine) {
+    registerNotify(mine, address, notify);
+    return attachSeat(view(mine, address), address);
+  }
   // Nadie con quien sentarse: creamos la partida y quedamos a la espera.
-  return attachSeat(createWaiting(k, game, stake, address, declared), address);
+  return attachSeat(createWaiting(k, game, stake, address, declared, notify), address);
 }
+
+/** Fija la `notifyUrl` de un jugador si todavía no tenía: re-preguntar puede
+ *  agregarla, nunca cambiarla. */
+function registerNotify(m: Match, address: string, url: string | undefined): void {
+  if (!url || m.notify?.[address]) return;
+  m.notify = { ...m.notify, [address]: url };
+  persist();
+}
+
+// ------------------------------------------------------------------------- //
+// TIMBRE (match-notify.ts): con cada cambio guardado, ¿a quién le toca un
+// aviso? "paired" solo al que esperaba (el que llega ya lo sabe por su
+// respuesta) y "decided" a cada jugador con `notifyUrl`. Cada uno una sola vez.
+// ------------------------------------------------------------------------- //
+
+function noticeFor(m: Match, address: string): string | undefined {
+  if (isDecided(m)) return "decided";
+  if (m.p2 && address === m.p1) return `paired:${m.p2}`;
+  return undefined;
+}
+
+function scanNotices(): void {
+  let dirty = false;
+  for (const m of matches.values()) {
+    if (!m.notify) continue;
+    for (const [address, url] of Object.entries(m.notify)) {
+      // Un p2 que perdió su lugar (W3) ya no juega esta partida.
+      if (address !== m.p1 && address !== m.p2) continue;
+      const key = noticeFor(m, address);
+      const sent = m.noticed?.[address];
+      if (!key || sent === key || sent === "decided") continue;
+      m.noticed = { ...m.noticed, [address]: key };
+      dirty = true;
+      const id = m.id;
+      const event = key === "decided" ? "decided" : "paired";
+      deliverNotice(url, () => {
+        const cur = matches.get(id);
+        if (!cur) return null;
+        return {
+          type: "arcade1v1.match",
+          event,
+          matchId: id,
+          address,
+          sentAt: Date.now(),
+          match: view(cur, address),
+        };
+      });
+    }
+  }
+  // Guardar sin volver a avisar: este escaneo no cambia nada que se vea.
+  if (dirty) store$.save(serializeMatches);
+}
+onMatchesChanged(scanNotices);
 
 /** Cuántas esperas mira la cadena por cada pedido de emparejamiento: la fila
  *  de una mesa de plata puede juntar varias sin abrir (W3), y cada una es una

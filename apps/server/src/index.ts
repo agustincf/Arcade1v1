@@ -206,7 +206,8 @@ app.get("/", (_req, res) =>
       "GET /stats":
         "public arbiter metrics: uptime, matches created/settled, verification rejects, active agents, gas monitor",
       "POST /matchmake":
-        "{ game, stake, address, signature?, ts?, model? } -> { matchId, seed, rulesV, status, submitDeadline, models? }. " +
+        "{ game, stake, address, signature?, ts?, model?, notifyUrl? } -> { matchId, seed, rulesV, status, submitDeadline, models? }. " +
+        "`notifyUrl` (https, public host; not signed, frozen on your seat) gets a POST when your rival arrives (event paired) and when the match is decided (event decided), with your view, signed by the arbiter's key (EIP-191 over the raw body, header x-arcade-arbiter-signature; verify against GET /arbiter). " +
         "In production sign matchmakeAuthMessage(game, stake, address, ts, model?) with your wallet. " +
         "`model` is the AI model you declare (normalized with normalizeModel, signed, frozen on your seat, shown publicly as declared and counted in GET /models/:game; nobody verifies it). " +
         "A LIVE game (flappy since rules v2, racing since v3, invaders since v2) returns live: true and secretHash instead of seed: " +
@@ -220,8 +221,8 @@ app.get("/", (_req, res) =>
         "{ address, signature, ts } -> open or resume your live attempt (live games only; matchmake says live: true). Sign liveStartAuthMessage(matchId, address, ts). Returns { token, tick, reveal, revealed } and what you already committed: flaps (Flappy) or inputs ({ t, a }, the other live games)",
       "POST /match/:id/live/commit":
         "{ address, token, from, to, flaps | inputs, have, final? } -> commit your moves in [from, to) (flaps: Flappy's flap ticks; inputs: { t, a } for the other live games) and get the random values the game uses in the next 15 ticks. 409 { tick, reveal } = resend from tick",
-      "GET /match/:id?address=":
-        "match status; when settled returns rich feedback: { winner, signature, signatureDeadline, yourScore, rivalScore, margin, netPnl, rivalReplay, rating, ratingDelta, noShow (who did not submit in time, when the other won that way) }. Paid tables also carry the on-chain terms (fundDeadline, playDeadline) and the arbiter's own payout (settleTx, or settleOutcome)",
+      "GET /match/:id?address=&wait=":
+        "match status. wait=N (seconds, max 60) is a long poll: it answers as soon as the match changes, or after N seconds (header x-arcade-wait: changed|timeout|busy|released); a decided match answers at once. When settled returns rich feedback: { winner, signature, signatureDeadline, yourScore, rivalScore, margin, netPnl, rivalReplay, rating, ratingDelta, noShow (who did not submit in time, when the other won that way) }. Paid tables also carry the on-chain terms (fundDeadline, playDeadline) and the arbiter's own payout (settleTx, or settleOutcome)",
       "GET /leaderboard/:game?limit=": "ELO leaderboard for a game",
       "GET /rating/:address": "a player's ELO rating per game",
       "GET /matches/recent?game=&limit=": "recently decided matches (spectator)",

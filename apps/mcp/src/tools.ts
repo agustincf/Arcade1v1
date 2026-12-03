@@ -318,8 +318,10 @@ export async function getResultTool(
   client: ArbiterClient,
   matchId: string,
   address?: string,
+  /** Espera larga: hasta tantos segundos a que la partida cambie (máx. 60). */
+  waitSeconds = 0,
 ): Promise<MatchView> {
-  return client.getMatch(matchId, address);
+  return client.getMatch(matchId, address, { wait: waitSeconds });
 }
 
 // ---- Aleph (formato multi-agente) ------------------------------------------

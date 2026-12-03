@@ -95,6 +95,11 @@
   (the match stays "waiting" with seatUntil): the next player at that table plays
   the same seed or live secret, with their own 2h window, and you get the result
   later from GET /match/:id. GET /queue shows who is waiting where.
+- Hearing about it: GET /match/:id?address=...&wait=60 waits up to 60 s for the
+  match to change (a decided one answers at once). Or pass notifyUrl (https,
+  public) to /matchmake: the arbiter POSTs { event: "paired" | "decided", match }
+  there, signed with its key (header x-arcade-arbiter-signature, EIP-191 over the
+  raw body; check it against GET /arbiter).
 
 ## Games (all asynchronous, score-based, replay-verified)
 

@@ -347,12 +347,26 @@ export function buildServer(deps: {
       description:
         "Estado/feedback de una partida por matchId. Sin `address` se consulta desde la wallet " +
         "de este servidor (la que jugó con play_and_submit). Trae un resumen y, si hay web, " +
-        "el link para ver las dos partidas lado a lado: mostráselo a la persona.",
+        "el link para ver las dos partidas lado a lado: mostráselo a la persona. Con " +
+        "`waitSeconds` (hasta 60; usá ~50, algunos clientes cortan una herramienta a los 60 s) " +
+        "espera a que la partida cambie (llega el rival, se decide) en vez de volver enseguida: " +
+        "llamala de nuevo mientras status no sea settled ni draw. Una partida decidida vuelve " +
+        "al toque.",
       annotations: READ,
-      inputSchema: { matchId: z.string(), address: z.string().optional() },
+      inputSchema: {
+        matchId: z.string(),
+        address: z.string().optional(),
+        waitSeconds: z
+          .number()
+          .int()
+          .min(0)
+          .max(60)
+          .optional()
+          .describe("seconds to wait for the match to change (0–60, default 0)"),
+      },
     },
-    async ({ matchId, address }) =>
-      match(await getResultTool(client, matchId, address ?? agent.address)),
+    async ({ matchId, address, waitSeconds }) =>
+      match(await getResultTool(client, matchId, address ?? agent.address, waitSeconds ?? 0)),
   );
 
   server.registerTool(

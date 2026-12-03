@@ -198,6 +198,34 @@ test("get_result: el JSON sigue primero; después, resumen y link a la repetici�
   }
 });
 
+test("get_result con waitSeconds: pide la espera larga al árbitro (máx. 60)", async () => {
+  const urls: string[] = [];
+  const view = { matchId: "0xabc", game: "2048", stake: 0, status: "ready", scores: {} };
+  const fetchImpl = (async (url: string) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify(view), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+  const { mcp, close } = await connected({ fetchImpl });
+  try {
+    await mcp.callTool({ name: "get_result", arguments: { matchId: "0xabc", waitSeconds: 50 } });
+    await mcp.callTool({ name: "get_result", arguments: { matchId: "0xabc" } });
+    const waits = urls
+      .filter((u) => u.includes("/match/0xabc"))
+      .map((u) => new URL(u).searchParams.get("wait"));
+    assert.deepEqual(waits, ["50", null]);
+    const bad = (await mcp.callTool({
+      name: "get_result",
+      arguments: { matchId: "0xabc", waitSeconds: 600 },
+    })) as { isError?: boolean };
+    assert.equal(bad.isError, true, "más de 60 s no se acepta");
+  } finally {
+    await close();
+  }
+});
+
 test("whoami: dirección en minúsculas, rating y aviso de wallet efímera", async () => {
   const { mcp, agent, close } = await connected({
     fetchImpl: jsonReply({ ratings: { snake: 1180 } }),

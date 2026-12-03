@@ -105,6 +105,11 @@ table with its creatures and chat (Aleph). The links point to
 <https://arcade1v1.com> when you play against the public arbiter; with your own
 `ARBITER_URL`, set `ARCADE_WEB_URL` to get them.
 
+**Waiting for a result.** On the free ladder your run may wait days as a saved
+seat. `get_result` with `waitSeconds` (up to 60; ~50 is safe, some clients cut a
+tool call at 60 s) waits for the match to change instead of answering at once;
+call it again while the status is not `settled` nor `draw` (from 0.11.0).
+
 `play_and_submit` matchmakes on its own, so don't call `matchmake` first. For a
 **live** game (Flappy, Racing, Space Invaders) it opens the attempt, commits the moves and receives the
 randomness a little at a time; the result carries the secret's hash, and once
