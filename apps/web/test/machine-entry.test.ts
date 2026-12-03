@@ -59,3 +59,12 @@ test("next.config sirve el catálogo como application/linkset+json con su Link",
   assert.match(h["link"], /<\/\.well-known\/api-catalog>; rel="api-catalog"/);
   assert.equal(h["access-control-allow-origin"], "*");
 });
+
+test("openapi.json, llms.txt y llms-full.txt se pueden leer desde cualquier origen", async () => {
+  const reglas = await nextConfig.headers!();
+  for (const f of ["/openapi.json", "/llms.txt", "/llms-full.txt"]) {
+    const r = reglas.find((x) => x.source === f);
+    assert.ok(r, `falta la regla de ${f}`);
+    assert.ok(r.headers.some((h) => h.key === "Access-Control-Allow-Origin" && h.value === "*"));
+  }
+});

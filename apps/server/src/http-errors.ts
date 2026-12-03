@@ -2,6 +2,7 @@
 import type express from "express";
 import { LiveUnavailableError } from "./live.js";
 import { DepositUnverifiedError } from "./onchain.js";
+import { isKnownClientError } from "./error-codes.js";
 
 /** Responde el error de un endpoint y DEJA RASTRO.
  *
@@ -34,7 +35,10 @@ export function responderError(req: express.Request, res: express.Response, e: u
     res.status(503).json({ error: msg });
     return;
   }
-  if (ERRORES_ESPERABLES.test(msg)) {
+  // Un mensaje con fila en el catálogo de códigos (error-codes.ts) también es
+  // esperable: antes "paid tables are live games only" no calzaba con la
+  // expresión de arriba y salía 500 "internal error".
+  if (ERRORES_ESPERABLES.test(msg) || isKnownClientError(msg)) {
     res.status(400).json({ error: msg });
     return;
   }

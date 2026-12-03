@@ -423,6 +423,13 @@ export function describeError(status: number, message: string): { code: string; 
   return { code, hint: GENERIC_HINT };
 }
 
+/** ¿Es un error del pedido que el catálogo conoce? (Para contestarlo 400 y no
+ *  500: http-errors.ts.) "internal error" no cuenta. */
+export function isKnownClientError(message: string): boolean {
+  const row = ERROR_CATALOG.find((r) => r.match.test(message));
+  return !!row && row.code !== "INTERNAL_ERROR";
+}
+
 /** La capa de salida: a toda respuesta ≥ 400 con `{ error: string }` y sin
  *  `code`, le agrega `code` y `hint`. Va PRIMERA en index.ts, así cubre también
  *  el 503 de la puerta de readiness y el 429 del límite. */

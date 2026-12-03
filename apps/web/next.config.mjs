@@ -30,10 +30,10 @@ const nextConfig = {
         ],
       },
       // La descripción de la API y las guías para LLMs: legibles desde cualquier origen.
-      {
-        source: "/:file(openapi.json|llms.txt|llms-full.txt)",
+      ...["/openapi.json", "/llms.txt", "/llms-full.txt"].map((source) => ({
+        source,
         headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
-      },
+      })),
       {
         source: "/(.*)",
         headers: [
