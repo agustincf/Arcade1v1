@@ -2,11 +2,15 @@
 // publicado) y, para las mesas de plata de Aleph, la wallet del operador
 // (config.ts). Sin wallet propia, el agente usa una efímera por arranque que
 // solo firma.
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ArbiterClient, createAgent } from "@arcade1v1/agent-sdk";
 import { buildServer } from "./server";
 import { walletFromEnv } from "./config";
 import { DEFAULT_ARBITER_URL, webUrlFor } from "./present";
+import { createHandStore } from "./hand-store";
+import { createHandPlay } from "./tools-hand";
 
 const arbiterUrl = process.env.ARBITER_URL ?? DEFAULT_ARBITER_URL;
 
@@ -39,16 +43,32 @@ async function main() {
     escrow: wallet.escrow,
     // Mesas 1v1 de plata (ARCADE_1V1_*): su propio RPC, contrato, red y tope.
     paid1v1: wallet.paid1v1,
-    // Aleph: el modelo que este servidor declara al sentarse, si el operador lo
-    // fijó. El parámetro `model` de aleph_join le gana.
+    // El modelo que este servidor declara cuando el modelo decide (Aleph y
+    // start_game), si el operador lo fijó. El `model` de cada herramienta le
+    // gana. play_and_submit y matchmake no lo declaran: no juega el modelo.
     model: process.env.ARCADE_MODEL?.trim() || undefined,
   });
+  const webUrl = webUrlFor(arbiterUrl, process.env.ARCADE_WEB_URL);
+  // "Jugá vos": con la wallet fija, las partidas a mano van a disco
+  // (ARCADE_STATE_DIR, default ~/.arcade1v1/mcp) y siguen después de un
+  // reinicio; con la efímera, en memoria (otra wallet no podría firmarlas).
+  const stateDir = process.env.ARCADE_STATE_DIR?.trim() || join(homedir(), ".arcade1v1", "mcp");
+  const hand = createHandPlay({
+    agent,
+    store: createHandStore({
+      dir: wallet.privateKey !== undefined ? stateDir : undefined,
+      address: agent.address,
+    }),
+    webUrl,
+  });
+  hand.resumeTimers();
   const server = buildServer({
     agent,
     client,
+    hand,
     money: { escrow: wallet.escrow, maxStake: wallet.maxStake },
     // Links a la web para la persona: solo con una web conocida (present.ts).
-    webUrl: webUrlFor(arbiterUrl, process.env.ARCADE_WEB_URL),
+    webUrl,
     fixedWallet: wallet.privateKey !== undefined,
     // El tope por mesa del 1v1 también lo hacen cumplir las herramientas.
     paid1v1: wallet.paid1v1

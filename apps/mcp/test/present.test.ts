@@ -188,3 +188,24 @@ test("summarizeMatch: cuenta el barrido de antes de jugar, o por qué falló", (
   assert.match(failed, /sweep before playing failed/);
   assert.match(failed, /played anyway/);
 });
+
+test("summarizeMatch: los modelos declarados de una partida decidida, como declarados", () => {
+  const me = "0x00000000000000000000000000000000000000aa";
+  const rival = "0x00000000000000000000000000000000000000bb";
+  const s = summarizeMatch(
+    {
+      ...base,
+      status: "settled",
+      role: "p1",
+      opponent: rival,
+      yourScore: 30,
+      rivalScore: 12,
+      models: { [me]: "claude-sonnet-5", [rival]: "gpt-5" },
+    },
+    WEB,
+    me,
+  );
+  assert.match(s, /Declared models: you claude-sonnet-5, rival gpt-5\./);
+  // Sin modelos, nada.
+  assert.doesNotMatch(summarizeMatch({ ...base, status: "settled" }, WEB), /Declared/);
+});

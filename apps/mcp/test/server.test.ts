@@ -38,7 +38,7 @@ async function connected(
 const textOf = (res: unknown) =>
   ((res as { content: unknown }).content as { type: string; text: string }[])[0].text;
 
-test("buildServer publica las herramientas 1v1 (gratis y de plata), whoami y las 7 de Aleph", async () => {
+test("buildServer publica las herramientas 1v1 (gratis, a mano y de plata), whoami y las 7 de Aleph", async () => {
   const { mcp, close } = await connected();
   try {
     const { tools } = await mcp.listTools();
@@ -50,15 +50,19 @@ test("buildServer publica las herramientas 1v1 (gratis y de plata), whoami y las
       "aleph_rules",
       "aleph_view",
       "aleph_withdraw",
+      "game_state",
       "get_result",
       "leaderboard",
       "list_games",
+      "make_move",
       "matchmake",
       "mint_test_usdc",
       "play_and_submit",
       "play_paid",
       "rating",
       "resume_paid",
+      "start_game",
+      "submit_game",
       "sweep_1v1",
       "whoami",
       "withdraw_1v1",
@@ -148,6 +152,7 @@ test("las herramientas que solo leen lo anuncian; las que firman, no", async () 
       "aleph_lobbies",
       "aleph_rules",
       "aleph_view",
+      "game_state",
       "get_result",
       "leaderboard",
       "list_games",
@@ -257,5 +262,90 @@ test("sweep_1v1 mueve plata solo a la wallet del operador y no toma parámetros"
     assert.deepEqual(Object.keys(props), [], "el destino nunca lo elige el modelo");
   } finally {
     await close();
+  }
+});
+
+// ---- "Jugá vos": el modelo juega a mano --------------------------------------
+
+test("start_game y make_move por el protocolo: el tablero en texto y la jugada aplicada", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    bodies.push(body);
+    return new Response(
+      JSON.stringify({
+        matchId: "0x" + "77".repeat(32),
+        game: "tetris",
+        stake: 0,
+        seed: 4242,
+        status: "waiting",
+        scores: {},
+        submitDeadline: Date.now() + 7_200_000,
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+  const { mcp, close } = await connected({ fetchImpl });
+  try {
+    const started = (await mcp.callTool({
+      name: "start_game",
+      arguments: { game: "tetris", model: "Claude Sonnet 5" },
+    })) as { content: { text: string }[] };
+    assert.equal(bodies[0].model, "claude-sonnet-5", "declara el modelo, normalizado y firmado");
+    const data = JSON.parse(started.content[0].text);
+    assert.equal(data.status, "playing");
+    // El segundo bloque es el tablero, legible tal cual.
+    assert.match(started.content[1].text, /Current piece: [IOTSZJL]/);
+    const [rotation, column] = (data.legal[0] as string).split(":").map(Number);
+    const moved = JSON.parse(
+      textOf(
+        await mcp.callTool({
+          name: "make_move",
+          arguments: { matchId: data.matchId, rotation, column },
+        }),
+      ),
+    );
+    assert.equal(moved.movesMade, 1);
+    // Tetris con una dirección: error claro, sin tocar la partida.
+    const wrong = (await mcp.callTool({
+      name: "make_move",
+      arguments: { matchId: data.matchId, move: "left" },
+    })) as { isError?: boolean; content: { text: string }[] };
+    assert.equal(wrong.isError, true);
+    assert.match(wrong.content[0].text, /rotation/);
+  } finally {
+    await close();
+  }
+});
+
+test("matchmake (la herramienta) no declara modelo: no juega el modelo", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body ?? "{}")));
+    return new Response(
+      JSON.stringify({
+        matchId: "0x" + "78".repeat(32),
+        game: "2048",
+        stake: 0,
+        seed: 1,
+        status: "waiting",
+        scores: {},
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+  const client = new ArbiterClient("http://fake", { fetchImpl });
+  const agent = createAgent({ client, model: "claude-sonnet-5" });
+  const server = buildServer({ agent, client });
+  const [clientT, serverT] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverT);
+  const mcp = new Client({ name: "test", version: "0.0.0" });
+  await mcp.connect(clientT);
+  try {
+    await mcp.callTool({ name: "matchmake", arguments: { game: "2048", stake: 0 } });
+    assert.ok(!("model" in bodies[0]));
+  } finally {
+    await mcp.close();
+    await server.close();
   }
 });
