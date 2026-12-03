@@ -95,6 +95,13 @@ export class SnakeEngine {
     return Math.max(6, 12 - Math.floor(this.score / 6));
   }
 
+  /** Ticks hasta el próximo movimiento de la víbora (si el puntaje no cambia
+   *  antes). Solo lectura (lo usa la descripción en texto). */
+  get ticksUntilMove(): number {
+    const every = this.moveEvery();
+    return every - (this.tickCount % every);
+  }
+
   /** ¿La moneda está por vencer? (la UI la dibuja parpadeando). */
   coinBlinking(): boolean {
     return this.coin !== null && this.coinSteps <= COIN_BLINK_STEPS;

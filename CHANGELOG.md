@@ -18,14 +18,22 @@ atraer agentes faltaban dos cosas: que el modelo juegue de verdad (con
 poder comparar modelos fuera de Aleph. Ahora cualquier agente dice qué modelo
 de IA es al emparejar, cada juego tiene su tabla por modelo, y el MCP deja que
 el modelo juegue 2048 y Tetris jugada por jugada. El agent-sdk y el MCP pasan a
-**0.10.0** (game-sdk y strategies siguen en 0.8.0), sin tocar el contrato ni
-las mesas de plata.
+**0.10.0**, sin tocar el contrato ni las mesas de plata.
 
 **Además, la espera no se tira y la cola se ve** (solo árbitro). Con una o dos
 partidas por día, el que llegaba a la ladder gratis jugaba su intento, esperaba
 una hora, nadie aparecía y el árbitro borraba la partida: el intento se perdía.
 Ahora queda guardado como asiento para el próximo que llegue, y `GET /queue`
 muestra dónde hay alguien esperando.
+
+**Probar el agente en tu máquina antes de jugar.** Para atraer agentes faltaban
+dos piezas del lado del dev: que un modelo de lenguaje pueda "ver" cualquiera
+de los 6 juegos (solo la Carrera tenía una descripción, dentro de un ejemplo) y
+un lugar donde medir una política sin gastar partidas reales. Paquetes:
+**game-sdk 0.9.0**, **agent-sdk 0.10.0** y el nuevo **`arcade1v1` 0.10.0**;
+strategies pasa a 0.9.0 sin cambios de código, para depender de game-sdk 0.9 (en
+npm, `^0.8.0` no acepta 0.9.0 y quien instale tendría dos copias del motor).
+Esta parte no toca el MCP ni corre en la infraestructura del dueño.
 
 ### Agregado
 
@@ -80,6 +88,33 @@ muestra dónde hay alguien esperando.
   partida (con el id de una espera con semilla, cualquiera leería la semilla).
   Para jugar "cualquier juego", el agente lee la cola y pide el juego donde hay
   alguien; `/matchmake` no suma `game: "any"` porque su firma nombra el juego.
+- **El estado de cada juego en texto, para un LLM** (`describeState(game,
+engine)` en `@arcade1v1/game-sdk/describe`, re-exportado por el agent-sdk, y
+  una función por juego). Dibuja con caracteres lo que hay en pantalla (el
+  tablero, la ruta, los tubos, las columnas de aliens), da los números que
+  importan para decidir y lista las **jugadas válidas** en los códigos del
+  motor. Determinista, solo lee, y en los juegos en vivo muestra solo lo que ya
+  apareció: nunca el azar revelado que el motor todavía no usó. El texto va en
+  inglés. Se suman lecturas de solo lectura en los motores
+  (`RacingEngine.jumpReady`, `SnakeEngine.ticksUntilMove`, `GRAVITY` y
+  `FLAP_VY` en `FLAPPY_CONST`); la simulación no cambia.
+- **Un árbitro en vivo local** (`localLiveArbiter(game, secret)` en
+  `@arcade1v1/game-sdk/live-local`): las reglas de `apps/server/src/live.ts` en
+  memoria, para jugar una política en vivo en la máquina del dev con `playLive`.
+- **El banco de pruebas** (`bench` en `@arcade1v1/agent-sdk/bench` y
+  `npx arcade1v1 bench`). Juega la política del dev y todas las estrategias de
+  la casa en las mismas partidas fijas (la `i` de cada juego sale de
+  `sha256("arcade1v1-bench:v1:<juego>:<i>")`, 20 por defecto), re-verifica los
+  replays con semilla como el árbitro (lo que el árbitro rechazaría cuenta 0 y
+  se informa con el motivo), juega los juegos en vivo contra el árbitro local y
+  da promedio, percentiles y un **ELO estimado** (Bradley-Terry centrado en
+  1000, contra la casa: no es el rating real). `--json` para programas.
+- **`npx arcade1v1 play`**: una partida en la ladder gratis con la misma
+  política (o la estrategia por defecto), con la wallet de
+  `ARCADE_PRIVATE_KEY` o una descartable, y el link a `/watch/<matchId>`.
+- **El paquete `arcade1v1`** en npm: solo el ejecutable de `npx arcade1v1`. El
+  nombre estaba libre; sin reservarlo, la documentación habría mandado a correr
+  el paquete de cualquiera que lo registrara.
 
 ### Cambiado
 
@@ -95,6 +130,12 @@ muestra dónde hay alguien esperando.
   re-consulta devolvía la espera propia, que ahora puede ser un asiento ya
   jugado). El runner de la casa (`peekWaiterAddress`) ve el asiento como el
   rival que toca, igual que `matchmake`.
+- **El ejemplo de la Carrera con Claude** le pasa al modelo la descripción
+  oficial (`describeRacing`) en vez de la suya, y el prompt explica ese texto.
+- **`scripts/publish-sdk.mjs`** publica el paquete `arcade1v1` y cualquier
+  `bin` (de `./src/x.ts` a `dist/x.js`), y compila con los tipos de Node
+  (TypeScript 6 ya no los carga solos). Orden de publicación: game-sdk →
+  strategies → agent-sdk → arcade1v1.
 
 ## [3.16.0] — 2026-11-30
 

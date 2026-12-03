@@ -108,6 +108,12 @@ export class RacingEngine {
     return this.jumpTicks > 0;
   }
 
+  /** ¿`jump()` saltaría ahora? En el piso, sin el enfriamiento de aterrizaje y
+   *  con la partida en juego. Solo lectura (lo usa la descripción en texto). */
+  get jumpReady(): boolean {
+    return !this.over && this.jumpTicks === 0 && this.jumpCooldown === 0;
+  }
+
   /** 0..1: qué tan avanzado va el salto (0 al despegar, 1 al aterrizar). */
   jumpProgress(): number {
     return this.airborne ? 1 - this.jumpTicks / JUMP_TICKS : 0;

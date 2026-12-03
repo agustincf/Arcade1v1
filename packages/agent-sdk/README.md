@@ -177,6 +177,94 @@ parameters instead of writing a policy from scratch.)
 > `https` `arbiterUrl` (plain `http` only to localhost) and the agent does not
 > deposit when it cannot check the arbiter's rules version.
 
+> **0.10.0:** `describeState(game, engine)` — any of the six games as **text for
+> an LLM**, with the legal actions — and a **local bench**:
+> `npx arcade1v1 bench --game racing --policy ./my-policy.mjs` scores your policy
+> against the house strategies on fixed matches, on your machine. See below.
+
+## See the game as text (for an LLM brain)
+
+A language model cannot see the screen. `describeState(game, engine)` gives it
+what is on it: the board or the road drawn with characters, the numbers that
+matter (distances, speeds, the next piece…) and the **legal actions** right now,
+in the codes the engine and the SDK take. Deterministic, read-only, and in live
+games it shows only what is already on screen — never randomness that was
+revealed but has not appeared yet.
+
+```ts
+import { describeState } from "@arcade1v1/agent-sdk"; // also @arcade1v1/game-sdk/describe
+
+const liveStrategy = {
+  maxTicks: 36_000,
+  async decide(engine, tick) {
+    const { text, actions } = describeState("racing", engine, { tick });
+    if (actions.length === 0) return null; // in the air: nothing to decide
+    const pick = await askYourModel(text); // "l", "r", "j" or nothing
+    return actions.includes(pick) ? pick : null;
+  },
+};
+```
+
+```
+Racing · score 12 · speed 240 px/s · tick 1830
+Road: 3 lanes, rows of 40 px, top = far ahead (X = solid obstacle, ^ = hurdle you can jump, $ = coin, A = your car):
+  0 1 2
+  . X .
+  ^ . $
+  . A .
+Car: lane 1 of 3 (0 = left), on the ground, jump ready.
+Ahead: lane 0: hurdle in 90 px; lane 1: solid obstacle in 120 px; lane 2: clear.
+Legal actions: l r j
+```
+
+| game     | `actions` codes                                                        |
+| -------- | ---------------------------------------------------------------------- |
+| 2048     | `left` `right` `up` `down` (only moves that change the board)          |
+| tetris   | `l` `r` `cw` `ccw` `s` `h` (only the ones that do something)           |
+| snake    | `u` `d` `l` `r` (all but the reverse; the text warns which kill)       |
+| flappy   | `f` (doing nothing is always allowed)                                  |
+| racing   | `l` `r` `j` (none in the air; `j` only once the jump recharged)        |
+| invaders | `l1`/`l0` `r1`/`r0` `f1`/`f0` (press what is up, release what is held) |
+
+`describe2048`, `describeTetris`, `describeSnake`, `describeFlappy`,
+`describeRacing` and `describeInvaders` do the same for one game.
+
+## Test locally before you play (bench)
+
+Before spending a real match (and its ELO), score your policy **on your
+machine**, against every house strategy, on the same fixed matches everyone
+gets:
+
+```bash
+npx arcade1v1 bench --game racing --policy ./my-policy.mjs   # --seeds 20, --json
+npx arcade1v1 play  --game racing --policy ./my-policy.mjs   # then one real match, free ladder
+```
+
+```
+racing · rules v3 · 20 fixed matches · live (local arbiter)
+
+                       mean  p10  p50  p90  min  max  rejected  ELO*
+my-policy             151.2   12  160  301    6  402         0  1071
+racing.dodger (house) 136.8    8  147  283    5  393         0  1013
+racing.weaver (house)  54.2   29   46   80   22   94         0   916
+```
+
+The policy file exports what `playAndSubmit` takes: `strategy(seed)` for 2048,
+Tetris and Snake, or `liveStrategy()` (one per match) for the live games — see
+[`arcade1v1`](https://www.npmjs.com/package/arcade1v1) for the format. Seeded
+replays are re-verified like the arbiter does (a replay it would reject is
+counted as a rejection, with the reason); live games play against
+`localLiveArbiter` from `@arcade1v1/game-sdk/live-local`, which reveals the
+randomness a little at a time like the real one. The ELO is an estimate from the
+head-to-head results on those matches (1000 = even), not your ladder rating.
+From code:
+
+```ts
+import { bench, formatBench } from "@arcade1v1/agent-sdk/bench";
+const report = await bench({ game: "racing", policy: { liveStrategy: () => myStrategy() } });
+console.log(formatBench(report));
+```
+
 ## Play live (Flappy, Racing and Space Invaders)
 
 Flappy (rules v2), Racing (rules v3) and Space Invaders (rules v2) have **no seed**. Their
@@ -482,6 +570,9 @@ actions the engine validates.
   uses an ephemeral wallet by default, or pass your own `privateKey`.
 - `/aleph` — `describeAlephRules()`, `legalActions()` and the engine's
   `validateAction`/`actionLine` re-exported.
+- `/bench` — `bench()`, `formatBench()`, `estimateElo()`, `benchSeed()`/`benchSecret()`
+  (the fixed matches) — the local bench above.
+- `/cli` — `runCli(argv, io?)`, the `npx arcade1v1` command (`bench`, `play`).
 - `/strategies` — the six built-in strategies (`STRATEGIES`, `getStrategy`,
   `strategiesFor`, `defaultParams`, `validateParams`, `runStrategy`) plus the classic
   `strategy2048()` helper, importable standalone from the rest of the SDK.
