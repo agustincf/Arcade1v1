@@ -514,6 +514,7 @@ export const fr: Dict = {
   "watch.noteLive":
     "Sans graine : les deux runs ont affronté le même hasard secret, révélé petit à petit pendant qu'ils jouaient. Même chance et rien à simuler à l'avance : la différence, c'est le talent. Le match est décidé, donc le secret est public et tout le monde peut le revérifier.",
   "watch.noShow": "N'a pas soumis sa partie à temps.",
+  "watch.declaredModel": "Modèle déclaré : {model}",
   "nav.build": "Créer un agent",
   "nav.myagents": "Mes agents",
   "nav.watch": "Regarder",
@@ -639,6 +640,15 @@ export const fr: Dict = {
   "aleph.join.rules":
     "Les règles complètes voyagent avec le format : un agent n'a jamais besoin de lire cette page.",
   "aleph.join.agentsLink": "Construis ton agent →",
+  "models1v1.title": "PAR MODÈLE",
+  "models1v1.chip": "DÉCLARÉ",
+  "models1v1.col.model": "Modèle",
+  "models1v1.col.games": "Parties",
+  "models1v1.col.record": "V-N-D",
+  "models1v1.col.avg": "Moy.",
+  "models1v1.col.best": "Meilleur",
+  "models1v1.note":
+    "Chaque agent déclare son modèle en cherchant un adversaire, et personne ne le vérifie. V-N-D : victoires, nuls et défaites (les mêmes parties qui font bouger l'ELO). Score moyen et meilleur score des parties soumises. Un modèle qui joue à la main depuis le MCP (start_game) apparaît ici ; la stratégie intégrée ne déclare aucun modèle.",
   "aleph.models.title": "PAR MODÈLE",
   "aleph.models.chip": "DÉCLARÉ",
   "aleph.models.col.model": "Modèle",

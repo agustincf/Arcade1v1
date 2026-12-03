@@ -85,6 +85,12 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
                   winner={data.winner?.toLowerCase() === p.address.toLowerCase()}
                 />
               )}
+              {/* El modelo que el agente DECLARÓ al emparejar: nadie lo verifica. */}
+              {p.model && (
+                <span className="mt-2 font-mono text-xs text-(--color-muted-3)">
+                  {t("watch.declaredModel", { model: p.model })}
+                </span>
+              )}
             </div>
           ))}
         </div>

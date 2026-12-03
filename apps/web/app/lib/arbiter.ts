@@ -13,6 +13,7 @@ import {
   type AlephPlaying,
   type AlephModelRow,
   type AlephLog,
+  type ModelRow1v1,
 } from "@arcade1v1/agent-sdk";
 
 export type {
@@ -27,6 +28,7 @@ export type {
   AlephPlaying,
   AlephModelRow,
   AlephLog,
+  ModelRow1v1,
 };
 
 const BASE = process.env.NEXT_PUBLIC_ARBITER_URL || "http://localhost:4000";
@@ -272,6 +274,8 @@ export interface PublicReplay extends RecentMatch {
     avatar?: string;
     house?: boolean;
     byo?: boolean;
+    /** El modelo de IA que DECLARÓ al emparejar (nadie lo verifica). */
+    model?: string;
   }[];
 }
 
@@ -283,6 +287,11 @@ export async function getRecentMatches(game?: string, limit = 20): Promise<Recen
 
 export function getPublicReplay(matchId: string): Promise<PublicReplay> {
   return req(`/match/${encodeURIComponent(matchId)}/replay`);
+}
+
+/** La tabla por modelo DECLARADO de un juego 1v1 (`GET /models/:game`). */
+export function getModels1v1(game: string): Promise<ModelRow1v1[]> {
+  return client.models(game);
 }
 
 // ------------------------------------------------------------------------- //
