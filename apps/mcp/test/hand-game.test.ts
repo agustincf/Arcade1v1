@@ -16,7 +16,7 @@ import {
   MAX_DIRECTIONS,
   type HandRecord,
 } from "../src/hand-game";
-import { describeState } from "../src/describe-temp";
+import { describeState } from "@arcade1v1/game-sdk/describe";
 import { Game2048 } from "@arcade1v1/game-sdk/g2048";
 
 const SEED = 4242;
@@ -66,9 +66,11 @@ test("2048: hasta 10 direcciones en una llamada, en orden; 11 se rechazan", () =
 test("2048: el texto muestra el tablero y las jugadas legales", () => {
   const s = stateOf(newRecord("2048", SEED));
   assert.match(s.text, /score 0/);
-  assert.match(s.text, /Legal moves: /);
+  // El texto oficial del SDK (describeState), con sus jugadas legales.
+  assert.match(s.text, /Legal actions: /);
+  assert.match(s.text, /Moves so far: 0/);
   assert.ok(s.legal.length >= 1);
-  // describeState (temporal) da lo mismo que el motor.
+  // describeState del game-sdk da lo mismo que el motor.
   const d = describeState("2048", new Game2048(SEED));
   assert.equal(d.score, 0);
   assert.equal(d.over, false);
@@ -82,8 +84,11 @@ test("Tetris: una pieza cae con su celda más a la izquierda en la columna pedid
   assert.equal(rec.ticks, 1);
   // La pieza quedó fija abajo, con su celda más a la izquierda en `col`.
   const s = stateOf(rec);
-  const rows = s.text.split("\n").filter((l) => /^[ 1]\d [.#@]{10}$/.test(l));
-  const fixed = rows.map((l) => l.slice(3).indexOf("#")).filter((i) => i >= 0);
+  const rows = s.text
+    .split("\n")
+    .map((l) => /^\s*\d+ \|([.#@+]{10})\|$/.exec(l)?.[1])
+    .filter((r): r is string => r !== undefined);
+  const fixed = rows.map((r) => r.indexOf("#")).filter((i) => i >= 0);
   assert.equal(Math.min(...fixed), col);
   assert.equal(verifyTetris(replayOf(rec) as ReplayTetris), s.score);
 });
@@ -106,8 +111,10 @@ test("Tetris: rotación o columna imposibles se rechazan sin tocar nada", () => 
 
 test("Tetris: el texto nombra la pieza actual y la siguiente y lista las columnas por rotación", () => {
   const s = stateOf(newRecord("tetris", SEED));
-  assert.match(s.text, /Current piece: [IOTSZJL]/);
+  assert.match(s.text, /Falling piece: [IOTSZJL]/);
   assert.match(s.text, /Next piece: [IOTSZJL]/);
+  // Se juega por pieza, no tecla por tecla: no quedan las teclas del motor.
+  assert.doesNotMatch(s.text, /Legal actions:|^Actions: l \/ r/m);
   assert.match(s.text, /rotation 0 .*columns \d+[-–]\d+/);
   assert.ok(s.legal.length > 0);
 });

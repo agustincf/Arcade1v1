@@ -295,7 +295,7 @@ test("start_game y make_move por el protocolo: el tablero en texto y la jugada a
     const data = JSON.parse(started.content[0].text);
     assert.equal(data.status, "playing");
     // El segundo bloque es el tablero, legible tal cual.
-    assert.match(started.content[1].text, /Current piece: [IOTSZJL]/);
+    assert.match(started.content[1].text, /Falling piece: [IOTSZJL]/);
     const [rotation, column] = (data.legal[0] as string).split(":").map(Number);
     const moved = JSON.parse(
       textOf(

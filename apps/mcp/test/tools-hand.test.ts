@@ -106,7 +106,7 @@ test("start_game empareja en la ladder gratis con el modelo declarado y devuelve
   const r = await hand.start("2048", "Claude Sonnet 5");
   assert.deepEqual(matchmakes, [{ game: "2048", stake: 0, model: "Claude Sonnet 5" }]);
   assert.equal(r.data.status, "playing");
-  assert.match(String(r.data.state), /2048 — score 0/);
+  assert.match(String(r.data.state), /^2048 · score 0/);
   assert.ok((r.data.legal as string[]).length > 0);
   assert.equal(r.data.msLeft, 2 * HOUR);
   assert.match(r.summary, /make_move/);

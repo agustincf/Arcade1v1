@@ -16,7 +16,10 @@ import {
   type TetrisAction,
   type ReplayTetris,
 } from "@arcade1v1/game-sdk/tetris";
-import { describeState, PIECE_NAMES } from "./describe-temp";
+import { describeState } from "@arcade1v1/game-sdk/describe";
+
+/** Los nombres de las piezas por tipo (el orden del motor), para los errores. */
+const PIECE_NAMES = ["I", "O", "T", "S", "Z", "J", "L"] as const;
 
 export const HAND_GAMES = ["2048", "tetris"] as const;
 export type HandGameId = (typeof HAND_GAMES)[number];
@@ -200,11 +203,13 @@ function span(cols: number[]): string {
   return parts.join(", ");
 }
 
-/** El texto de la SDK termina con las teclas del motor; acá se juega por pieza. */
-function withoutActionsLine(text: string): string {
+/** El texto de Tetris del game-sdk (`describeState`) explica y lista las
+ *  teclas del motor (l, r, cw…): acá se juega por pieza, así que esas dos
+ *  líneas se cambian por la guía de colocaciones. */
+function withoutKeyLines(text: string): string {
   return text
     .split("\n")
-    .filter((l) => !l.startsWith("Legal actions:"))
+    .filter((l) => !l.startsWith("Legal actions:") && !l.startsWith("Actions:"))
     .join("\n");
 }
 
@@ -231,13 +236,11 @@ export interface HandState {
 
 export function stateOf(rec: HandRecord): HandState {
   if (rec.game === "2048") {
+    // El texto oficial del game-sdk: sus jugadas legales son las direcciones
+    // que toma make_move.
     const d = describeState("2048", build2048(rec));
-    const text = withoutActionsLine(d.text);
     return {
-      text:
-        text +
-        `\nMoves so far: ${(rec.moves ?? []).length}` +
-        `\nLegal moves: ${d.actions.length ? d.actions.join(", ") : "none (game over)"}`,
+      text: `${d.text}\nMoves so far: ${(rec.moves ?? []).length}`,
       legal: d.actions,
       score: d.score,
       over: d.over,
@@ -246,7 +249,7 @@ export function stateOf(rec: HandRecord): HandState {
   const g = buildTetris(rec);
   const d = describeState("tetris", g);
   const placements = placementsOf(rec);
-  const lines = [withoutActionsLine(d.text), `Pieces placed: ${rec.ticks ?? 0}`];
+  const lines = [withoutKeyLines(d.text), `Pieces placed: ${rec.ticks ?? 0}`];
   if (g.cur && !g.over) {
     lines.push(
       "Your move places the current piece: pick a rotation (clockwise quarter turns from how it " +

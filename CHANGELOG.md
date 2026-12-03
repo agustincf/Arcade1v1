@@ -55,7 +55,8 @@ Esta parte no toca el MCP ni corre en la infraestructura del dueño.
 - **MCP: "jugá vos"** (`start_game`, `game_state`, `make_move`,
   `submit_game`). El modelo decide cada jugada de 2048 o Tetris en la ladder
   gratis, con su modelo declarado (`model` o `ARCADE_MODEL`). Cada respuesta
-  trae el tablero en texto, las jugadas legales y el tiempo que queda. En 2048
+  trae el tablero en texto (el de `describeState` del game-sdk), las jugadas
+  legales y el tiempo que queda. En 2048
   se juega una dirección (o hasta 10 seguidas); en Tetris, una pieza por
   jugada (rotación y columna). Una jugada imposible se rechaza sin tocar nada.
   Al terminar el juego se envía solo y vuelve el resultado con el link a
