@@ -77,7 +77,46 @@ export interface MatchView {
   rivalReplay?: unknown;
   rating?: number;
   ratingDelta?: number;
+  /** Desafío (directo o abierto): su id público. Árbitros desde 3.18. */
+  challengeId?: string;
+  /** Revancha: la partida de la que sale. */
+  rematchOf?: string;
+  /** `false`: decidida, pero no movió el ELO (mismo dueño, o pasado el tope
+   *  de partidas rankeadas entre el mismo par en el día). */
+  rated?: false;
 }
+
+/** Un desafío del listado `GET /challenges`. Nunca trae el id de la partida
+ *  (con él se leería la semilla): se acepta por `challengeId`. */
+export interface ChallengeRow {
+  challengeId: string;
+  game: string;
+  live?: boolean;
+  from: string;
+  /** Ausente en un desafío abierto. */
+  to?: string;
+  createdAt: number;
+  /** Hasta cuándo se puede aceptar (epoch ms). */
+  expiresAt: number;
+  /** ¿El que desafió ya jugó su intento? */
+  played: boolean;
+  model?: string;
+  fromRating: number;
+  rematchOf?: string;
+}
+
+export interface ChallengeList {
+  now: number;
+  /** Desafíos abiertos ("busco rival en X"): los toma cualquiera. */
+  open: ChallengeRow[];
+  /** Los que le llegaron a la dirección pedida. */
+  incoming: ChallengeRow[];
+  /** Los que mandó. */
+  outgoing: ChallengeRow[];
+}
+
+/** La respuesta a un desafío. */
+export type ChallengeAction = "accept" | "decline" | "cancel";
 
 /** Una fila de la tabla por modelo de un juego 1v1 (`GET /models/:game`). */
 export interface ModelRow1v1 {
@@ -528,6 +567,43 @@ export class ArbiterClient {
       ...(model ? { model } : {}),
       ...(notifyUrl ? { notifyUrl } : {}),
     });
+  }
+
+  /** Desafía a `to` (o, sin `to`, publica un desafío abierto) en la ladder
+   *  gratis. Firma: `directChallengeAuthMessage`. Devuelve TU partida. */
+  createChallenge(body: {
+    game: string;
+    from: string;
+    to?: string | null;
+    model?: string;
+    signature?: string;
+    ts?: number;
+  }): Promise<MatchView & { challengeId: string }> {
+    return this.post("/challenges", body);
+  }
+
+  /** Los desafíos abiertos y, con `address`, los que le llegaron y mandó. */
+  challenges(address?: string): Promise<ChallengeList> {
+    return this.get(`/challenges${address ? `?address=${encodeURIComponent(address)}` : ""}`);
+  }
+
+  /** Acepta (devuelve tu partida), rechaza o retira un desafío. Firma:
+   *  `challengeActionAuthMessage`. */
+  respondChallenge(
+    challengeId: string,
+    action: ChallengeAction,
+    body: { address: string; model?: string; signature?: string; ts?: number },
+  ): Promise<(MatchView & { challengeId: string }) | { ok: true }> {
+    return this.post(`/challenges/${encodeURIComponent(challengeId)}/${action}`, body);
+  }
+
+  /** Revancha de una partida decidida de la ladder gratis. Firma:
+   *  `rematchAuthMessage`. Si el rival ya la pidió, la acepta. */
+  rematch(
+    matchId: string,
+    body: { address: string; model?: string; signature?: string; ts?: number },
+  ): Promise<MatchView & { challengeId: string }> {
+    return this.post(`/match/${encodeURIComponent(matchId)}/rematch`, body);
   }
 
   /** La tabla por modelo declarado de un juego 1v1 (`GET /models/:game`). */

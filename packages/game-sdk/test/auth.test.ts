@@ -145,3 +145,52 @@ test("normalizeModel: minúsculas, guiones, sin basura y con tope de largo", () 
     assert.equal(normalizeModel(normalizeModel(m)), normalizeModel(m));
   }
 });
+
+// ---- Desafíos y revancha (ladder gratis) ----
+import {
+  directChallengeAuthMessage,
+  challengeActionAuthMessage,
+  rematchAuthMessage,
+} from "@arcade1v1/game-sdk/auth";
+
+test("directChallengeAuthMessage: ata juego, de, a (o anyone), modelo y ts", () => {
+  const msg = directChallengeAuthMessage("2048", "0xAA", "0xBB", 123, "Claude Sonnet 5");
+  assert.equal(
+    msg,
+    [
+      "Arcade1v1: desafío",
+      "game: 2048",
+      "from: 0xaa",
+      "to: 0xbb",
+      "model: claude-sonnet-5",
+      "ts: 123",
+    ].join("\n"),
+  );
+  const open = directChallengeAuthMessage("snake", "0xAA", null, 5);
+  assert.equal(
+    open,
+    ["Arcade1v1: desafío", "game: snake", "from: 0xaa", "to: anyone", "ts: 5"].join("\n"),
+  );
+});
+
+test("challengeActionAuthMessage: acción + desafío + jugador + ts", () => {
+  assert.equal(
+    challengeActionAuthMessage("accept", "ch_ab", "0xCC", 9, "x"),
+    [
+      "Arcade1v1: respondo un desafío",
+      "action: accept",
+      "challenge: ch_ab",
+      "player: 0xcc",
+      "model: x",
+      "ts: 9",
+    ].join("\n"),
+  );
+  assert.ok(!challengeActionAuthMessage("decline", "ch_ab", "0xcc", 9).includes("model"));
+});
+
+test("rematchAuthMessage: partida + jugador + ts", () => {
+  assert.equal(
+    rematchAuthMessage("0xAbC", "0xDD", 7),
+    ["Arcade1v1: pido revancha", "match: 0xabc", "player: 0xdd", "ts: 7"].join("\n"),
+  );
+});

@@ -9,6 +9,10 @@ import {
   liveStartAuthMessage,
   alephActionAuthMessage,
   alephViewAuthMessage,
+  directChallengeAuthMessage,
+  challengeActionAuthMessage,
+  rematchAuthMessage,
+  type ChallengeAction,
 } from "@arcade1v1/game-sdk/auth";
 import { actionLine, type Phase, type AlephAction } from "@arcade1v1/game-sdk/aleph";
 
@@ -103,6 +107,63 @@ export async function signAlephView(opts: {
   const account = privateKeyToAccount(opts.privateKey);
   const signature = await account.signMessage({
     message: alephViewAuthMessage(opts.roomId, opts.address, ts),
+  });
+  return { signature, ts };
+}
+
+/** Firma un DESAFÍO (ladder gratis): a `to`, o abierto con `to` vacío. El
+ *  modelo va ya normalizado (el árbitro re-arma el mensaje con el normalizado). */
+export async function signChallenge(opts: {
+  game: string;
+  from: string;
+  to?: string | null;
+  privateKey: Hex;
+  ts?: number;
+  model?: string;
+}): Promise<{ signature: Hex; ts: number }> {
+  const ts = opts.ts ?? Date.now();
+  const account = privateKeyToAccount(opts.privateKey);
+  const signature = await account.signMessage({
+    message: directChallengeAuthMessage(opts.game, opts.from, opts.to ?? null, ts, opts.model),
+  });
+  return { signature, ts };
+}
+
+/** Firma la RESPUESTA a un desafío: aceptar, rechazar o retirar. */
+export async function signChallengeAction(opts: {
+  action: ChallengeAction;
+  challengeId: string;
+  address: string;
+  privateKey: Hex;
+  ts?: number;
+  model?: string;
+}): Promise<{ signature: Hex; ts: number }> {
+  const ts = opts.ts ?? Date.now();
+  const account = privateKeyToAccount(opts.privateKey);
+  const signature = await account.signMessage({
+    message: challengeActionAuthMessage(
+      opts.action,
+      opts.challengeId,
+      opts.address,
+      ts,
+      opts.model,
+    ),
+  });
+  return { signature, ts };
+}
+
+/** Firma el pedido de REVANCHA de una partida decidida. */
+export async function signRematch(opts: {
+  matchId: string;
+  address: string;
+  privateKey: Hex;
+  ts?: number;
+  model?: string;
+}): Promise<{ signature: Hex; ts: number }> {
+  const ts = opts.ts ?? Date.now();
+  const account = privateKeyToAccount(opts.privateKey);
+  const signature = await account.signMessage({
+    message: rematchAuthMessage(opts.matchId, opts.address, ts, opts.model),
   });
   return { signature, ts };
 }

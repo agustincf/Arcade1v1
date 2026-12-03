@@ -65,7 +65,7 @@ test("una espera fresca y un asiento guardado, sin direcciones ni ids", async ()
   const v = await matchmake("2048", 0, a);
   const c0 = matchRecord(v.matchId)!.createdAt;
   assert.deepEqual((await getQueue()).tables, [
-    { game: "2048", stake: 0, live: false, waiting: 1, seats: 0, since: c0 },
+    { game: "2048", stake: 0, live: false, waiting: 1, seats: 0, challenges: 0, since: c0 },
   ]);
 
   // Juega, nadie viene en dos horas: su intento queda guardado.
@@ -89,6 +89,7 @@ test("una espera fresca y un asiento guardado, sin direcciones ni ids", async ()
       live: false,
       waiting: 1,
       seats: 1,
+      challenges: 0,
       since: matchRecord(v.matchId)!.createdAt,
     },
   ]);
@@ -110,6 +111,7 @@ test("en vivo dice live; una espera vencida que todavía no jugó no cuenta", as
       live: true,
       waiting: 1,
       seats: 0,
+      challenges: 0,
       since: matchRecord(c.matchId)!.createdAt,
     },
   ]);

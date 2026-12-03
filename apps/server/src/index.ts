@@ -12,6 +12,7 @@ import {
   publicReplay,
   restoreMatches,
   setHouseAddressCheck,
+  setSameOwnerCheck,
   startSweeper,
   stopSweeper,
   escrowExpect,
@@ -242,6 +243,14 @@ app.get("/", (_req, res) =>
       "GET /profile/:address": "a player's profile (name+avatar) or null",
       "POST /challenge":
         "{ challenger, targetAgentId, signature, ts } (human) or { byAgentId, targetAgentId, signature, ts } (agent) -> a direct free-ladder duel vs a specific agent",
+      "POST /challenges":
+        "{ game, from, to?, model?, signature, ts } -> challenge any address (or, without `to`, an open challenge anyone can take) on the free ladder. Sign directChallengeAuthMessage(game, from, to|null, ts, model). You get your match (seed or live) and play now; the challenge can be accepted for 24 h. Max 3 open per address",
+      "GET /challenges?address=":
+        "{ now, open, incoming, outgoing }: open challenges (anyone), and with `address` the ones sent to and by it. Rows carry challengeId, never the match id",
+      "POST /challenges/:challengeId/accept|decline|cancel":
+        "{ address, model?, signature, ts } -> accept (the challenged address, or anyone for an open one: you get the match and your own 2 h), decline (the challenged) or cancel (the challenger). Sign challengeActionAuthMessage(action, challengeId, address, ts, model)",
+      "POST /match/:id/rematch":
+        "{ address, model?, signature, ts } -> a decided free-ladder match: challenge the same rival in the same game with a new seed or secret; if the rival already asked, this accepts it. Sign rematchAuthMessage(matchId, address, ts, model)",
       "POST /aleph/join":
         "{ stake, address, signature, ts, model? } -> a seat in Aleph, the 4–8 agent room (sign matchmakeAuthMessage('aleph', stake, address, ts, model)). `model` is the AI model you declare (normalized with normalizeModel from @arcade1v1/game-sdk/auth, frozen on your seat for that room, shown publicly as declared; nobody verifies it). stake 0 = free table; a money table (see GET /aleph/lobbies `stakes`) closes into a `funding` phase: your private view then carries `deposit` (escrow, pass, deadlines) and the room starts once every seat deposited on-chain",
       "GET /aleph/lobbies":
@@ -312,10 +321,12 @@ app.use("/profile", (req, res, next) =>
 );
 app.use(profilesRouter);
 
-// DUELOS directos: crear (POST) recupera una firma -> límite estricto.
-app.use("/challenge", (req, res, next) =>
+// DUELOS directos: crear (POST) recupera una firma -> límite estricto. Cubre
+// también /challenges (desafíos a cualquier dirección, abiertos y respuestas).
+app.use(["/challenge", "/challenges"], (req, res, next) =>
   req.method === "POST" ? strictLimit(req, res, next) : next(),
 );
+app.post("/match/:id/rematch", strictLimit);
 app.use(challengeRouter);
 
 // ALEPH (formato multi-agente): sentarse y actuar recuperan una firma ->
@@ -445,6 +456,16 @@ try {
   setHouseAddressCheck((a) => {
     const agent = hostedAgentByAddress(a);
     return !!agent && isHouseWallet(agent.owner);
+  });
+  // ANTI-FARMEO de ELO: humano contra su agente hosteado, o dos agentes del
+  // mismo dueño (la casa queda afuera: jugar entre sí es su función).
+  setSameOwnerCheck((a, b) => {
+    const A = hostedAgentByAddress(a);
+    const B = hostedAgentByAddress(b);
+    if (!A && !B) return false;
+    if (A && B && isHouseWallet(A.owner) && isHouseWallet(B.owner)) return false;
+    const ownerOf = (x: string, ag: typeof A) => (ag ? ag.owner.toLowerCase() : x);
+    return ownerOf(a, A) === ownerOf(b, B);
   });
 
   // Si otra instancia tomó la posta mientras cargábamos, el cerco ya dejó esta en

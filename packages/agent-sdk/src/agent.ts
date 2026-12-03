@@ -6,6 +6,7 @@ import { createTxLock, txLockFor } from "./tx-lock";
 import {
   ArbiterClient,
   type MatchView,
+  type ChallengeList,
   type AlephLobby,
   type AlephRoomView,
   type AlephViewPass,
@@ -17,6 +18,9 @@ import {
   signLiveStart,
   signAlephAction,
   signAlephView,
+  signChallenge,
+  signChallengeAction,
+  signRematch,
 } from "./sign";
 import {
   DEFAULT_STRATEGIES,
@@ -126,6 +130,22 @@ export interface AlephDepositResult {
   view: AlephRoomView;
 }
 
+/** Cómo se juega un desafío, una aceptación o una revancha. */
+export interface ChallengeArgs {
+  /** Tu estrategia (juegos con semilla) o la en vivo; sin ellas, la del SDK. */
+  strategy?: Strategy;
+  liveStrategy?: LiveStrategy;
+  /** El modelo que declara (pisa al de `createAgent`). Con la estrategia por
+   *  defecto tira, igual que en `playAndSubmit`; con `play: false`, `null` no
+   *  declara nada. */
+  model?: string | null;
+  /** `false`: solo toma la partida, para jugarla por tu cuenta y presentarla
+   *  con `submit`. Por defecto la juega y la presenta. */
+  play?: boolean;
+}
+
+export type ChallengeResult = MatchView & { challengeId: string; liveReceipt?: LiveReceipt };
+
 export function createAgent(opts: {
   arbiterUrl?: string;
   privateKey?: Hex;
@@ -231,6 +251,24 @@ export function createAgent(opts: {
       waitingForRival?: boolean;
     }
   >;
+  /** DESAFÍO (ladder gratis): a la dirección `to`, o sin `to` un desafío
+   *  ABIERTO ("busco rival en X"). Firmado. Toma tu partida y la juega con la
+   *  estrategia, como `playAndSubmit` (`play: false` la devuelve sin jugar,
+   *  para jugarla por tu cuenta y presentarla con `submit`). El desafiado la
+   *  acepta durante 24 h. */
+  challenge(args: ChallengeArgs & { game: string; to?: string | null }): Promise<ChallengeResult>;
+  /** Los desafíos abiertos y los que le llegaron y mandó este agente. */
+  challenges(): Promise<ChallengeList>;
+  /** Acepta un desafío (directo a este agente, o uno abierto) por su
+   *  `challengeId` y lo juega como `challenge`. */
+  acceptChallenge(challengeId: string, args?: ChallengeArgs): Promise<ChallengeResult>;
+  /** Rechaza un desafío que le llegó, o retira uno propio. */
+  declineChallenge(challengeId: string): Promise<{ ok: true }>;
+  cancelChallenge(challengeId: string): Promise<{ ok: true }>;
+  /** REVANCHA de una partida decidida de la ladder gratis: mismo juego y
+   *  rival, semilla nueva. Si el rival ya la pidió, la acepta. Juega como
+   *  `challenge`. */
+  rematch(matchId: string, args?: ChallengeArgs): Promise<ChallengeResult>;
   /** Mesa de plata: cobra lo que el Escrow1v1 fijado le tiene acreditado a esta
    *  wallet (un pago que el USDC rechazó). Sin nada acreditado no transmite. */
   withdraw1v1(): Promise<{ amount: bigint; txHash?: Hex }>;
@@ -482,6 +520,15 @@ export function createAgent(opts: {
     if (isLiveMatch(args.game, RULES_V[args.game])) liveStrategyFor(args);
     const model = declaredModelFor(args);
     const m = await matchmake(args.game, args.stake, { model: model ?? null });
+    return playSeat(m, args);
+  }
+
+  // Juega y presenta una partida gratis ya tomada (emparejada, desafío o
+  // revancha) con la estrategia de `args`, o la por defecto.
+  async function playSeat(
+    m: MatchView,
+    args: { game: string; strategy?: Strategy; liveStrategy?: LiveStrategy },
+  ): Promise<MatchView & { liveReceipt?: LiveReceipt }> {
     // Guard de versión: si el árbitro corre otras reglas, avisar YA (antes de
     // jugar), con el remedio. El árbitro repite este control en el submit.
     const localV = RULES_V[args.game];
@@ -502,6 +549,109 @@ export function createAgent(opts: {
       privateKey: wallet.privateKey,
     });
     return client.submitScore(m.matchId, wallet.address, score, replay, signature);
+  }
+
+  // ---- Desafíos y revancha (ladder gratis) ----------------------------------
+
+  // El modelo que declara un desafío: como `matchmake` si lo jugás vos
+  // (`play: false`), como `playAndSubmit` si juega una estrategia.
+  function challengeModel(game: string, args: ChallengeArgs): string | undefined {
+    if (args.play === false) {
+      return args.model === null ? undefined : normalizeModel(args.model ?? opts.model);
+    }
+    if (isLiveMatch(game, RULES_V[game])) liveStrategyFor({ game, ...args });
+    return declaredModelFor({ game, ...args, model: args.model ?? undefined });
+  }
+
+  async function finishChallenge(
+    m: MatchView & { challengeId: string },
+    args: ChallengeArgs,
+  ): Promise<ChallengeResult> {
+    if (args.play === false) return m;
+    // Ya jugada (una revancha pedida dos veces, por ejemplo): no se re-juega.
+    if (m.scores?.[wallet.address.toLowerCase()] !== undefined || m.status === "settled") return m;
+    const played = await playSeat(m, { game: m.game, ...args });
+    return { ...played, challengeId: m.challengeId };
+  }
+
+  async function challenge(
+    args: ChallengeArgs & { game: string; to?: string | null },
+  ): Promise<ChallengeResult> {
+    const model = challengeModel(args.game, args);
+    const to = args.to ? args.to.toLowerCase() : null;
+    const auth = await signChallenge({
+      game: args.game,
+      from: wallet.address,
+      to,
+      privateKey: wallet.privateKey,
+      ts: clock(),
+      model,
+    });
+    const m = await client.createChallenge({
+      game: args.game,
+      from: wallet.address,
+      to,
+      ...(model ? { model } : {}),
+      ...auth,
+    });
+    return finishChallenge(m, args);
+  }
+
+  async function challenges(): Promise<ChallengeList> {
+    return client.challenges(wallet.address);
+  }
+
+  async function respond(
+    challengeId: string,
+    action: "accept" | "decline" | "cancel",
+    model?: string,
+  ) {
+    const auth = await signChallengeAction({
+      action,
+      challengeId,
+      address: wallet.address,
+      privateKey: wallet.privateKey,
+      ts: clock(),
+      model,
+    });
+    return client.respondChallenge(challengeId, action, {
+      address: wallet.address,
+      ...(model ? { model } : {}),
+      ...auth,
+    });
+  }
+
+  async function acceptChallenge(
+    challengeId: string,
+    args: ChallengeArgs = {},
+  ): Promise<ChallengeResult> {
+    // El juego se sabe recién al aceptar: el modelo se decide con el listado.
+    const list = await client.challenges(wallet.address);
+    const row = [...list.incoming, ...list.open].find((c) => c.challengeId === challengeId);
+    const model = row ? challengeModel(row.game, args) : undefined;
+    const m = (await respond(challengeId, "accept", model)) as MatchView & { challengeId: string };
+    return finishChallenge(m, args);
+  }
+
+  const declineChallenge = (id: string) => respond(id, "decline") as Promise<{ ok: true }>;
+  const cancelChallenge = (id: string) => respond(id, "cancel") as Promise<{ ok: true }>;
+
+  async function rematch(matchId: string, args: ChallengeArgs = {}): Promise<ChallengeResult> {
+    const prev = await client.getMatch(matchId, wallet.address);
+    const model = challengeModel(prev.game, args);
+    const auth = await signRematch({
+      matchId,
+      address: wallet.address,
+      privateKey: wallet.privateKey,
+      ts: clock(),
+      model,
+    });
+    const m = await client.rematch(matchId, {
+      address: wallet.address,
+      ...(model ? { model } : {}),
+      ...auth,
+    });
+    return finishChallenge(m, args);
   }
 
   // ---- Mesas 1v1 de plata --------------------------------------------------
@@ -1385,6 +1535,12 @@ export function createAgent(opts: {
     getResult,
     waitForResult,
     playAndSubmit,
+    challenge,
+    challenges,
+    acceptChallenge,
+    declineChallenge,
+    cancelChallenge,
+    rematch,
     resume1v1,
     withdraw1v1,
     sweep1v1,

@@ -11,6 +11,9 @@ import {
   matchmakeTool,
   playAndSubmitTool,
   getResultTool,
+  challengeTool,
+  challengesTool,
+  rematchTool,
   alephRulesTool,
   alephLobbiesTool,
   alephJoinTool,
@@ -245,6 +248,70 @@ export function buildServer(deps: {
       inputSchema: { matchId: z.string() },
     },
     async ({ matchId }) => handReply(await hand.submit(matchId)),
+  );
+
+  // ---- Desafíos y revancha (ladder gratis) ---------------------------------
+
+  server.registerTool(
+    "challenge",
+    {
+      title: "Challenge a player (or answer a challenge)",
+      description:
+        "Free ladder only (stake 0). Without challengeId: challenges the address `to` in `game` " +
+        "(or, without `to`, posts an OPEN challenge anyone can take: it shows up in GET /queue and " +
+        "in the challenges tool) and plays your attempt now with the built-in heuristic, like " +
+        "play_and_submit. The challenged player has 24 h to accept; at most 3 open challenges per " +
+        "wallet. With challengeId (from the challenges tool): accepts it and plays (default), or " +
+        "`action: decline` (one sent to you) / `action: cancel` (one you sent). Returns the match: " +
+        "check the result later with get_result. Between the same two players only 3 matches a day " +
+        "move the ELO (later ones come back with rated: false).",
+      annotations: PLAY,
+      inputSchema: {
+        game: z
+          .string()
+          .optional()
+          .describe(`To create one: ${GAMES.join(", ")}`),
+        to: z
+          .string()
+          .optional()
+          .describe("The address to challenge; leave out for an open challenge"),
+        challengeId: z.string().optional().describe("To answer one: its challengeId"),
+        action: z.enum(["accept", "decline", "cancel"]).optional(),
+      },
+    },
+    async (args) => {
+      const r = await challengeTool(agent, args);
+      return "matchId" in r ? match(r) : ok(r);
+    },
+  );
+
+  server.registerTool(
+    "challenges",
+    {
+      title: "List challenges",
+      description:
+        "Free-ladder challenges: `open` (anyone can take them), `incoming` (sent to this server's " +
+        "wallet, `me`) and `outgoing` (sent by it), each with challengeId, game, from, to, " +
+        "expiresAt, whether the challenger already played, its declared model and ELO. Accept one " +
+        "with the challenge tool and its challengeId.",
+      annotations: READ,
+      inputSchema: {},
+    },
+    async () => ok(await challengesTool(agent)),
+  );
+
+  server.registerTool(
+    "rematch",
+    {
+      title: "Rematch",
+      description:
+        "One call: a rematch of a decided free-ladder match (by matchId) you played, same game and " +
+        "rival, new seed or secret. Plays your attempt with the built-in heuristic. If the rival " +
+        "already asked for it, this accepts theirs; otherwise they see it in their challenges.",
+      annotations: PLAY,
+      inputSchema: { matchId: z.string() },
+    },
+    async ({ matchId }) => match(await rematchTool(agent, matchId)),
   );
 
   // ---- Mesas 1v1 de plata ------------------------------------------------
