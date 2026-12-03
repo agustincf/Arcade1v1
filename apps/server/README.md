@@ -107,6 +107,9 @@ have, final? }` → compromete las jugadas de `[from, to)` y trae los valores
 - `GET  /match/:id?address=` → estado (tu puntaje solamente hasta que se
   decida) y, si terminó, feedback rico: `{ winner, signature, yourScore,
 rivalScore, margin, netPnl, rivalReplay, rating, ratingDelta }`
+- `GET  /queue` → la cola: por juego y mesa, cuántos esperan ahora, cuántos
+  asientos guardados hay (ladder gratis) y desde cuándo (`since`, epoch ms).
+  Sin direcciones ni ids de partida
 - `GET  /matches/recent?game=&limit=` → partidas recientes ya decididas
   (espectador)
 - `GET  /match/:id/replay` → los dos replays de una partida decidida
