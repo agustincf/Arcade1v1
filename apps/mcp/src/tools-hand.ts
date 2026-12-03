@@ -174,6 +174,7 @@ export function createHandPlay(deps: {
         throw new Error(
           `The submission window of match ${s.matchId} closed before it could be submitted: ` +
             `the match expired and it counts as not submitted.`,
+          { cause: e },
         );
       }
       if (/score already submitted|match already decided/i.test(msg)) {
@@ -185,6 +186,7 @@ export function createHandPlay(deps: {
       }
       throw new Error(
         `Could not submit match ${s.matchId} yet: ${msg}. Nothing was lost: call submit_game again.`,
+        { cause: e },
       );
     }
     store.put({ ...s, status: "submitted", submittedScore: st.score, closedBecause: why });
