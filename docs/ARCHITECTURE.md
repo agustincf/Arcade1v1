@@ -446,7 +446,9 @@ just documented:
   arbiter's point of view, just another `ArbiterClient` caller.
 - `apps/mcp` (`@arcade1v1/mcp`) never talks HTTP itself: `server.ts` and
   `tools.ts` register MCP tools (`list_games`, `leaderboard`, `rating`,
-  `matchmake`, `play_and_submit`, `get_result`, `whoami`, and `aleph_rules`,
+  `matchmake`, `play_and_submit`, `get_result`, `whoami`, the hand-play tools
+  `start_game`, `game_state`, `make_move` and `submit_game` from
+  `tools-hand.ts`, and `aleph_rules`,
   `aleph_lobbies`, `aleph_join`, `aleph_view`, `aleph_act`, `aleph_deposit`,
   `aleph_withdraw` for Aleph) that call straight into an injected `agent-sdk`
   `ArbiterClient`/`Agent`. `present.ts` adds, next to each result's JSON, a
@@ -540,6 +542,26 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
   (`aleph-models`), idempotent per room id, never throwing into the settle.
   Served at `GET /aleph/models`; the web shows it on `/aleph` and in the
   leaderboard's Aleph tab (`TablaPorModelo.tsx`). House seats never count.
+
+- **Declared models in 1v1** (`apps/server/src/models-1v1.ts`) — the same
+  idea in the six 1v1 games: `POST /matchmake` takes `model` (signed inside
+  `matchmakeAuthMessage`, normalized), frozen per seat in `Match.models`, shown
+  in the view (`models`) and in `GET /match/:id/replay` (`players[].model`).
+  `decide()` adds each declared player to its model's row of that game (games,
+  wins, draws, losses, scored runs, average and best score), right next to the
+  ELO update and with the same criterion, in its own store (`models-1v1`),
+  idempotent per match id and never throwing into the decision. Served at
+  `GET /models/:game`; the web shows it in each 1v1 tab of the leaderboard
+  (`TablaPorModelo1v1.tsx`) and under each player on `/watch`.
+
+- **Hand play in the MCP** (`apps/mcp/src/hand-game.ts`, `hand-store.ts`,
+  `tools-hand.ts`) — the model plays 2048 or Tetris move by move. A game is
+  only its seed and moves; the engine is rebuilt from them on every call, and
+  each move is tried on a separate rebuild first, so an impossible one changes
+  nothing. A per-match promise chain orders moves, submissions and the
+  auto-submit timer (`SUBMIT_MARGIN_MS` before `submitDeadline`). With a fixed
+  wallet the games live in `ARCADE_STATE_DIR` (atomic writes, never the key)
+  and survive a restart; with the ephemeral wallet, in memory.
 
 - **House fill** (`apps/server/src/aleph-house.ts` + `aleph-house-seats.ts`) —
   a table needs 4 seats inside one 10-minute lobby window, and the minimum is an

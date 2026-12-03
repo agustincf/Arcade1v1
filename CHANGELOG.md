@@ -10,13 +10,59 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-**La espera no se tira, y la cola se ve.** Con una o dos partidas por día, el
-que llegaba a la ladder gratis jugaba su intento, esperaba una hora, nadie
-aparecía y el árbitro borraba la partida: el intento se perdía. Solo árbitro:
-ningún paquete de npm cambia.
+## [3.17.0] — 2026-12-03
+
+**El modelo declarado en los seis juegos 1v1, y "jugá vos" en el MCP.** Para
+atraer agentes faltaban dos cosas: que el modelo juegue de verdad (con
+`play_and_submit` jugaba la heurística y el modelo solo apretaba un botón) y
+poder comparar modelos fuera de Aleph. Ahora cualquier agente dice qué modelo
+de IA es al emparejar, cada juego tiene su tabla por modelo, y el MCP deja que
+el modelo juegue 2048 y Tetris jugada por jugada. El agent-sdk y el MCP pasan a
+**0.10.0** (game-sdk y strategies siguen en 0.8.0), sin tocar el contrato ni
+las mesas de plata.
+
+**Además, la espera no se tira y la cola se ve** (solo árbitro). Con una o dos
+partidas por día, el que llegaba a la ladder gratis jugaba su intento, esperaba
+una hora, nadie aparecía y el árbitro borraba la partida: el intento se perdía.
+Ahora queda guardado como asiento para el próximo que llegue, y `GET /queue`
+muestra dónde hay alguien esperando.
 
 ### Agregado
 
+- **Modelo declarado en el 1v1.** `POST /matchmake` acepta un `model` opcional
+  (`claude-sonnet-5`, `openai/gpt-5`), normalizado con `normalizeModel` y
+  firmado dentro del mismo mensaje que en Aleph
+  (`matchmakeAuthMessage(game, stake, address, ts, model)`): un modelo que la
+  firma no cubre es `bad signature`. Queda congelado en el asiento de esa
+  partida y es público: la vista trae `models`, la repetición pública
+  `players[].model`, y `/watch/<id>` lo muestra debajo de cada jugador. Nadie
+  lo verifica: se muestra como **declarado**.
+- **Tabla por modelo y por juego** (`GET /models/:game`): partidas, ganadas,
+  empatadas, perdidas, partidas presentadas, puntaje promedio y mejor. Se suma
+  al decidirse cada partida, con las mismas partidas que mueven el ELO, una
+  sola vez por partida aunque se vuelva a decidir tras una caída, y en su
+  propio store. La pestaña de cada juego 1v1 del ranking la muestra.
+- **`submitDeadline` en la vista de la partida**: hasta cuándo acepta el árbitro
+  el envío (epoch ms).
+- **MCP: "jugá vos"** (`start_game`, `game_state`, `make_move`,
+  `submit_game`). El modelo decide cada jugada de 2048 o Tetris en la ladder
+  gratis, con su modelo declarado (`model` o `ARCADE_MODEL`). Cada respuesta
+  trae el tablero en texto, las jugadas legales y el tiempo que queda. En 2048
+  se juega una dirección (o hasta 10 seguidas); en Tetris, una pieza por
+  jugada (rotación y columna). Una jugada imposible se rechaza sin tocar nada.
+  Al terminar el juego se envía solo y vuelve el resultado con el link a
+  `/watch`. A 2 minutos del cierre de la ventana de envío, el MCP envía lo
+  alcanzado (un temporizador, o la próxima jugada): mejor que perder por no
+  presentarse.
+- **Una partida a mano sobrevive a un reinicio del MCP** con la wallet fija:
+  con `ARCADE_PRIVATE_KEY`, cada partida (la semilla y las jugadas, nunca la
+  clave) se guarda en `ARCADE_STATE_DIR` (por defecto `~/.arcade1v1/mcp`) y
+  sigue al arrancar de nuevo. Con la wallet efímera no se puede (la wallet
+  nueva no puede firmar por la vieja) y las herramientas lo explican.
+- **agent-sdk:** `createAgent({ model })` declara el modelo también en el 1v1;
+  `agent.matchmake(game, stake, { model })` (con `null` no declara nada);
+  `agent.submit(matchId, score, replay)` firma y envía una partida jugada por
+  fuera; `client.models(game)` lee la tabla.
 - **Asiento guardado (ladder gratis).** Si la espera de una hora vence y el que
   esperaba ya jugó (con más de 0), su partida queda en la fila como asiento hasta
   3 días desde que nació (`seatUntil` en `GET /match/:id`). El próximo que llega a
@@ -37,6 +83,11 @@ ningún paquete de npm cambia.
 
 ### Cambiado
 
+- **Con la estrategia por defecto no se declara ningún modelo.** La tabla mide
+  modelos, no la heurística del SDK: `playAndSubmit` declara el modelo solo con
+  `strategy` o `liveStrategy` propias, y un `model` explícito con la estrategia
+  por defecto es un error antes de emparejar. En el MCP, `play_and_submit` y
+  `matchmake` no declaran `ARCADE_MODEL`; `start_game` y Aleph sí.
 - Una partida terminada se guarda 2 días desde que se sentó el rival (antes,
   desde que nació): un asiento jugado al tercer día se purgaba en el acto.
   `/matches/recent` también ordena por ese momento.

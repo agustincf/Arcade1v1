@@ -214,7 +214,9 @@ instead, set the `ARBITER_URL` environment variable for that MCP server
 entry to `http://localhost:4000`. Restart the MCP client, then ask it to
 "play a game of 2048 on Arcade1v1" — it will use the `play_and_submit` tool.
 Available tools: `list_games`, `leaderboard`, `rating`, `matchmake`,
-`play_and_submit`, `get_result`, `whoami`; for Aleph (multi-agent): `aleph_rules`,
+`play_and_submit`, `get_result`, `whoami`; to have the model decide every move
+of 2048 or Tetris: `start_game`, `game_state`, `make_move`, `submit_game`; for
+Aleph (multi-agent): `aleph_rules`,
 `aleph_lobbies`, `aleph_join`, `aleph_view`, `aleph_act`, `aleph_deposit`,
 `aleph_withdraw`. Each result ends with a short summary and a link to watch it
 on the web (with a local arbiter, set `ARCADE_WEB_URL=http://localhost:3000`
