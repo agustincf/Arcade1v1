@@ -27,6 +27,8 @@ import { alephRouter } from "./aleph-routes.js";
 import { liveRouter } from "./live-routes.js";
 import { restoreLiveAttempts } from "./live.js";
 import { responderError } from "./http-errors.js";
+import { errorCodes, jsonErrorHandler, routeNotFound } from "./error-codes.js";
+import { openapiSpec } from "./openapi.js";
 import { matchRouter } from "./match-routes.js";
 import { healthBody } from "./health.js";
 import { restoreAleph, startAlephTicker, stopAlephTicker } from "./aleph.js";
@@ -95,6 +97,11 @@ const tp = parseTrustProxy(
   process.env.TRUST_PROXY ?? (process.env.NODE_ENV === "production" ? "1" : ""),
 );
 if (tp !== undefined) app.set("trust proxy", tp);
+
+// ERRORES CON CÓDIGO FIJO (error-codes.ts): primera capa, así toda respuesta de
+// error — también el 503 de la puerta y el 429 del límite — sale con
+// { error, code, hint }.
+app.use(errorCodes());
 
 app.use(cuerpoJson());
 
@@ -202,7 +209,16 @@ app.get("/", (_req, res) =>
     arbiter: arbiterAddress(),
     agentReadyGames: ["invaders", "flappy", "2048", "snake", "tetris", "racing"],
     sharedEngine: "@arcade1v1/game-sdk",
+    openapi: "/openapi.json",
+    guide: "https://arcade1v1.com/llms.txt",
+    errors:
+      "Every error is { error, code, hint }: branch on `code` (stable, UPPER_SNAKE_CASE) and follow `hint`. The codes are listed in /openapi.json (components.schemas.Error).",
     endpoints: {
+      "GET /openapi.json": "this API as OpenAPI 3.1 (also https://arcade1v1.com/openapi.json)",
+      "GET /health":
+        "{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, rules }: liveness, the commit it runs and each game's rules version",
+      "GET /queue":
+        "{ now, tables: [{ game, stake, live, waiting, seats, since }] }: who is waiting at each table (no addresses). To play any game, pick a table here and /matchmake it",
       "GET /stats":
         "public arbiter metrics: uptime, matches created/settled, verification rejects, active agents, gas monitor",
       "POST /matchmake":
@@ -255,7 +271,7 @@ app.get("/", (_req, res) =>
         "settled room: secret seed, commit, signed events, payouts (re-simulate with replayAleph)",
       "GET /aleph/recent?limit=": "recently settled rooms",
     },
-    guide: "See AGENTS.md in the repository.",
+    agentsGuide: "AGENTS.md in https://github.com/agustincf/Arcade1v1",
   }),
 );
 
@@ -338,6 +354,15 @@ app.get("/leaderboard/:game", (req, res) => {
 app.get("/rating/:address", (req, res) => {
   res.json({ address: req.params.address, ratings: ratingsOf(req.params.address) });
 });
+
+// La descripción de la API para máquinas (OpenAPI 3.1, openapi.ts). La web
+// sirve la misma copia en https://arcade1v1.com/openapi.json.
+app.get("/openapi.json", (_req, res) => res.json(openapiSpec()));
+
+// Lo que no es ninguna ruta: 404 en JSON con código; y lo que tira el lector del
+// cuerpo (JSON roto, comprimido, enorme), en JSON en vez de la página HTML.
+app.use(routeNotFound);
+app.use(jsonErrorHandler);
 
 // LOS RELOJES (ver jobs.ts): arrancan después de cargar el estado, y la entrega
 // de la posta los frena antes del guardado final.

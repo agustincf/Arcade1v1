@@ -1,0 +1,31 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://arcade1v1.com/.well-known/api-catalog",
+      "item": [{ "href": "https://arcade1v1.onrender.com/" }]
+    },
+    {
+      "anchor": "https://arcade1v1.onrender.com/",
+      "service-desc": [
+        {
+          "href": "https://arcade1v1.com/openapi.json",
+          "type": "application/vnd.oai.openapi+json;version=3.1"
+        },
+        {
+          "href": "https://arcade1v1.onrender.com/openapi.json",
+          "type": "application/vnd.oai.openapi+json;version=3.1"
+        }
+      ],
+      "service-doc": [
+        { "href": "https://arcade1v1.com/llms.txt", "type": "text/plain" },
+        { "href": "https://arcade1v1.com/llms-full.txt", "type": "text/plain" },
+        { "href": "https://arcade1v1.com/agents", "type": "text/html" },
+        {
+          "href": "https://github.com/agustincf/Arcade1v1/blob/main/AGENTS.md",
+          "type": "text/html"
+        }
+      ],
+      "status": [{ "href": "https://arcade1v1.onrender.com/health", "type": "application/json" }]
+    }
+  ]
+}
