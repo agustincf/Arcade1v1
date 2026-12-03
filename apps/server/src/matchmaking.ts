@@ -1792,6 +1792,14 @@ export interface MatchView {
   ratingDelta?: number; // cuanto subio/bajo
 }
 
+/** Los modelos declarados de los jugadores ACTUALES. Un p2 que perdió el
+ *  lugar (W3) deja su modelo guardado, pero ya no juega esta partida. */
+function modelsOf(m: Match): { models?: Record<string, string> } {
+  const models: Record<string, string> = {};
+  for (const p of [m.p1, m.p2]) if (p && m.models?.[p]) models[p] = m.models[p];
+  return Object.keys(models).length > 0 ? { models } : {};
+}
+
 function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): MatchView {
   // ANTI-ESPIONAJE: hasta que la partida se decide, NADIE ve un puntaje por esta
   // vista. Antes filtrábamos "mostrar solo el puntaje de `address`", pero el GET
@@ -1822,7 +1830,7 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
     secretHash: live && m.liveSecret ? liveSecretHash(m.liveSecret) : undefined,
     secret: live && decided ? m.liveSecret : undefined,
     rulesV: m.rulesV,
-    ...(m.models && Object.keys(m.models).length > 0 ? { models: { ...m.models } } : {}),
+    ...modelsOf(m),
     submitDeadline: submitDeadlineOf(m),
     status: m.status,
     role: address === m.p1 ? "p1" : address === m.p2 ? "p2" : undefined,

@@ -128,3 +128,15 @@ test("POST /matchmake lee el modelo del cuerpo", async () => {
   assert.deepEqual(v.models, { [a]: "gemini-3-pro" });
   await matchmake("tetris", 0, addr());
 });
+
+test("la vista solo muestra los modelos de los jugadores actuales (no el de un p2 que perdió el lugar)", async () => {
+  const a = addr();
+  const b = addr();
+  const m1 = await matchmake("tetris", 0, a, undefined, "claude-sonnet-5");
+  await matchmake("tetris", 0, b, undefined, "gpt-5");
+  // Como cuando el árbitro libera el lugar de un p2 que no se unió en la
+  // cadena (W3): su modelo queda guardado, pero ya no es un jugador.
+  const m = matchRecord(m1.matchId)!;
+  m.models = { ...m.models, [addr()]: "gemini-3-pro" };
+  assert.deepEqual(getMatch(m1.matchId, a)!.models, { [a]: "claude-sonnet-5", [b]: "gpt-5" });
+});
