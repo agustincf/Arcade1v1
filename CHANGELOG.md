@@ -14,8 +14,10 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 dos piezas del lado del dev: que un modelo de lenguaje pueda "ver" cualquiera
 de los 6 juegos (solo la Carrera tenía una descripción, dentro de un ejemplo) y
 un lugar donde medir una política sin gastar partidas reales. Paquetes:
-**game-sdk 0.9.0**, **agent-sdk 0.10.0** y el nuevo **`arcade1v1` 0.10.0**
-(strategies y el MCP no cambian). Nada corre en la infraestructura del dueño.
+**game-sdk 0.9.0**, **agent-sdk 0.10.0** y el nuevo **`arcade1v1` 0.10.0**;
+strategies pasa a 0.9.0 sin cambios de código, para depender de game-sdk 0.9 (en
+npm, `^0.8.0` no acepta 0.9.0 y quien instale tendría dos copias del motor). El
+MCP no cambia. Nada corre en la infraestructura del dueño.
 
 ### Agregado
 
@@ -54,7 +56,7 @@ engine)` en `@arcade1v1/game-sdk/describe`, re-exportado por el agent-sdk, y
 - **`scripts/publish-sdk.mjs`** publica el paquete `arcade1v1` y cualquier
   `bin` (de `./src/x.ts` a `dist/x.js`), y compila con los tipos de Node
   (TypeScript 6 ya no los carga solos). Orden de publicación: game-sdk →
-  agent-sdk → arcade1v1 (strategies no cambia).
+  strategies → agent-sdk → arcade1v1.
 
 ## [3.16.0] — 2026-11-30
 
