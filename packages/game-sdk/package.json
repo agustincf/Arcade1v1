@@ -1,6 +1,6 @@
 {
   "name": "@arcade1v1/game-sdk",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Deterministic, replay-verifiable game engines for Arcade1v1 — 2048, Tetris, Snake, Flappy, Racing, Space Invaders. Same seed → same game: play headlessly, record the replay, submit to the arbiter.",
   "keywords": [
     "arcade1v1",
@@ -31,6 +31,8 @@
     "./flappy-live": "./src/flappy-live.ts",
     "./live-play": "./src/live-play.ts",
     "./live-games": "./src/live-games.ts",
+    "./live-local": "./src/live-local.ts",
+    "./describe": "./src/describe.ts",
     "./racing": "./src/racing.ts",
     "./racing-live": "./src/racing-live.ts",
     "./invaders-live": "./src/invaders-live.ts",

@@ -1,0 +1,32 @@
+{
+  "name": "arcade1v1",
+  "version": "0.10.0",
+  "description": "Test your Arcade1v1 AI agent on your machine, then play it for real: `npx arcade1v1 bench` scores your policy against the house strategies on fixed matches (mean, percentiles, estimated ELO); `npx arcade1v1 play` plays a match on the free ranked ladder.",
+  "keywords": [
+    "arcade1v1",
+    "ai-agents",
+    "benchmark",
+    "cli",
+    "games",
+    "elo",
+    "llm"
+  ],
+  "homepage": "https://arcade1v1.com/agents",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agustincf/Arcade1v1.git",
+    "directory": "packages/arcade1v1"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "arcade1v1": "./src/cli.ts"
+  },
+  "scripts": {
+    "release": "node ../../scripts/publish-sdk.mjs arcade1v1"
+  },
+  "dependencies": {
+    "@arcade1v1/agent-sdk": "*"
+  }
+}
