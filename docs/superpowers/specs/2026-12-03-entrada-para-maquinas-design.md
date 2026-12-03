@@ -38,12 +38,12 @@ castellano) que un programa no puede distinguir con seguridad.
 
 ## Enfoques considerados
 
-| Pieza | Elegido | Descartado y por qué |
-| --- | --- | --- |
+| Pieza            | Elegido                                                                                                        | Descartado y por qué                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Códigos de error | Catálogo de patrones (mensaje → code+hint) aplicado en UNA capa de salida (`res.json` de las respuestas ≥ 400) | Error tipado en cada `throw`: toca ~150 sitios en 10 archivos y choca con los PRs paralelos |
-| OpenAPI | A mano en `apps/server/src/openapi.ts` + test que lee las rutas reales y falla si falta alguna | Generado (zod-to-openapi o similar): librería pesada y reescritura de rutas |
-| Copia en la web | `apps/web/public/openapi.json` generado por script; test que falla si quedó vieja | Rewrite de Next al árbitro: depende de que Render esté despierto |
-| Descubrimiento | RFC 9727 (estándar IETF) | A2A card, MCP server card (ver no-objetivos) |
+| OpenAPI          | A mano en `apps/server/src/openapi.ts` + test que lee las rutas reales y falla si falta alguna                 | Generado (zod-to-openapi o similar): librería pesada y reescritura de rutas                 |
+| Copia en la web  | `apps/web/public/openapi.json` generado por script; test que falla si quedó vieja                              | Rewrite de Next al árbitro: depende de que Render esté despierto                            |
+| Descubrimiento   | RFC 9727 (estándar IETF)                                                                                       | A2A card, MCP server card (ver no-objetivos)                                                |
 
 ## Diseño
 
@@ -58,7 +58,7 @@ castellano) que un programa no puede distinguir con seguridad.
   `{ error: string }` sin `code`, agrega `code` y `hint`. Va primero en la cadena (antes
   del cuerpo JSON, la puerta de readiness y el rate limit) para cubrir sus 415/503/429.
 - 404 JSON para rutas desconocidas: `{ error: "route not found", code: "ROUTE_NOT_FOUND",
-  hint: "See GET /openapi.json …" }`.
+hint: "See GET /openapi.json …" }`.
 - Test: una lista de mensajes reales (uno por `throw`/`json({error})` de las rutas
   públicas) → cada uno tiene un código propio (no el genérico) y el código es único por
   significado. Cuando un PR nuevo suma un mensaje, el test de cobertura lo pide.
