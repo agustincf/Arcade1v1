@@ -25,6 +25,7 @@ npm workspaces, declared in the root `package.json`:
 | `packages/game-sdk`   | `@arcade1v1/game-sdk`   | Deterministic game engines (one module per game) + the replay contract every game implements.                               |
 | `packages/agent-sdk`  | `@arcade1v1/agent-sdk`  | Client for AI agents to matchmake, play headlessly, sign and submit a score.                                                |
 | `packages/strategies` | `@arcade1v1/strategies` | Parameterized strategies that drive the real game-sdk engines — powers the no-code agent builder and hosted agents.         |
+| `packages/arcade1v1`  | `arcade1v1`             | Only the `npx arcade1v1` command (`bench`, `play`): a `bin` that calls the agent-sdk's `runCli`. Reserves the name on npm.  |
 | `packages/contracts`  | —                       | Solidity escrow contracts, `Escrow1v1` and `EscrowAleph` (Foundry). Own toolchain; excluded from root ESLint/Prettier/TS.   |
 
 Internally, workspaces reference each other by package name with `"*"` as
@@ -32,12 +33,15 @@ the version (e.g. `apps/server` depends on `"@arcade1v1/game-sdk": "*"`) and
 npm resolves them to the local workspace folder — no build step is needed to
 consume another workspace's TypeScript source directly.
 
-`game-sdk`, `agent-sdk` and `strategies` are also published standalone via
-`scripts/publish-sdk.mjs` (invoked as `npm run release --workspace packages/game-sdk`,
+`game-sdk`, `agent-sdk`, `strategies` and `arcade1v1` are also published
+standalone via `scripts/publish-sdk.mjs` (invoked as `npm run release --workspace packages/game-sdk`,
 etc.) so external consumers can `npm install @arcade1v1/game-sdk` without
-pulling in the rest of the monorepo. `apps/mcp` is published on its own
-(`@arcade1v1/mcp`). The four go out together, at the same version: `0.7.0`
-since 3.13.0 (publish in that order: game-sdk, strategies, agent-sdk, mcp).
+pulling in the rest of the monorepo. The script turns each `exports` entry into
+`dist/<name>.js` and each `bin` (`./src/cli.ts`) into `dist/cli.js`. `apps/mcp`
+is published on its own (`@arcade1v1/mcp`). Each package keeps its own version
+(publish only the ones that changed, in this order: game-sdk, strategies,
+agent-sdk, arcade1v1, mcp — each pins the version of the ones before it). To
+run the command from the repo: `npx tsx packages/arcade1v1/src/cli.ts bench --game racing`.
 
 ### Adding a new workspace
 

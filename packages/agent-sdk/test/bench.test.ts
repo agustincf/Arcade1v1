@@ -198,3 +198,18 @@ test("formatBench: una tabla con cada jugador, sus números y la aclaración del
   assert.match(out, /ELO/);
   assert.match(out, /estimate/i);
 });
+
+test("el agent-sdk re-exporta describeState y la descripción de cada juego", async () => {
+  const sdk = await import("../src/index.js");
+  for (const name of [
+    "describeState",
+    "describe2048",
+    "describeTetris",
+    "describeSnake",
+    "describeFlappy",
+    "describeRacing",
+    "describeInvaders",
+  ]) {
+    assert.equal(typeof (sdk as Record<string, unknown>)[name], "function", name);
+  }
+});

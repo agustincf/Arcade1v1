@@ -20,7 +20,7 @@ al dev de un agente el costo de **probar** antes de jugar en serio.
    el dev quiere saber si su política es buena. Hoy no tiene contra qué
    compararla. `npx arcade1v1 bench` la juega en partidas fijas, en su máquina,
    contra las estrategias de la casa, y le dice cuánto rinde. `npx arcade1v1
-   play` juega la primera partida real en la ladder gratis.
+play` juega la primera partida real en la ladder gratis.
 
 ## Objetivos
 
@@ -72,7 +72,7 @@ al dev de un agente el costo de **probar** antes de jugar en serio.
   el agent-sdk.
 - Solo un `bin` dentro del agent-sdk: `npx arcade1v1` funcionaría solo con el
   paquete instalado; sin instalar, el comando largo `npx -p
-  @arcade1v1/agent-sdk arcade1v1`. Descartado por el dueño.
+@arcade1v1/agent-sdk arcade1v1`. Descartado por el dueño.
 
 **El árbitro local de los juegos en vivo**
 
@@ -95,22 +95,24 @@ al dev de un agente el costo de **probar** antes de jugar en serio.
 ```ts
 import { describeState } from "@arcade1v1/game-sdk/describe"; // o desde @arcade1v1/agent-sdk
 const d = describeState("racing", engine, { tick }); // tick opcional, solo para el encabezado
-d.text;    // multilínea, en inglés: encabezado, dibujo, números, "Legal actions: …"
+d.text; // multilínea, en inglés: encabezado, dibujo, números, "Legal actions: …"
 d.actions; // jugadas válidas ahora, en los códigos que toma el motor/SDK
-d.score; d.over; d.game;
+d.score;
+d.over;
+d.game;
 ```
 
 También una función por juego (`describe2048`, `describeTetris`,
 `describeSnake`, `describeFlappy`, `describeRacing`, `describeInvaders`).
 
-| juego    | dibujo                                                      | `actions`                            |
-| -------- | ----------------------------------------------------------- | ------------------------------------ |
-| 2048     | la grilla 4×4 con los números                               | las direcciones que cambian el tablero |
-| tetris   | 20×10: bloques fijos `#`, pieza `@`, dónde cae `+`; próxima pieza | `l r cw ccw s h` que hacen algo      |
-| snake    | 17×17: cabeza `H`, cuerpo `o`, fruta `*`, moneda `$`; dirección y pasos hasta el próximo movimiento | `u d l r` menos la reversa (y avisa cuál choca) |
-| flappy   | pantalla en celdas de 20 px: pájaro `B`, tubos `#`; números: altura, velocidad, próximo hueco | `f` (no hacer nada siempre vale)     |
+| juego    | dibujo                                                                                                              | `actions`                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| 2048     | la grilla 4×4 con los números                                                                                       | las direcciones que cambian el tablero                                   |
+| tetris   | 20×10: bloques fijos `#`, pieza `@`, dónde cae `+`; próxima pieza                                                   | `l r cw ccw s h` que hacen algo                                          |
+| snake    | 17×17: cabeza `H`, cuerpo `o`, fruta `*`, moneda `$`; dirección y pasos hasta el próximo movimiento                 | `u d l r` menos la reversa (y avisa cuál choca)                          |
+| flappy   | pantalla en celdas de 20 px: pájaro `B`, tubos `#`; números: altura, velocidad, próximo hueco                       | `f` (no hacer nada siempre vale)                                         |
 | racing   | 3 carriles, filas de 40 px hasta el auto `A`: sólido `X`, valla `^`, moneda `$`; por carril, distancia a lo próximo | `l r j` que hacen algo (en el aire, ninguna; el salto, sin enfriamiento) |
-| invaders | pantalla en celdas: aliens `W`, OVNI `U`, escudos `#`, bombas `!`, balas `|`, nave `A`; vidas, oleada, teclas apretadas, bombas sobre la nave | apretar lo suelto (`l1 r1 f1`), soltar lo apretado (`l0 r0 f0`) |
+| invaders | pantalla en celdas: aliens `W`, OVNI `U`, escudos `#`, bombas `!`, balas `                                          | `, nave `A`; vidas, oleada, teclas apretadas, bombas sobre la nave       | apretar lo suelto (`l1 r1 f1`), soltar lo apretado (`l0 r0 f0`) |
 
 - **Determinista:** función pura del estado público del motor; sin reloj ni
   azar. Mismo estado → el mismo texto.

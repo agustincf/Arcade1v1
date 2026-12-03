@@ -39,6 +39,20 @@ export { verifyInvadersLive } from "@arcade1v1/game-sdk/invaders-live";
 // Aleph: cómo queda escrito el modelo que declarás al sentarte (el mismo string
 // que se firma y que se ve en público).
 export { normalizeModel } from "@arcade1v1/game-sdk/auth";
+// El estado de cada juego en texto para un cerebro LLM (vive en game-sdk, al
+// lado de los motores): la pantalla dibujada, los números clave y las jugadas
+// válidas. Para probar tu política en tu máquina: @arcade1v1/agent-sdk/bench o
+// `npx arcade1v1 bench`.
+export {
+  describeState,
+  describe2048,
+  describeTetris,
+  describeSnake,
+  describeFlappy,
+  describeRacing,
+  describeInvaders,
+} from "@arcade1v1/game-sdk/describe";
+export type { StateDescription, DescribeOptions } from "@arcade1v1/game-sdk/describe";
 export { strategy2048, DEFAULT_STRATEGIES, defaultLiveStrategy } from "./strategies";
 export type { Strategy, PlayResult, LiveStrategy } from "./strategies";
 export {

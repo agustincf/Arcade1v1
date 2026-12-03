@@ -34,6 +34,7 @@
 **Files:** Create `packages/game-sdk/src/describe.ts`; modify `packages/game-sdk/src/racing.ts`, `packages/game-sdk/package.json` (export `./describe`); test `packages/game-sdk/test/describe.test.ts`.
 
 **Interfaces — Produces:**
+
 - `interface StateDescription { game: string; text: string; actions: string[]; score: number; over: boolean }`
 - `describeState(game: string, engine: unknown, opts?: { tick?: number }): StateDescription` (tira con juego desconocido)
 - `describe2048(g: Game2048)`, `describeTetris(g: TetrisEngine)`, `describeSnake(g: SnakeEngine)`, `describeFlappy(g: FlappyEngine)`, `describeRacing(g: RacingEngine)`, `describeInvaders(g: InvadersEngine)` — mismas opciones y retorno.
@@ -57,6 +58,7 @@
 **Files:** Create `packages/agent-sdk/src/bench.ts`; export `./bench`; test `packages/agent-sdk/test/bench.test.ts`.
 
 **Interfaces — Consumes:** Task 2, `STRATEGIES`/`strategiesFor`/`defaultParams`, verificadores de game-sdk, `RULES_V`. **Produces:**
+
 - `type BenchPolicy = { strategy?: Strategy; liveStrategy?: LiveStrategy | (() => LiveStrategy) }`
 - `benchSeed(game, i): number`, `benchSecret(game, i): string`
 - `interface BenchRow { name: string; house: boolean; scores: number[]; rejected: { index: number; reason: string }[]; mean; p10; p50; p90; min; max: number; elo: number }`

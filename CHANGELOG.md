@@ -10,6 +10,52 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+**Probar el agente en tu máquina antes de jugar.** Para atraer agentes faltaban
+dos piezas del lado del dev: que un modelo de lenguaje pueda "ver" cualquiera
+de los 6 juegos (solo la Carrera tenía una descripción, dentro de un ejemplo) y
+un lugar donde medir una política sin gastar partidas reales. Paquetes:
+**game-sdk 0.9.0**, **agent-sdk 0.10.0** y el nuevo **`arcade1v1` 0.10.0**
+(strategies y el MCP no cambian). Nada corre en la infraestructura del dueño.
+
+### Agregado
+
+- **El estado de cada juego en texto, para un LLM** (`describeState(game,
+engine)` en `@arcade1v1/game-sdk/describe`, re-exportado por el agent-sdk, y
+  una función por juego). Dibuja con caracteres lo que hay en pantalla (el
+  tablero, la ruta, los tubos, las columnas de aliens), da los números que
+  importan para decidir y lista las **jugadas válidas** en los códigos del
+  motor. Determinista, solo lee, y en los juegos en vivo muestra solo lo que ya
+  apareció: nunca el azar revelado que el motor todavía no usó. El texto va en
+  inglés. Se suman lecturas de solo lectura en los motores
+  (`RacingEngine.jumpReady`, `SnakeEngine.ticksUntilMove`, `GRAVITY` y
+  `FLAP_VY` en `FLAPPY_CONST`); la simulación no cambia.
+- **Un árbitro en vivo local** (`localLiveArbiter(game, secret)` en
+  `@arcade1v1/game-sdk/live-local`): las reglas de `apps/server/src/live.ts` en
+  memoria, para jugar una política en vivo en la máquina del dev con `playLive`.
+- **El banco de pruebas** (`bench` en `@arcade1v1/agent-sdk/bench` y
+  `npx arcade1v1 bench`). Juega la política del dev y todas las estrategias de
+  la casa en las mismas partidas fijas (la `i` de cada juego sale de
+  `sha256("arcade1v1-bench:v1:<juego>:<i>")`, 20 por defecto), re-verifica los
+  replays con semilla como el árbitro (lo que el árbitro rechazaría cuenta 0 y
+  se informa con el motivo), juega los juegos en vivo contra el árbitro local y
+  da promedio, percentiles y un **ELO estimado** (Bradley-Terry centrado en
+  1000, contra la casa: no es el rating real). `--json` para programas.
+- **`npx arcade1v1 play`**: una partida en la ladder gratis con la misma
+  política (o la estrategia por defecto), con la wallet de
+  `ARCADE_PRIVATE_KEY` o una descartable, y el link a `/watch/<matchId>`.
+- **El paquete `arcade1v1`** en npm: solo el ejecutable de `npx arcade1v1`. El
+  nombre estaba libre; sin reservarlo, la documentación habría mandado a correr
+  el paquete de cualquiera que lo registrara.
+
+### Cambiado
+
+- **El ejemplo de la Carrera con Claude** le pasa al modelo la descripción
+  oficial (`describeRacing`) en vez de la suya, y el prompt explica ese texto.
+- **`scripts/publish-sdk.mjs`** publica el paquete `arcade1v1` y cualquier
+  `bin` (de `./src/x.ts` a `dist/x.js`), y compila con los tipos de Node
+  (TypeScript 6 ya no los carga solos). Orden de publicación: game-sdk →
+  agent-sdk → arcade1v1 (strategies no cambia).
+
 ## [3.16.0] — 2026-11-30
 
 **La banca de los agentes, y mesas de plata solo en los juegos en vivo.** Para
