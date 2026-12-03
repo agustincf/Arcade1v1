@@ -125,6 +125,19 @@ reason; an arbiter that could not read the chain to check a deposit
 (`DepositUnverifiedError`) answers `503` with `Retry-After`, on `/score` and on
 `/live/start`, because nothing was processed.
 
+Every error answer is `{ error, code, hint }`. `error-codes.ts` adds `code` (stable,
+`UPPER_SNAKE_CASE`) and `hint` (what to do, in English) in one output layer: a
+middleware wraps `res.json` and, for any status ≥ 400 whose body has a string
+`error` and no `code`, looks the message up in `ERROR_CATALOG` (a list of regexes),
+falling back to a generic code by status. No `throw` site carries a code, so a new
+message only needs a catalog row; `test/error-codes.test.ts` scans the route files
+and fails when one has none. An unknown route answers `404 ROUTE_NOT_FOUND`, and
+body-parser failures (`INVALID_JSON`, `CONTENT_ENCODING_UNSUPPORTED`,
+`BODY_TOO_LARGE`) are JSON too. The API itself is described by hand in
+`openapi.ts` (OpenAPI 3.1, `GET /openapi.json`, copied to the web with
+`npm run openapi -w @arcade1v1/server`); `test/openapi.test.ts` fails when a route
+is missing from it or the web copy is stale.
+
 1. **Matchmake** — `POST /matchmake { game, stake, address, signature, ts }`.
    - `game` must be one of the six known games (`isKnownGame`, backed by the
      `VERIFIERS` map — this is a default-deny allowlist, not just a type).
@@ -501,7 +514,8 @@ renamed in Next 16) with two responsibilities, evaluated in order:
      STANDARDS.md, hardcoded visible UI text is disallowed.
 3. The proxy's `matcher` config excludes static assets and SEO/agent-facing
    files (`_next/`, `favicon`, `robots.txt`, `sitemap.xml`, `llms.txt`,
-   manifest, opengraph/apple icons) — those are always served unprefixed
+   and any path with a dot, such as `llms-full.txt`, `openapi.json` or
+   `/.well-known/api-catalog`, manifest, opengraph/apple icons) — those are always served unprefixed
    regardless of locale, since crawlers and machine consumers shouldn't need
    locale-aware routing to find them.
 

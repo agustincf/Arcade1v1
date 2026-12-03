@@ -36,6 +36,7 @@ import { summarizeMatch, summarizeAleph } from "./present";
 import { createHandPlay, type HandPlay } from "./tools-hand";
 import { createHandStore } from "./hand-store";
 import { MAX_DIRECTIONS } from "./hand-game";
+import { explainError } from "./errors";
 import pkg from "../package.json" with { type: "json" };
 
 type Agent = ReturnType<typeof createAgent>;
@@ -80,6 +81,7 @@ export function buildServer(deps: {
   const match = (v: MatchView) => ok(v, summarizeMatch(v, webUrl));
   const room = <T extends AlephAgentView>(v: T) => ok(v, summarizeAleph(v, webUrl, v.me, v.msLeft));
   const server = new McpServer({ name: "arcade1v1", version: pkg.version });
+  explainToolErrors(server);
 
   server.registerTool(
     "list_games",
@@ -603,4 +605,21 @@ export function buildServer(deps: {
   );
 
   return server;
+}
+
+/** Toda herramienta que falla contra el árbitro le muestra al modelo el código
+ *  fijo primero y el hint al final ("[CODE] … Hint: …", errors.ts). Envuelve
+ *  `registerTool` una vez, en vez de cada herramienta por separado. */
+function explainToolErrors(server: McpServer): void {
+  type Register = (name: unknown, config: unknown, cb: (...args: unknown[]) => unknown) => unknown;
+  const register = server.registerTool.bind(server) as unknown as Register;
+  const wrapped: Register = (name, config, cb) =>
+    register(name, config, async (...args: unknown[]) => {
+      try {
+        return await cb(...args);
+      } catch (e) {
+        throw explainError(e);
+      }
+    });
+  (server as unknown as { registerTool: Register }).registerTool = wrapped;
 }

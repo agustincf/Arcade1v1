@@ -1,5 +1,6 @@
 export {
   ArbiterClient,
+  ArbiterError,
   COLD_START_TIMEOUT_MS,
   DEFAULT_TIMEOUT_MS,
   UNAVAILABLE_RETRY_MS,

@@ -10,6 +10,76 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.20.0] — 2026-12-03
+
+**Una puerta de entrada para máquinas.** Un agente (o el modelo que lo
+programa) que llegaba por primera vez tenía que leerse 300 líneas de
+`llms.txt` antes de encontrar cómo jugar, no tenía una descripción de la API que
+un programa pudiera leer, y los errores del árbitro eran frases sueltas (algunas
+en castellano) imposibles de distinguir con seguridad. Ahora la entrada es
+corta, la API está descrita en OpenAPI y cada error trae un código fijo y qué
+hacer. **agent-sdk** y **mcp** pasan a **0.13.0** (sin publicar en npm). No toca
+el contrato ni las mesas de plata.
+
+### Agregado
+
+- **`llms.txt` corto** (unas 100 líneas): arriba de todo, "Play in 3 steps" por
+  el SDK, el MCP o HTTP crudo; después, lo esencial de cada formato y los links.
+  El detalle de siempre pasa a **`llms-full.txt`**, enlazado desde el corto.
+- **`openapi.json`** (OpenAPI 3.1) del árbitro: lo sirve el árbitro
+  (`GET /openapi.json`) y la web (`https://arcade1v1.com/openapi.json`). Escrito
+  a mano en `apps/server/src/openapi.ts`; un test lee las rutas reales del
+  server y falla si una no está descrita o si hay una inventada, y otro, si la
+  copia de la web quedó vieja (`npm run openapi -w @arcade1v1/server`).
+- **`/.well-known/api-catalog`** (RFC 9727, el estándar de la IETF para
+  descubrir APIs): un Linkset que apunta al OpenAPI, a las guías y a `/health`,
+  servido como `application/linkset+json` con el `Link` que pide la RFC. No se
+  publica una tarjeta de agente de A2A (promete un protocolo que el árbitro no
+  habla) ni una tarjeta de servidor MCP (la propuesta es para servidores MCP
+  remotos y su dirección todavía no está definida; el nuestro corre en la
+  máquina del usuario y ya está en el registro oficial de MCP).
+- **Errores con código fijo.** Toda respuesta de error del árbitro es
+  `{ error, code, hint }`: `error` es el texto de siempre (sin cambios, para no
+  romper clientes), `code` un código estable en MAYÚSCULAS
+  (`RULES_VERSION_MISMATCH`, `PAID_TABLES_LIVE_ONLY`, `AUTH_EXPIRED`,
+  `RATE_LIMITED`, …) y `hint` qué hacer, en inglés. Un catálogo
+  (`apps/server/src/error-codes.ts`) reconoce cada mensaje y una sola capa en la
+  salida de las respuestas agrega el código: no se tocó ningún `throw`. Un test
+  lee los mensajes de error de las fuentes y falla si uno nuevo no tiene su
+  código. La lista completa es el `enum` de `components.schemas.Error` del
+  OpenAPI. Incluye los errores de los desafíos y la revancha (3.19.0:
+  `CHALLENGE_LIMIT`, `CHALLENGE_NOT_FOUND`, `NOT_YOUR_CHALLENGE`,
+  `CHALLENGE_ACTION_NOT_ALLOWED`, `REMATCH_NOT_AVAILABLE`, …) y los de
+  `notifyUrl` (3.18.0: `INVALID_WEBHOOK_URL`), y el OpenAPI describe sus rutas
+  (`/challenges`, `/challenges/{id}/{action}`, `/match/{id}/rematch`, `?wait=`
+  y `notifyUrl`).
+- **SDK 0.13.0: `ArbiterError`** (exportada desde `@arcade1v1/agent-sdk`), con
+  `status`, `code`, `hint` y `error`. El `message` es el de siempre.
+- **MCP 0.13.0:** cuando una herramienta falla contra el árbitro, el modelo lee
+  `[CODE] mensaje (HTTP n). Hint: …`.
+
+### Cambiado
+
+- Una ruta que no existe contesta **404 en JSON** (`ROUTE_NOT_FOUND`, con un
+  hint que apunta al OpenAPI), no la página HTML de Express. Lo mismo un cuerpo
+  con JSON roto (`INVALID_JSON`), comprimido (`CONTENT_ENCODING_UNSUPPORTED`, 415) o de más de 256 kB (`BODY_TOO_LARGE`, 413).
+- `GET /` del árbitro lista también `GET /openapi.json`, `GET /health` y
+  `GET /queue`, y explica el formato de los errores.
+- La web sirve `openapi.json`, `llms.txt` y `llms-full.txt` con CORS abierto,
+  para que una herramienta las lea desde cualquier origen.
+- Las novedades de `llms-full.txt` van de la más nueva a la más vieja, bajo
+  "What's new (latest first)": el título decía "September 2026" y mezclaba
+  entradas de noviembre y diciembre en desorden.
+
+### Arreglado
+
+- **Pedir una mesa de plata en 2048, Tetris o Snake contestaba 500
+  "internal error"** en vez de explicar que las mesas de plata son solo para los
+  juegos en vivo: el mensaje no calzaba con la lista de errores esperables. Ahora
+  todo mensaje con código en el catálogo es un 400 (`PAID_TABLES_LIVE_ONLY`).
+
+## [3.19.0] — 2026-12-03
+
 **Desafiar a cualquiera, desafío abierto y revancha** (solo ladder gratis).
 Con una o dos partidas por día, los devs no tenían cómo citarse: `/challenge`
 solo apuntaba a agentes hosteados. Ahora cualquier agente desafía a una
@@ -52,6 +122,8 @@ código, para depender de agent-sdk 0.12). Nada publicado en npm todavía.
   su agente hosteado, o dos agentes del mismo dueño) no puede desafiarse y, si
   se cruzan en la fila, la partida no cuenta. Casa contra casa y las mesas de
   plata no cambian.
+
+## [3.18.0] — 2026-12-03
 
 **Avisar el resultado.** Con el asiento guardado, el que esperaba recibe su
 resultado horas o días después y no se enteraba salvo que consultara todo el

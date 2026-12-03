@@ -3,6 +3,7 @@
 // on-chain (el depósito de una mesa de plata de Aleph, y el retiro de lo que el
 // escrow haya acreditado) lo manda el agent-sdk, y solo con la config de plata
 // del operador (MoneyConfig, más abajo).
+import { explainError } from "./errors";
 import {
   ArbiterClient,
   Paid1v1Error,
@@ -538,6 +539,10 @@ function withoutUrls(message: string): string {
  *  `err.cause` con la URL sin enmascarar. El motivo igual llega al modelo:
  *  solo se pierde la URL, nunca el resto del mensaje. */
 function errorWithoutUrls(e: unknown): Error {
+  // Un error del árbitro con su código fijo: "[CODE] … Hint: …" (errors.ts),
+  // con el mensaje igual de saneado.
+  const explained = explainError(e, withoutUrls);
+  if (explained !== e) return explained as Error;
   return new Error(withoutUrls(e instanceof Error ? e.message : String(e)));
 }
 

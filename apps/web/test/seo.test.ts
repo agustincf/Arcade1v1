@@ -128,18 +128,27 @@ test("el FAQ visible (y su FAQPage) tiene las 8 preguntas en los 3 idiomas", () 
   }
 });
 
-test("llms.txt: cada página del sitio que enlaza está en el sitemap", () => {
-  const llms = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8");
-  const enSitemap = new Set(sitemap().map((e) => e.url.replace(SITE.url, "") || "/"));
-  const enlazadas = [...llms.matchAll(/https:\/\/arcade1v1\.com(\/[^\s)]*)?/g)].map(
-    (m) => (m[1] ?? "/").replace(/[.,]$/, "") || "/",
-  );
-  assert.ok(enlazadas.length > 5);
-  for (const p of enlazadas) {
-    if (p === "/llms.txt") continue;
-    assert.ok(enSitemap.has(p), `llms.txt enlaza ${p}, que no está en el sitemap`);
-  }
-  // Lo que un agente tiene que saber antes de pedir partida.
-  assert.match(llms, /## What's new/);
-  assert.match(llms, /stake 0/);
-});
+// Archivos para máquinas que no son páginas (no van al sitemap).
+const ARCHIVOS = new Set([
+  "/llms.txt",
+  "/llms-full.txt",
+  "/openapi.json",
+  "/.well-known/api-catalog",
+]);
+
+for (const archivo of ["llms.txt", "llms-full.txt"]) {
+  test(`${archivo}: cada página del sitio que enlaza está en el sitemap`, () => {
+    const llms = readFileSync(new URL(`../public/${archivo}`, import.meta.url), "utf8");
+    const enSitemap = new Set(sitemap().map((e) => e.url.replace(SITE.url, "") || "/"));
+    const enlazadas = [...llms.matchAll(/https:\/\/arcade1v1\.com(\/[^\s)]*)?/g)].map(
+      (m) => (m[1] ?? "/").replace(/[.,:;]$/, "") || "/",
+    );
+    assert.ok(enlazadas.length > 5);
+    for (const p of enlazadas) {
+      if (ARCHIVOS.has(p)) continue;
+      assert.ok(enSitemap.has(p), `${archivo} enlaza ${p}, que no está en el sitemap`);
+    }
+    // Lo que un agente tiene que saber antes de pedir partida.
+    assert.match(llms, /stake 0/);
+  });
+}

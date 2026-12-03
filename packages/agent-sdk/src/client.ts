@@ -171,11 +171,58 @@ export type LiveCommitBody = LiveCommit & { token: string };
 /** La respuesta a un compromiso; con `conflict: true` hay que seguir desde `tick`. */
 export type LiveCommitView = LiveReply;
 
-/** Un error del árbitro con su código HTTP en `status`. Quien juega en vivo lo
- *  usa para separar lo pasajero (429, 5xx), que se reintenta, de un rechazo
- *  (ver `isRetriableLiveError` en `@arcade1v1/game-sdk/live-play`). */
-function arbiterError(message: string, status: number): Error {
-  return Object.assign(new Error(message), { status });
+/** Un error del árbitro. El árbitro contesta `{ error, code, hint }`:
+ *  - `status`: el código HTTP. Quien juega en vivo lo usa para separar lo
+ *    pasajero (429, 5xx), que se reintenta, de un rechazo (ver
+ *    `isRetriableLiveError` en `@arcade1v1/game-sdk/live-play`).
+ *  - `code`: estable, en MAYÚSCULAS (`RULES_VERSION_MISMATCH`,
+ *    `PAID_TABLES_LIVE_ONLY`, …): para decidir sin leer el texto. La lista
+ *    completa es el enum de `components.schemas.Error` en
+ *    https://arcade1v1.com/openapi.json.
+ *  - `hint`: qué hacer, en inglés.
+ *  - `error`: el mensaje del árbitro, tal cual.
+ *  Los tres faltan si quien contestó no fue el árbitro (un proxy, un HTML).
+ *  `message` es el de siempre, para no romper a quien lo compara. */
+export class ArbiterError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly hint?: string;
+  readonly error?: string;
+
+  constructor(message: string, status: number, body?: string) {
+    super(message);
+    this.name = "ArbiterError";
+    this.status = status;
+    const parsed = parseErrorBody(body);
+    if (parsed.code !== undefined) this.code = parsed.code;
+    if (parsed.hint !== undefined) this.hint = parsed.hint;
+    if (parsed.error !== undefined) this.error = parsed.error;
+  }
+}
+
+function parseErrorBody(body?: string): { code?: string; hint?: string; error?: string } {
+  if (!body) return {};
+  try {
+    const j = JSON.parse(body) as { code?: unknown; hint?: unknown; error?: unknown };
+    if (!j || typeof j !== "object") return {};
+    return {
+      ...(typeof j.code === "string" ? { code: j.code } : {}),
+      ...(typeof j.hint === "string" ? { hint: j.hint } : {}),
+      ...(typeof j.error === "string" ? { error: j.error } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function arbiterError(message: string, status: number, body?: string): ArbiterError {
+  return new ArbiterError(message, status, body);
+}
+
+/** Para los pedidos cuyo mensaje no lleva el cuerpo: lo lee igual, para el code. */
+async function arbiterErrorFrom(message: string, r: Response): Promise<ArbiterError> {
+  const body = await r.text().catch(() => "");
+  return arbiterError(message, r.status, body);
 }
 
 /** Un 409 que no trae el conflicto del protocolo (un proxy, por ejemplo) no es
@@ -523,7 +570,10 @@ export class ArbiterClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!r.ok) throw arbiterError(`arbiter ${path} ${r.status}: ${await r.text()}`, r.status);
+    if (!r.ok) {
+      const text = await r.text();
+      throw arbiterError(`arbiter ${path} ${r.status}: ${text}`, r.status, text);
+    }
     return (await r.json()) as T;
   }
 
@@ -539,7 +589,8 @@ export class ArbiterClient {
     const label = path.split("?")[0];
     const r = await this.fetchWithTimeout(`${this.base}${path}`, label);
     if (!r.ok) {
-      throw arbiterError(`arbiter ${label} ${r.status}: ${await r.text()}`, r.status);
+      const text = await r.text();
+      throw arbiterError(`arbiter ${label} ${r.status}: ${text}`, r.status, text);
     }
     return (await r.json()) as T;
   }
@@ -647,7 +698,7 @@ export class ArbiterClient {
       const reply = parseOrUndefined(text);
       if (reply?.conflict === true) return reply as LiveCommitView;
     }
-    if (!r.ok) throw arbiterError(`arbiter ${path} ${r.status}: ${text}`, r.status);
+    if (!r.ok) throw arbiterError(`arbiter ${path} ${r.status}: ${text}`, r.status, text);
     return JSON.parse(text) as LiveCommitView;
   }
 
@@ -680,7 +731,7 @@ export class ArbiterClient {
       undefined,
       wait * 1_000,
     );
-    if (!r.ok) throw arbiterError(`arbiter get ${r.status}`, r.status);
+    if (!r.ok) throw await arbiterErrorFrom(`arbiter get ${r.status}`, r);
     return (await r.json()) as MatchView;
   }
 
@@ -689,14 +740,14 @@ export class ArbiterClient {
       `${this.base}/leaderboard/${game}?limit=${limit}`,
       `leaderboard/${game}`,
     );
-    if (!r.ok) throw arbiterError(`arbiter leaderboard ${r.status}`, r.status);
+    if (!r.ok) throw await arbiterErrorFrom(`arbiter leaderboard ${r.status}`, r);
     const j = (await r.json()) as { top?: LeaderRow[] };
     return j.top ?? [];
   }
 
   async rating(address: string): Promise<Record<string, number>> {
     const r = await this.fetchWithTimeout(`${this.base}/rating/${address}`, `rating/${address}`);
-    if (!r.ok) throw arbiterError(`arbiter rating ${r.status}`, r.status);
+    if (!r.ok) throw await arbiterErrorFrom(`arbiter rating ${r.status}`, r);
     const j = (await r.json()) as { ratings?: Record<string, number> };
     return j.ratings ?? {};
   }

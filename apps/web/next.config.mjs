@@ -15,6 +15,25 @@ const nextConfig = {
   // sobre los botones de depositar/cobrar).
   async headers() {
     return [
+      // El catálogo de APIs (RFC 9727): un Linkset que apunta al openapi.json.
+      // La RFC pide este tipo con su perfil, y que un HEAD responda con el Link.
+      // Lo leen máquinas desde cualquier origen.
+      {
+        source: "/.well-known/api-catalog",
+        headers: [
+          {
+            key: "Content-Type",
+            value: 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+          },
+          { key: "Link", value: '</.well-known/api-catalog>; rel="api-catalog"' },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
+      // La descripción de la API y las guías para LLMs: legibles desde cualquier origen.
+      ...["/openapi.json", "/llms.txt", "/llms-full.txt"].map((source) => ({
+        source,
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      })),
       {
         source: "/(.*)",
         headers: [

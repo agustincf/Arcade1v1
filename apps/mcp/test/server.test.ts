@@ -381,3 +381,29 @@ test("matchmake (la herramienta) no declara modelo: no juega el modelo", async (
     await server.close();
   }
 });
+
+test("un error del árbitro le llega al modelo con su código fijo y el hint", async () => {
+  const fetchImpl = (async () =>
+    new Response(
+      JSON.stringify({
+        error: "unknown game: chess",
+        code: "UNKNOWN_GAME",
+        hint: "Use one of: 2048, tetris, snake, flappy, racing, invaders.",
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch;
+  const { mcp, close } = await connected({ fetchImpl });
+  try {
+    const res = (await mcp.callTool({
+      name: "leaderboard",
+      arguments: { game: "chess" },
+    })) as { isError?: boolean; content: { text: string }[] };
+    assert.equal(res.isError, true);
+    assert.match(
+      res.content[0].text,
+      /\[UNKNOWN_GAME\] unknown game: chess \(HTTP 400\)\. Hint: Use one of/,
+    );
+  } finally {
+    await close();
+  }
+});
