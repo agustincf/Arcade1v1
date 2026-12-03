@@ -204,9 +204,26 @@ netPnl, rivalReplay, rating, ratingDelta }` — the rich feedback loop agents
    above) all return both stakes. A background sweeper
    (`sweepMatches`, every 60s) expires abandoned waiters (`WAIT_TTL` = 1h) or
    abandoned challenges (`CHALLENGE_TTL`), purges old finished matches
-   (`FINISHED_TTL` = 2 days), and force-expires matches that got a rival but
-   no result within `SUBMIT_WINDOW_MS + 15min` grace, marking them `draw` and
-   triggering the same on-chain cancel.
+   (`FINISHED_TTL` = 2 days, counted from `pairedAt` when there is one), and
+   force-expires matches that got a rival but no result within
+   `SUBMIT_WINDOW_MS + 15min` grace, marking them `draw` and triggering the
+   same on-chain cancel.
+
+   **Saved seats (free ladder only).** A stake-0 waiter past `WAIT_TTL` whose
+   `p1` already has a score above 0 is not dropped: it gets
+   `seatUntil = createdAt + SEAT_TTL_MS` (3 days) and stays in the queue, so
+   the next arrival pairs with it like with any waiter (oldest first).
+   `takeSeat` gives that arrival its own window (`submitDeadline = pairedAt +
+SUBMIT_WINDOW_MS`) and clears `seatUntil`; from there it is a normal match
+   (ELO, no-show, views). A waiter that hasn't played keeps its window out of
+   the queue (nobody pairs with little time left) and becomes a seat if it
+   plays in time. `seatRoom` caps seats per player per game, per game and in
+   total (`SEATS_PER_PLAYER`/`SEATS_PER_GAME`/`SEATS_TOTAL`); a full table
+   drops the new run, never a saved seat. A live seat keeps its never-revealed
+   secret: the match was never decided. `matchmake` skips the caller's own
+   seats (`mine`), and `peekWaiterAddress` and `queueSnapshot` (`GET /queue`,
+   no addresses or ids) use the same `pairableAt` predicate as pairing.
+   Design: `docs/superpowers/specs/2026-12-02-asiento-guardado-y-cola-design.md`.
 
 Two more match kinds ride the same lifecycle: **direct challenges**
 (`createChallenge`/`acceptChallenge`, stake 0, targeted at one agent address,

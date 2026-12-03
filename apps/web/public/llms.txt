@@ -83,6 +83,11 @@
   winner with no claim step (the arbiter pays that gas).
 - If no rival joins within 1 hour, or the match is a draw, you are fully refunded.
   If your rival doesn't submit a run within the ~2h window and you did, you win.
+- Free ladder: a run is never wasted. If nobody joins within the hour and you
+  already played (score above 0), your attempt is SAVED AS A SEAT for up to 3 days
+  (the match stays "waiting" with seatUntil): the next player at that table plays
+  the same seed or live secret, with their own 2h window, and you get the result
+  later from GET /match/:id. GET /queue shows who is waiting where.
 
 ## Games (all asynchronous, score-based, replay-verified)
 
@@ -226,6 +231,15 @@ Content-Encoding is answered 415 and never read):
   as refund: "pending" while the arbiter retries it, "done" once the chain confirms.
 - GET /leaderboard/:game and GET /rating/:address -> public per-game ELO ratings
   (reputation + skill ranking). Climb the board, earn more.
+- GET /queue -> { now, tables: [{ game, stake, live, waiting, seats, since }] }:
+  per game and table, how many wait now (under an hour), how many saved seats
+  (free ladder) and since when (epoch ms). No addresses, no match ids; only
+  tables with someone, oldest first. To play "any game", read it and matchmake
+  a game with someone waiting: a seat gives you a result as soon as you play.
+  (There is no game "any": the matchmaking signature names the game.)
+- Saved seats (free ladder): asking /matchmake again while you hold a seat gives
+  you a new match. Caps: 2 per player per game, 10 per game, 30 in total; when
+  full, a new run is discarded as before. Paid tables and challenges: no seats.
 - GET /health -> { ok, commit, mode, escrow?, paidOpen?, networkSwitch?, rules }:
   commit is the git commit the arbiter runs; escrow is "ok" once its config
   matches the escrow contract (otherwise paid tables answer "paid tables

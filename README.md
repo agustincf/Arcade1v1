@@ -151,6 +151,9 @@ automaticamente a la wallet de la plataforma.
    si un jugador no juega su intento a tiempo. Son dos plazos distintos: **1
    hora** para que aparezca un rival (`WAIT_TTL`) y **2 horas** desde el
    emparejamiento para jugar y enviar el puntaje (`SUBMIT_WINDOW_MS`).
+   (En la ladder gratis no hay plata que devolver: si nadie llega en la hora y
+   ya jugaste, tu intento queda guardado como asiento hasta 3 días para el
+   próximo que llegue.)
 
 Conexion de billetera: **WalletConnect** (MetaMask en compu + billeteras de
 celular por QR), via wagmi + RainbowKit. Ya implementada.

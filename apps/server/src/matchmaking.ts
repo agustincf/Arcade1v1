@@ -248,9 +248,14 @@ export interface Match {
   /** Intentos fallidos de FIRMAR el resultado y cuándo toca el próximo (W5). */
   signAttempts?: number;
   nextSignAt?: number;
-  /** Mesa de plata: cuándo se sentó el p2 actual. Desde ahí corre su plazo
-   *  para unirse en la cadena (`JOIN_WINDOW_MS`, W3). */
+  /** Cuándo se sentó el p2 actual. En una mesa de plata, desde ahí corre su
+   *  plazo para unirse en la cadena (`JOIN_WINDOW_MS`, W3); en cualquier mesa,
+   *  desde ahí se cuenta cuánto se guarda la partida terminada (`keptSince`). */
   pairedAt?: number;
+  /** ASIENTO GUARDADO (ladder gratis): la espera venció sin rival, pero su p1
+   *  ya había jugado, así que sigue en la fila hasta acá (epoch ms) para que la
+   *  juegue el próximo que llegue. Se borra al sentarse el rival. */
+  seatUntil?: number;
   /** Mesa de plata: la cadena ya mostró el `open` de p1 (se puede emparejar)
    *  o el `join` de p2 (la partida está fondeada). Evitan releer la cadena. */
   openConfirmed?: boolean;
@@ -366,7 +371,112 @@ function liveSecretFor(game: string): { liveSecret?: string } {
     : {};
 }
 
-const WAIT_TTL = 60 * 60 * 1000; // 1 hora: un "waiter" abandonado se descarta de la cola
+/** Cuánto se espera rival en la fila (1 hora). En la ladder gratis, el que ya
+ *  jugó no se descarta al vencer: su intento queda como asiento guardado. */
+export const WAIT_TTL = 60 * 60 * 1000;
+
+// ------------------------------------------------------------------------- //
+// ASIENTO GUARDADO (ladder gratis). Con poco tráfico, el que llegaba jugaba su
+// intento, esperaba la hora de `WAIT_TTL`, nadie aparecía y el barrendero
+// borraba la partida: el intento se perdía. Ahora, si ya jugó y sacó más de 0,
+// su partida queda en la fila como asiento hasta `SEAT_TTL_MS` (3 días desde
+// que nació). El próximo que llega a la mesa se sienta ahí como en cualquier
+// espera: juega la misma semilla, o el mismo secreto en vivo (una partida en
+// espera nunca se decidió, así que su secreto no salió en ninguna vista), con
+// su propia ventana de envío. El que esperaba ve el resultado tarde en GET
+// /match/:id. Mesas de plata y desafíos: sin asientos.
+//
+// Topes, por el cupo del store: por jugador y juego, por juego y en total.
+// Lleno, el intento nuevo se borra como antes; un asiento guardado nunca se
+// pisa. Por cómo funciona la fila (el que llega se sienta en el asiento más
+// viejo), los asientos de jugadores distintos casi nunca conviven: el tope que
+// suele mandar es el del jugador. Se leen en cada llamada (las pruebas los
+// cambian) y `SEATS_TOTAL=0` apaga los asientos.
+// ------------------------------------------------------------------------- //
+
+/** Un número entero >= 0 de una variable de entorno, o el valor por defecto. */
+function envCount(name: string, dflt: number): number {
+  const raw = (process.env[name] ?? "").trim();
+  const n = Number(raw);
+  return raw !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : dflt;
+}
+
+/** Cuánto vive un asiento, contado desde que nació la partida (3 días). */
+export const seatTtlMs = () => envCount("SEAT_TTL_MS", 3 * 24 * 60 * 60 * 1000);
+
+function seatLimits() {
+  return {
+    perPlayer: envCount("SEATS_PER_PLAYER", 2),
+    perGame: envCount("SEATS_PER_GAME", 10),
+    total: envCount("SEATS_TOTAL", 30),
+  };
+}
+
+/** ¿Es un asiento guardado todavía sin rival? */
+const isSeat = (m: Match) => m.seatUntil !== undefined && !m.p2 && m.status === "waiting";
+
+/** ¿Se puede sentar alguien con esta espera ahora? Una espera común vale
+ *  `WAIT_TTL` desde que nació; un asiento, hasta `seatUntil`. */
+function pairableAt(w: Match, now: number): boolean {
+  if (w.p2 || w.status !== "waiting") return false;
+  return isSeat(w) ? now <= w.seatUntil! : now - w.createdAt <= WAIT_TTL;
+}
+
+/** ¿Hay lugar para un asiento más de este jugador en este juego? */
+function seatRoom(m: Match, now: number): boolean {
+  const lim = seatLimits();
+  let total = 0;
+  let game = 0;
+  let mine = 0;
+  for (const s of matches.values()) {
+    if (!isSeat(s) || now > s.seatUntil!) continue;
+    total++;
+    if (s.game !== m.game) continue;
+    game++;
+    if (s.p1 === m.p1) mine++;
+  }
+  return total < lim.total && game < lim.perGame && mine < lim.perPlayer;
+}
+
+/** Se sentó un rival en un asiento: tiene su propia ventana de envío (el p1 ya
+ *  presentó, así que no le cambia nada) y la partida deja de ser asiento. */
+function takeSeat(m: Match, now: number): void {
+  if (m.seatUntil === undefined) return;
+  m.submitDeadline = now + SUBMIT_WINDOW_MS;
+  m.seatUntil = undefined;
+}
+
+/** El barrendero con una espera de la ladder gratis (sin rival ni `target`).
+ *  Devuelve si cambió algo que haya que guardar. */
+function sweepFreeWaiter(m: Match, now: number): boolean {
+  const k = qkey(m.game, m.stake);
+  // Nacida con otras reglas: ya no se puede terminar (el envío exige las
+  // vigentes). Una espera común sale de la fila en `pruneQueue`; acá se borra.
+  const stale = (m.rulesV ?? 1) !== (RULES_V[m.game] ?? 1);
+  if (isSeat(m)) {
+    if (now <= m.seatUntil! && !stale) return false;
+    unqueue(k, m.id);
+    dropMatch(m);
+    return true;
+  }
+  if (now - m.createdAt <= WAIT_TTL) return false;
+  const score = m.scores[m.p1];
+  if (!stale && score !== undefined && score > 0 && seatRoom(m, now)) {
+    m.seatUntil = m.createdAt + seatTtlMs();
+    enqueue(k, m);
+    return true;
+  }
+  // Todavía no jugó y su ventana sigue abierta (por ejemplo, un intento en
+  // vivo a medio jugar): fuera de la fila, para que nadie se siente con poco
+  // tiempo, pero no se borra. Si juega a tiempo, el próximo barrido lo guarda.
+  if (!stale && score === undefined && now <= submitDeadlineOf(m) + EXPIRE_GRACE_MS) {
+    unqueue(k, m.id);
+    return false;
+  }
+  unqueue(k, m.id);
+  dropMatch(m);
+  return true;
+}
 
 // VENTANA DE ENVÍO: alineada al plazo on-chain (la web abre con playDeadline =
 // +2h). Pasada la ventana no se aceptan puntajes: corta la "práctica offline"
@@ -420,6 +530,11 @@ const stakeUnits = (stake: number) => BigInt(Math.round(stake * 1_000_000));
 const store$ = jsonMapStore("matches");
 const FINISHED_TTL = 2 * 24 * 60 * 60 * 1000; // 2 días: purga partidas terminadas viejas
 
+/** Desde cuándo cuenta `FINISHED_TTL`: desde que se sentó el rival. Contado
+ *  desde el nacimiento, un asiento jugado al tercer día se purgaba en el acto y
+ *  el que esperaba nunca veía su resultado. */
+const keptSince = (m: Match) => m.pairedAt ?? m.createdAt;
+
 /** Saca una partida de memoria, y con ella los registros de sus intentos en
  *  vivo (live-store.ts), si tenía: sin esto quedarían en el store para siempre. */
 function dropMatch(m: Match): void {
@@ -432,7 +547,7 @@ function serializeMatches(): Map<string, string> {
   const out = new Map<string, string>();
   for (const m of matches.values()) {
     const finished = m.status === "settled" || m.status === "draw";
-    if (finished && now - m.createdAt >= FINISHED_TTL) continue; // mantené lo vivo y lo reciente
+    if (finished && now - keptSince(m) >= FINISHED_TTL) continue; // mantené lo vivo y lo reciente
     // El replacer descarta `refundPromise` (no es serializable; es transitorio).
     out.set(
       m.id,
@@ -673,7 +788,8 @@ export async function matchmake(
   // otro ya depositó, mejor sentarlo con ese (abajo): la web vuelve a
   // preguntar justo antes de depositar, así dos que llegan casi a la vez no
   // terminan cada uno en su partida esperando un tercero.
-  const mine = queued(k).find((w) => w.p1 === address);
+  // Un asiento guardado propio no cuenta: ya lo jugó, y lo que pide es otra.
+  const mine = queued(k).find((w) => w.p1 === address && !isSeat(w));
   if (mine) {
     const own = await waiterState(mine);
     if (own === "pairable" || own === "gone") return attachSeat(view(mine, address), address);
@@ -700,6 +816,7 @@ export async function matchmake(
     w.p2 = address;
     w.status = "ready";
     w.pairedAt = Date.now();
+    takeSeat(w, w.pairedAt);
     unqueue(k, w.id);
     persist();
     return attachSeat(view(w, address), address);
@@ -735,9 +852,10 @@ export const JOIN_WINDOW_MS = 10 * 60_000;
 /** Limpia la fila de una mesa: lo que ya no puede emparejarse sale. */
 function pruneQueue(k: string, now = Date.now()): void {
   for (const w of queued(k)) {
-    // Ya emparejada, o la espera venció (WAIT_TTL). Una vencida no se borra
-    // acá: el barrendero la cancela en la cadena si hubo depósito (F8).
-    if (w.p2 || w.status !== "waiting" || now - w.createdAt > WAIT_TTL) unqueue(k, w.id);
+    // Ya emparejada, o la espera venció (WAIT_TTL; un asiento guardado, a su
+    // `seatUntil`). Una vencida no se borra acá: el barrendero la cancela en la
+    // cadena si hubo depósito (F8), o la guarda como asiento (ladder gratis).
+    if (!pairableAt(w, now)) unqueue(k, w.id);
     // Una espera nacida con OTRAS reglas (el deploy que subió la versión del
     // juego la restauró en la fila) ya no puede terminarse: el envío exige las
     // reglas vigentes. Emparejarla haría jugar una partida entera a quien llega
@@ -1517,10 +1635,49 @@ export function getMatch(id: string, address?: string) {
  *  runner de agentes hosteados para NO emparejar dos agentes del mismo dueño
  *  (anti inflado de ELO con un "gemelo sacrificable"). */
 export function peekWaiterAddress(game: string, stake: number): string | null {
-  const waiter = queued(qkey(game, stake)).find(
-    (w) => !w.p2 && Date.now() - w.createdAt <= WAIT_TTL,
-  );
+  // El mismo criterio que `matchmake`: un asiento guardado también es rival.
+  const now = Date.now();
+  const waiter = queued(qkey(game, stake)).find((w) => pairableAt(w, now));
   return waiter?.p1 ?? null;
+}
+
+/** Una mesa con gente esperando, para GET /queue. */
+export interface QueueTable {
+  game: string;
+  stake: number;
+  /** ¿Se juega en vivo? (sin semilla: /match/:id/live/start). */
+  live: boolean;
+  /** Esperas frescas (menos de `WAIT_TTL`). */
+  waiting: number;
+  /** Asientos guardados: el rival ya jugó y su resultado espera al que llegue. */
+  seats: number;
+  /** Desde cuándo espera el más viejo (epoch ms). */
+  since: number;
+}
+
+/** COLA VISIBLE: por juego y mesa, cuántos esperan y desde cuándo. Nunca una
+ *  dirección ni el id de una partida: con el id de una espera con semilla,
+ *  cualquiera leería esa semilla en GET /match/:id. En las mesas de plata no se
+ *  lee la cadena: puede contar a uno que todavía no depositó. Solo las mesas
+ *  con alguien, la espera más vieja primero. */
+export function queueSnapshot(now = Date.now()): { now: number; tables: QueueTable[] } {
+  const tables: QueueTable[] = [];
+  for (const k of [...queue.keys()]) {
+    pruneQueue(k, now);
+    const ws = queued(k).filter((w) => pairableAt(w, now));
+    if (!ws.length) continue;
+    const { game, stake } = ws[0];
+    const seats = ws.filter(isSeat).length;
+    tables.push({
+      game,
+      stake,
+      live: isLiveMatch(game, RULES_V[game] ?? 1),
+      waiting: ws.length - seats,
+      seats,
+      since: Math.min(...ws.map((w) => w.createdAt)),
+    });
+  }
+  return { now, tables: tables.sort((a, b) => a.since - b.since) };
 }
 
 /** Descarta una partida EN ESPERA (sin rival). Se usa al pausar/borrar un
@@ -1573,6 +1730,10 @@ export interface MatchView {
   winner?: string;
   /** Quién no presentó su intento a tiempo: ganó el otro, el que sí presentó. */
   noShow?: string;
+  /** Ladder gratis: la espera venció sin rival y tu intento quedó guardado como
+   *  asiento hasta acá (epoch ms). El próximo que llegue lo juega y el
+   *  resultado aparece en esta misma partida. */
+  seatUntil?: number;
   /** Firma del resultado. En una mesa de plata la presenta el árbitro (y si
    *  no, el ganador); sale recién cuando la decisión quedó guardada. */
   signature?: Hex;
@@ -1646,6 +1807,7 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
     outcome: m.outcome,
     winner: m.winner,
     noShow: m.noShow,
+    seatUntil: isSeat(m) ? m.seatUntil : undefined,
     signature: signatureVisible(m) ? m.signature : undefined,
     signatureDeadline: signatureVisible(m) ? m.signatureDeadline : undefined,
     isBot: m.isBot,
@@ -1683,6 +1845,8 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
 // así que hacerla pública no filtra nada explotable.
 // ------------------------------------------------------------------------- //
 
+/** Las más recientes primero, por cuándo se sentó el rival: un asiento
+ *  guardado jugado hoy no va al fondo por haber nacido hace días. */
 export function recentMatches(game?: string, limit = 20) {
   const lim = Math.max(1, Math.min(50, Number.isFinite(limit) ? limit : 20));
   return [...matches.values()]
@@ -1696,7 +1860,7 @@ export function recentMatches(game?: string, limit = 20) {
         m.replays[m.p2] !== undefined,
     )
     .filter((m) => !game || m.game === game)
-    .sort((a, b) => b.createdAt - a.createdAt)
+    .sort((a, b) => keptSince(b) - keptSince(a))
     .slice(0, lim)
     .map((m) => ({
       matchId: m.id,
@@ -1784,7 +1948,7 @@ export function sweepMatches(now = Date.now()): Promise<void> {
     const finished = m.status === "settled" || m.status === "draw";
     if (!finished) healUnfinishedLiveAttempts(m);
     if (finished) {
-      if (now - m.createdAt > FINISHED_TTL) {
+      if (now - keptSince(m) > FINISHED_TTL) {
         dropMatch(m);
       } else {
         // Mesa de plata decidida que el árbitro todavía no pudo liquidar, o
@@ -1799,6 +1963,11 @@ export function sweepMatches(now = Date.now()): Promise<void> {
     // Mesa de plata: ¿el p2 se unió a tiempo, o se unió uno de los que habían
     // perdido el lugar? (W3, ver `checkJoin`.)
     if (needsJoinCheck(m, now)) checks.push(runJoinCheck(m, now));
+    if (!m.p2 && m.stake === 0 && !m.target) {
+      // Ladder gratis: al vencer, el que ya jugó queda como asiento guardado.
+      if (sweepFreeWaiter(m, now)) dirty = true;
+      continue;
+    }
     if (!m.p2) {
       // Esperando rival: vencido, se descarta. Un desafío dirigido usa su propio
       // TTL (más corto); una espera de cola normal, el WAIT_TTL de siempre.
