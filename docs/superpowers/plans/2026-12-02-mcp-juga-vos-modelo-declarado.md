@@ -36,11 +36,13 @@
 ### Task 1: Árbitro — el modelo en el asiento y en la vista
 
 **Files:**
+
 - Modify: `apps/server/src/matchmaking.ts` (`Match`, `matchmake`, `createWaiting`, emparejamiento del p2, `view`, `MatchView`, `publicReplay`)
 - Modify: `apps/server/src/match-routes.ts` (leer `model` del body)
 - Test: `apps/server/test/modelo-declarado-1v1.test.ts`
 
 **Interfaces:**
+
 - Produces: `matchmake(game, stake, address, auth?, model?: unknown)`; `Match.models?: Record<string, string>`; `MatchView.models?: Record<string, string>`, `MatchView.submitDeadline?: number`; `publicReplay(id).players[i].model?: string`.
 
 - [ ] **Step 1: tests que fallan** — `"el modelo declarado queda en la partida, normalizado, y lo ven los dos"` (`matchmake("2048",0,a,undefined,"Claude Sonnet 5")`, p2 sin modelo → `view.models` = `{[a]: "claude-sonnet-5"}` y sin clave para b); `"re-preguntar no cambia el modelo"`; `"con firma, el modelo tiene que estar firmado"` (firma sin modelo + `model` → `bad signature`; firma con modelo → entra); `"la vista trae submitDeadline"` (= `createdAt + SUBMIT_WINDOW_MS`); `"la repetición pública trae el modelo de cada jugador"`; ruta `POST /matchmake` con `model` en el body.
@@ -52,11 +54,13 @@
 ### Task 2: Árbitro — tabla por modelo y juego
 
 **Files:**
+
 - Create: `apps/server/src/models-1v1.ts`
 - Modify: `apps/server/src/matchmaking.ts` (`decide`), `apps/server/src/match-routes.ts` (`GET /models/:game`), `apps/server/src/index.ts` (restaurar al arrancar, lista de rutas)
 - Test: `apps/server/test/models-1v1.test.ts`
 
 **Interfaces:**
+
 - Produces: `recordMatchModels(m: { id; game; p1; p2; models?; scores; outcome; winner? }, now?)`; `modelStats1v1(game): ModelRow1v1[]` con `{ model, games, wins, draws, losses, scored, avgScore, bestScore, firstAt, lastAt }`; `restoreModels1v1()`, `restoreModels1v1From(json)`, `serializeModels1v1()`, `__resetModels1v1ForTest()`; `GET /models/:game` → `{ game, models }` (404 si el juego no existe).
 
 - [ ] **Step 1: tests que fallan** — una partida decidida suma 1 a cada modelo (ganador `wins`, perdedor `losses`, empate `draws`, `avgScore`/`bestScore`); un jugador sin modelo no suma; contar dos veces el mismo id no suma; un no-show suma la partida y la derrota pero no su puntaje (`scored` no sube); filas ordenadas por partidas y nombre; restaurar desde JSON ilegible arranca vacío; ruta 404 para juego desconocido y 200 con filas para "2048"; `decide()` real (dos `submitScore`) suma.
@@ -68,10 +72,12 @@
 ### Task 3: agent-sdk — declarar el modelo en el 1v1 y `agent.submit`
 
 **Files:**
+
 - Modify: `packages/agent-sdk/src/client.ts` (`matchmake(..., model?)`, `models(game)`, tipos `MatchView`, `ModelRow1v1`), `packages/agent-sdk/src/agent.ts`, `packages/agent-sdk/src/index.ts`
 - Test: `packages/agent-sdk/test/model-1v1.test.ts`
 
 **Interfaces:**
+
 - Produces: `agent.matchmake(game, stake, opts?: { model?: string | null })`; `playAndSubmit({ ..., model?: string })`; `agent.submit(matchId: string, score: number, replay: unknown): Promise<MatchView>`; `client.models(game): Promise<ModelRow1v1[]>`.
 
 - [ ] **Step 1: tests que fallan** (cliente falso que guarda el body) — `matchmake` firma y manda el modelo del agente normalizado, y la firma recupera la wallet con `matchmakeAuthMessage(..., "claude-sonnet-5")`; `{ model: null }` no manda ni firma modelo; `{ model: "x" }` pisa al del agente; `playAndSubmit` con la estrategia por defecto no manda modelo aunque el agente tenga uno; con `strategy` propia sí; con la estrategia por defecto y `model` explícito tira antes de emparejar; `submit` firma `scoreAuthMessage` y manda el replay; `client.models("2048")` lee `/models/2048`.
@@ -83,12 +89,14 @@
 ### Task 4: MCP — el motor de una partida a mano y su texto
 
 **Files:**
+
 - Create: `apps/mcp/src/describe-temp.ts` (TEMPORAL: `describeState(game, engine, opts?) → { game, text, actions, score, over }`, solo 2048 y Tetris; reemplazar por `@arcade1v1/game-sdk/describe`)
 - Create: `apps/mcp/src/hand-game.ts`
 - Modify: `apps/mcp/package.json` (devDependency `@arcade1v1/game-sdk`)
 - Test: `apps/mcp/test/hand-game.test.ts`
 
 **Interfaces:**
+
 - Produces: `type HandGameId = "2048" | "tetris"`; `interface HandRecord { game; seed; moves?: Dir[]; ticks?: number; inputs?: { t; a }[] }`; `newRecord(game, seed)`; `applyMove(rec, move: HandMove): { rec; applied: number }` (tira con mensaje en inglés si es imposible, sin cambiar `rec`); `type HandMove = { directions: Dir[] } | { rotation: number; column: number }`; `stateOf(rec): { text; legal: string[]; score; over }`; `replayOf(rec)` (2048 `{ seed, moves }`, Tetris `{ seed, ticks, inputs }`); `placementsOf(rec)` (Tetris: por rotación, columnas alcanzables).
 
 - [ ] **Step 1: tests que fallan** — 2048: una dirección mueve y `verify2048(replayOf(rec)) === stateOf(rec).score`; una que no mueve se rechaza (`/does not move/`) y `rec` no cambia; 10 direcciones válidas aplican en orden; 11 se rechazan; se corta al terminar el juego. Tetris: `{rotation, column}` deja la pieza con su celda más a la izquierda en `column` y `verifyTetris(replayOf(rec)) === score`; `rotation: 4`, `column: -1`, `column: 10` y una columna fuera del ancho de esa rotación se rechazan sin cambiar nada; el texto nombra la pieza actual y la siguiente y lista columnas válidas por rotación; jugar hasta el final con una política tonta termina con `over: true` y replay verificable.
@@ -100,11 +108,13 @@
 ### Task 5: MCP — las cuatro herramientas, el reloj y el reinicio
 
 **Files:**
+
 - Create: `apps/mcp/src/hand-store.ts`, `apps/mcp/src/tools-hand.ts`
 - Modify: `apps/mcp/src/server.ts` (registrar `start_game`, `game_state`, `make_move`, `submit_game`; `matchmake` sin modelo), `apps/mcp/src/tools.ts` (`matchmakeTool` con `{ model: null }`), `apps/mcp/src/index.ts` (`ARCADE_STATE_DIR`, store en disco solo con wallet fija), `apps/mcp/src/present.ts` (modelo declarado en el resumen)
 - Test: `apps/mcp/test/tools-hand.test.ts`, `apps/mcp/test/server.test.ts` (lista de herramientas)
 
 **Interfaces:**
+
 - Consumes: Task 3 (`agent.matchmake(game, 0, { model })`, `agent.submit`), Task 4.
 - Produces: `createHandStore({ dir?: string; address: string; now?: () => number })` → `{ list(); get(id); put(session); }` (atómico: tmp + rename; ilegible → vacío + `warning`); `createHandPlay({ agent, store, webUrl?, now?, setTimer? })` → `{ start(game, model?), state(matchId?), move(matchId, move), submit(matchId), resumeTimers() }`; `SUBMIT_MARGIN_MS = 120_000`; `FALLBACK_WINDOW_MS = 3_600_000`.
 
@@ -117,6 +127,7 @@
 ### Task 6: e2e — el MCP juega a mano contra el árbitro real
 
 **Files:**
+
 - Test: `apps/server/test/hand-play-e2e.test.ts` (Express con `matchRouter` en un puerto libre; un agente juega con la heurística, el otro con `createHandPlay` hasta el final; firma obligatoria)
 
 - [ ] **Step 1:** escribir el test: los dos declaran (`"Claude Sonnet 5"` normalizado), la partida se decide, `GET /models/2048` tiene la fila del modelo de la mano y no la de la heurística (que juega sin modelo), `GET /match/:id/replay` trae `players[].model`.
@@ -126,6 +137,7 @@
 ### Task 7: Web — etiqueta en `/watch` y tabla por modelo en el ranking
 
 **Files:**
+
 - Modify: `apps/web/app/lib/arbiter.ts` (`PublicReplay.players[].model`, `getModels1v1(game)`), `apps/web/app/watch/[matchId]/page.tsx`, `apps/web/app/leaderboard/page.tsx`, `apps/web/app/lib/i18n/{en,es,fr}.ts`
 - Create: `apps/web/app/components/TablaPorModelo1v1.tsx`, `apps/web/app/components/nucleo/modelos-1v1.ts` (pura: `filaDeModelo1v1(row) → { modelo, partidas, record: "3-1-0", ganadas: "75%", promedio, mejor }`)
 - Test: `apps/web/test/modelos-1v1.test.ts`

@@ -285,3 +285,59 @@ test("2048: una tanda que se corta antes lo dice (cuántas entraron y por qué)"
   assert.equal(r.data.requested, 10);
   if (applied < 10) assert.match(String(r.data.note), /stopped after \d+ of 10/);
 });
+
+test("start_game ignora una partida abierta ya vencida y devuelve la vigente, sin emparejar otra", async () => {
+  const { hand, store, matchmakes, clock } = setup();
+  // Una partida vieja del mismo juego que quedó "playing" con el plazo vencido
+  // (su envío automático todavía no corrió), guardada ANTES que la vigente.
+  store.put({
+    matchId: "0x" + "5".repeat(64),
+    game: "tetris",
+    address: ME,
+    startedAt: clock.now - 3 * HOUR,
+    deadline: clock.now - 1,
+    record: { game: "tetris", seed: 1, ticks: 0, inputs: [] },
+    status: "playing",
+  });
+  const fresh = await hand.start("tetris");
+  assert.notEqual(fresh.data.matchId, "0x" + "5".repeat(64));
+  const again = await hand.start("tetris");
+  assert.equal(again.data.matchId, fresh.data.matchId);
+  assert.equal(again.data.resumed, true);
+  assert.equal(matchmakes.length, 1);
+});
+
+test("si el envío automático falla por la red, se reintenta antes del cierre", async () => {
+  const clock = { now: 1_800_000_000_000 };
+  const fake = fakeAgent(clock);
+  let fail = 1;
+  const agent = {
+    ...fake.agent,
+    async submit(matchId: string, score: number, replay: unknown) {
+      if (fail-- > 0) throw new Error("fetch failed");
+      return fake.agent.submit(matchId, score, replay);
+    },
+  };
+  const timers: { fn: () => void; ms: number }[] = [];
+  const store = createHandStore({ address: ME });
+  const hand = createHandPlay({
+    agent,
+    store,
+    now: () => clock.now,
+    setTimer: (fn, ms) => {
+      timers.push({ fn, ms });
+      return () => {};
+    },
+  });
+  const { data } = await hand.start("2048");
+  clock.now += 2 * HOUR - SUBMIT_MARGIN_MS;
+  timers[0].fn();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fake.submits.length, 0);
+  assert.equal(timers.length, 2, "quedó otro intento programado");
+  assert.ok(timers[1].ms > 0 && timers[1].ms < SUBMIT_MARGIN_MS);
+  timers[1].fn();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fake.submits.length, 1);
+  assert.equal(store.get(String(data.matchId))!.status, "submitted");
+});

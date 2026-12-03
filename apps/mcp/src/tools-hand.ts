@@ -27,6 +27,9 @@ import { summarizeMatch } from "./present";
 
 /** A cuánto del cierre se envía solo lo alcanzado. */
 export const SUBMIT_MARGIN_MS = 2 * 60_000;
+/** Cada cuánto se reintenta un envío automático que falló (la red, un árbitro
+ *  que se reinicia), mientras quede ventana. */
+export const AUTO_SUBMIT_RETRY_MS = 30_000;
 /** Sin `submitDeadline` del árbitro (uno anterior a la 3.17), el cierre que se
  *  asume: una hora desde que empieza. Corto a propósito: como p2 de una espera
  *  de hasta una hora, quedaba al menos eso. */
@@ -144,18 +147,25 @@ export function createHandPlay(deps: {
     return { data, summary };
   }
 
-  function schedule(s: HandSession): void {
+  // El envío automático, a SUBMIT_MARGIN_MS del cierre. Si falla por algo
+  // pasajero (la red, un árbitro que se reinicia) y la partida sigue abierta,
+  // se reintenta cada AUTO_SUBMIT_RETRY_MS mientras quede ventana: el modelo
+  // puede no volver a llamar nunca.
+  function schedule(s: HandSession, ms = Math.max(0, s.deadline - SUBMIT_MARGIN_MS - now())): void {
     timers.get(s.matchId)?.();
-    const ms = Math.max(0, s.deadline - SUBMIT_MARGIN_MS - now());
     timers.set(
       s.matchId,
       setTimer(() => {
         void locked(s.matchId, async () => {
           const cur = store.get(s.matchId);
           if (cur?.status === "playing") await send(cur, "time");
-        }).catch((e) =>
-          console.error(`arcade1v1-mcp: auto-submit of ${s.matchId} failed:`, (e as Error).message),
-        );
+        }).catch((e) => {
+          console.error(`arcade1v1-mcp: auto-submit of ${s.matchId} failed:`, (e as Error).message);
+          const cur = store.get(s.matchId);
+          if (cur?.status === "playing" && now() < cur.deadline) {
+            schedule(cur, Math.min(AUTO_SUBMIT_RETRY_MS, cur.deadline - now()));
+          }
+        });
       }, ms),
     );
   }
@@ -233,10 +243,12 @@ export function createHandPlay(deps: {
             `default strategy.`,
         );
       }
-      const open = mine().find((s) => s.game === game && s.status === "playing");
-      if (open && now() < open.deadline - SUBMIT_MARGIN_MS) {
-        return playing(open, { resumed: true });
-      }
+      // Una partida abierta de ese juego que todavía se puede jugar. Una vencida
+      // (su envío automático está pendiente) no cuenta: no tapa a la vigente.
+      const open = mine().find(
+        (s) => s.game === game && s.status === "playing" && now() < s.deadline - SUBMIT_MARGIN_MS,
+      );
+      if (open) return playing(open, { resumed: true });
       const view = await agent.matchmake(game, 0, { model });
       const known = store.get(view.matchId);
       if (known && known.status !== "playing") {
