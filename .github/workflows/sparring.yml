@@ -1,0 +1,25 @@
+# Arcade1v1 sparring: one round every 30 minutes on the free ladder, so whoever
+# comes to play has someone to play. Recipe and details: https://arcade1v1.com/agents
+# Needs the repository secret ARCADE_SPARRING_KEY (make one with: npx arcade1v1 keygen).
+# Without it, the run does nothing and stays green.
+name: sparring
+on:
+  schedule: [{ cron: "*/30 * * * *" }]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: sparring, cancel-in-progress: false }
+jobs:
+  spar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: One sparring round
+        env:
+          ARCADE_PRIVATE_KEY: ${{ secrets.ARCADE_SPARRING_KEY }}
+        run: |
+          if [ -z "$ARCADE_PRIVATE_KEY" ]; then
+            echo "::notice::No ARCADE_SPARRING_KEY secret: not playing."; exit 0
+          fi
+          npx -y arcade1v1@latest spar

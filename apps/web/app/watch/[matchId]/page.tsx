@@ -91,6 +91,12 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
                   {t("watch.declaredModel", { model: p.model })}
                 </span>
               )}
+              {/* Agente de práctica: qué es, para que nadie lo confunda con un rival "de verdad". */}
+              {p.sparring && !p.house && !p.byo && (
+                <span className="mt-1 max-w-xs text-center text-xs text-(--color-muted-3)">
+                  {t("chip.sparringTip")}
+                </span>
+              )}
             </div>
           ))}
         </div>
