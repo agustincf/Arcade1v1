@@ -219,6 +219,10 @@ export interface Match {
    *  congelado: re-preguntar no lo cambia. Nadie lo verifica. Ausente si
    *  ninguno declaró. */
   models?: Record<string, string>;
+  /** SPARRING: las direcciones que se sentaron con la marca `sparring` (un
+   *  agente de práctica). No va firmada: solo limita al que la pone. Ver
+   *  `isSparringSeat` y el emparejamiento. */
+  sparring?: string[];
   scores: Record<string, number>;
   replays: Record<string, unknown>; // replay verificado de cada jugador
   createdAt: number; // para descartar "waiters" abandonados de la cola
@@ -445,6 +449,30 @@ function seatLimits() {
 /** ¿Es un asiento guardado todavía sin rival? */
 const isSeat = (m: Match) => m.seatUntil !== undefined && !m.p2 && m.status === "waiting";
 
+// SPARRING (ladder gratis): un agente de práctica que espera para que siempre
+// haya rival. Se anuncia con `sparring: true` al pedir partida y con eso el
+// árbitro (1) nunca lo empareja con otro sparring, (2) a quien llega sin la
+// marca le da primero un rival real, (3) le da un cupo propio de presencias
+// por juego, y (4) sus asientos no cuentan en los topes de los reales. Marcarse
+// solo restringe, así que la marca no necesita ir firmada.
+// Diseño: docs/superpowers/specs/2026-12-07-sparring-design.md
+
+/** ¿Esta espera (fresca o asiento) es la presencia de un sparring? */
+export const isSparringSeat = (m: Match) => m.sparring?.includes(m.p1) === true;
+
+/** Cuántas presencias de sparring caben por juego, entre todos (env). */
+export const sparringPerGame = () => envCount("SPARRING_PER_GAME", 2);
+
+/** Un sparring pidió partida y no hace falta: no hay nadie real y su juego ya
+ *  tiene su cupo de sparrings (o una presencia suya). No se creó nada: para el
+ *  cliente es "nada que hacer" (409), no un error. */
+export class SparringNotNeededError extends Error {
+  constructor(game: string) {
+    super(`sparring not needed: ${game} already has a sparring waiting`);
+    this.name = "SparringNotNeededError";
+  }
+}
+
 /** ¿Se puede sentar alguien con esta espera ahora? Una espera común vale
  *  `WAIT_TTL` desde que nació; un asiento, hasta `seatUntil`. */
 function pairableAt(w: Match, now: number): boolean {
@@ -460,6 +488,8 @@ function seatRoom(m: Match, now: number): boolean {
   let mine = 0;
   for (const s of matches.values()) {
     if (!isSeat(s) || now > s.seatUntil!) continue;
+    // Los asientos de sparring tienen su propio cupo: no le quitan lugar a nadie.
+    if (isSparringSeat(s)) continue;
     total++;
     if (s.game !== m.game) continue;
     game++;
@@ -491,7 +521,8 @@ function sweepFreeWaiter(m: Match, now: number): boolean {
   }
   if (now - m.createdAt <= WAIT_TTL) return false;
   const score = m.scores[m.p1];
-  if (!stale && score !== undefined && score > 0 && seatRoom(m, now)) {
+  // Un sparring ya pasó su cupo al crear la presencia: no compite por los topes.
+  if (!stale && score !== undefined && score > 0 && (isSparringSeat(m) || seatRoom(m, now))) {
     m.seatUntil = m.createdAt + seatTtlMs();
     enqueue(k, m);
     return true;
@@ -630,6 +661,7 @@ function createWaiting(
   address: string,
   model?: string,
   notifyUrl?: string,
+  sparring?: boolean,
 ) {
   const m: Match = {
     id: randomId(),
@@ -641,6 +673,7 @@ function createWaiting(
     p1: address,
     ...(model ? { models: { [address]: model } } : {}),
     ...(notifyUrl ? { notify: { [address]: notifyUrl } } : {}),
+    ...(sparring ? { sparring: [address] } : {}),
     scores: {},
     replays: {},
     createdAt: Date.now(),
@@ -860,11 +893,17 @@ export async function matchmake(
    *  decida. https y host público (el guard de los webhooks BYO). No va
    *  firmada: queda congelada en el asiento la primera vez (como `model`). */
   notifyUrl?: unknown,
+  /** `sparring`: un agente de práctica (ver `isSparringSeat`). Solo stake 0. */
+  opts?: { sparring?: boolean },
 ) {
   address = normAddr(address);
   const declared = normalizeModel(model);
+  const sparring = opts?.sparring === true;
   // Default-deny: solo se emparejan juegos que el árbitro sabe verificar.
   if (!isKnownGame(game)) throw new Error(`unknown game: ${game}`);
+  if (sparring && stake !== 0) {
+    throw new Error(`sparring is free ladder only: ask for stake 0 (got ${stake})`);
+  }
   const notify =
     notifyUrl === undefined || notifyUrl === null || notifyUrl === ""
       ? undefined
@@ -940,7 +979,10 @@ export async function matchmake(
   // terminan cada uno en su partida esperando un tercero.
   // Un asiento guardado propio no cuenta: ya lo jugó, y lo que pide es otra.
   const mine = queued(k).find((w) => w.p1 === address && !isSeat(w));
-  if (mine) {
+  // Un sparring con su presencia YA jugada no la recibe de vuelta: lo que pide
+  // es un rival real (y si no hay, nada). Sin jugar, sí: una vuelta cortada.
+  const resumeMine = mine && (!sparring || mine.scores[address] === undefined);
+  if (mine && resumeMine) {
     const own = await waiterState(mine);
     if (own === "pairable" || own === "gone") {
       registerNotify(mine, address, notify);
@@ -950,49 +992,80 @@ export async function matchmake(
 
   // Hay rivales esperando: emparejamos con el primero (orden de llegada) que
   // se pueda. Cada jugador abre/se une on-chain por su cuenta -> el árbitro no
-  // crea la partida ni paga gas.
+  // crea la partida ni paga gas. Los reales van antes que los sparring, y un
+  // sparring nunca se sienta con otro.
   const rivals = queued(k)
     .filter((w) => w.p1 !== address)
     .slice(0, MAX_WAITERS_CHECKED);
-  for (const w of rivals) {
-    const state = await waiterState(w);
-    // Mientras se leía la cadena, otro pudo sentarse en esta misma partida.
-    if (w.p2 || w.status !== "waiting" || !matches.has(w.id)) continue;
-    if (state === "ghost") {
-      // Nunca abrió: sale de la fila (y no traba a nadie más). No se borra:
-      // si abre tarde, el barrendero la reembolsa al vencer la espera.
+  const sitWith = async (list: Match[]): Promise<MatchView | undefined> => {
+    for (const w of list) {
+      const state = await waiterState(w);
+      // Mientras se leía la cadena, otro pudo sentarse en esta misma partida.
+      if (w.p2 || w.status !== "waiting" || !matches.has(w.id)) continue;
+      if (state === "ghost") {
+        // Nunca abrió: sale de la fila (y no traba a nadie más). No se borra:
+        // si abre tarde, el barrendero la reembolsa al vencer la espera.
+        unqueue(k, w.id);
+        continue;
+      }
+      if (state !== "pairable") continue;
+      // Ídem: si abre tarde, el barrendero la reembolsa. La presencia de un
+      // sparring, en cambio, sigue en la fila para el próximo que llegue.
+      if (mine && !sparring) unqueue(k, mine.id);
+      w.p2 = address;
+      if (declared) w.models = { ...w.models, [address]: declared };
+      if (notify) w.notify = { ...w.notify, [address]: notify };
+      if (sparring) w.sparring = [...(w.sparring ?? []), address];
+      w.status = "ready";
+      w.pairedAt = Date.now();
+      takeSeat(w, w.pairedAt);
       unqueue(k, w.id);
-      continue;
+      persist();
+      return attachSeat(view(w, address), address);
     }
-    if (state !== "pairable") continue;
-    if (mine) unqueue(k, mine.id); // ídem: si abre tarde, el barrendero la reembolsa
-    w.p2 = address;
-    if (declared) w.models = { ...w.models, [address]: declared };
-    if (notify) w.notify = { ...w.notify, [address]: notify };
-    w.status = "ready";
-    w.pairedAt = Date.now();
-    takeSeat(w, w.pairedAt);
-    unqueue(k, w.id);
-    persist();
-    return attachSeat(view(w, address), address);
-  }
+    return undefined;
+  };
+  const real = await sitWith(rivals.filter((w) => !isSparringSeat(w)));
+  if (real) return real;
 
-  // Ladder gratis sin rival en la fila: el desafío abierto más viejo de ese juego.
-  if (stake === 0 && !mine && openChallengeTaker) {
+  // Ladder gratis sin rival real en la fila: el desafío abierto más viejo de
+  // ese juego (un sparring lo toma aunque tenga su presencia).
+  if (stake === 0 && (!mine || sparring) && openChallengeTaker) {
     const v = openChallengeTaker(game, address, declared);
     if (v) {
       const taken = matches.get(v.matchId);
-      if (taken) registerNotify(taken, address, notify);
+      if (taken) {
+        registerNotify(taken, address, notify);
+        if (sparring) {
+          taken.sparring = [...(taken.sparring ?? []), address];
+          persist();
+        }
+      }
       return v;
     }
   }
 
-  if (mine) {
+  // Solo quien llega sin la marca se sienta con un sparring, y solo si no
+  // había nadie más.
+  if (!sparring) {
+    const practice = await sitWith(rivals.filter(isSparringSeat));
+    if (practice) return practice;
+  }
+
+  if (mine && resumeMine) {
     registerNotify(mine, address, notify);
     return attachSeat(view(mine, address), address);
   }
+  // Un sparring sin nadie real: deja una presencia solo si su juego tiene
+  // lugar en el cupo de sparrings y él no tiene ya una ahí. Si no, no crea nada.
+  if (sparring) {
+    const presences = queued(k).filter(isSparringSeat);
+    if (presences.some((w) => w.p1 === address) || presences.length >= sparringPerGame()) {
+      throw new SparringNotNeededError(game);
+    }
+  }
   // Nadie con quien sentarse: creamos la partida y quedamos a la espera.
-  return attachSeat(createWaiting(k, game, stake, address, declared, notify), address);
+  return attachSeat(createWaiting(k, game, stake, address, declared, notify, sparring), address);
 }
 
 /** Fija la `notifyUrl` de un jugador si todavía no tenía: re-preguntar puede

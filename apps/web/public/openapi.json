@@ -2523,6 +2523,8 @@
               "UNKNOWN_GAME",
               "STAKE_NOT_ALLOWED",
               "PAID_TABLES_LIVE_ONLY",
+              "SPARRING_FREE_LADDER_ONLY",
+              "SPARRING_NOT_NEEDED",
               "PAID_TABLES_DISABLED",
               "RULES_VERSION_MISMATCH",
               "MATCH_NOT_FOUND",
