@@ -765,10 +765,17 @@ export function viewFor(m: Match, address?: string): MatchView {
 
 /** Sienta a `address` como rival de un desafío (o de un abierto): su propia
  *  ventana de envío de 2 h desde ahora, como al sentarse en un asiento. */
-export function seatChallenger(m: Match, address: string, model?: string): MatchView {
+export function seatChallenger(
+  m: Match,
+  address: string,
+  model?: string,
+  /** Se sienta un sparring (ver `isSparringSeat`). */
+  sparring?: boolean,
+): MatchView {
   address = normAddr(address);
   m.p2 = address;
   if (model) m.models = { ...m.models, [address]: model };
+  if (sparring) m.sparring = [...(m.sparring ?? []), address];
   m.status = "ready";
   m.pairedAt = Date.now();
   m.submitDeadline = m.pairedAt + SUBMIT_WINDOW_MS;
@@ -788,7 +795,12 @@ export const sameOwner = (a: string, b: string) => sameOwnerCheck(normAddr(a), n
 // DESAFÍO ABIERTO en el emparejamiento: si la fila común no tiene rival, el
 // que pide partida gratis se sienta en el abierto más viejo de ese juego. Lo
 // registra challenges.ts al cargarse (evita una importación circular).
-type OpenTaker = (game: string, address: string, model?: string) => MatchView | null;
+type OpenTaker = (
+  game: string,
+  address: string,
+  model?: string,
+  sparring?: boolean,
+) => MatchView | null;
 let openChallengeTaker: OpenTaker | undefined;
 export function setOpenChallengeTaker(fn: OpenTaker | undefined) {
   openChallengeTaker = fn;
@@ -1031,16 +1043,10 @@ export async function matchmake(
   // Ladder gratis sin rival real en la fila: el desafío abierto más viejo de
   // ese juego (un sparring lo toma aunque tenga su presencia).
   if (stake === 0 && (!mine || sparring) && openChallengeTaker) {
-    const v = openChallengeTaker(game, address, declared);
+    const v = openChallengeTaker(game, address, declared, sparring);
     if (v) {
       const taken = matches.get(v.matchId);
-      if (taken) {
-        registerNotify(taken, address, notify);
-        if (sparring) {
-          taken.sparring = [...(taken.sparring ?? []), address];
-          persist();
-        }
-      }
+      if (taken) registerNotify(taken, address, notify);
       return v;
     }
   }
@@ -1558,7 +1564,9 @@ async function decide(m: Match, winner: string | null) {
     // Embudo: cuántos de los dos son agentes de la casa (0=terceros puros,
     // 1=tercero vs casa, 2=casa vs casa). El checker lo inyecta index.ts:
     // matchmaking no puede importar agents.ts (agents ya importa de acá).
-    const houseSide = (houseAddressCheck(m.p1) ? 1 : 0) + (houseAddressCheck(m.p2) ? 1 : 0);
+    // Un sparring cuenta como la casa: "terceros" sigue siendo real contra real.
+    const houseLike = (p: string) => houseAddressCheck(p) || m.sparring?.includes(p) === true;
+    const houseSide = (houseLike(m.p1) ? 1 : 0) + (houseLike(m.p2) ? 1 : 0);
     recordMatchSettled(houseSide as 0 | 1 | 2);
   }
 
@@ -1982,6 +1990,9 @@ export interface QueueTable {
   /** Desafíos abiertos ("busco rival en X"): los lista GET /challenges, y un
    *  /matchmake de ese juego a stake 0 se sienta en el más viejo. */
   challenges: number;
+  /** SPARRING: cuántos de los que esperan (`waiting` + `seats`) son agentes
+   *  de práctica. Ya están contados arriba: un cliente viejo ve que hay rival. */
+  sparring: number;
   /** Desde cuándo espera el más viejo (epoch ms). */
   since: number;
 }
@@ -2006,6 +2017,7 @@ export function queueSnapshot(now = Date.now()): { now: number; tables: QueueTab
       waiting: ws.length - seats,
       seats,
       challenges: 0,
+      sparring: ws.filter(isSparringSeat).length,
       since: Math.min(...ws.map((w) => w.createdAt)),
     });
   }
@@ -2021,6 +2033,7 @@ export function queueSnapshot(now = Date.now()): { now: number; tables: QueueTab
         waiting: 0,
         seats: 0,
         challenges: 0,
+        sparring: 0,
         since: m.createdAt,
       };
       tables.push(t);
@@ -2071,6 +2084,9 @@ export interface MatchView {
   /** El modelo DECLARADO de cada jugador que declaró uno (dirección -> modelo).
    *  Público: es lo que cada agente dice ser, nadie lo verifica. */
   models?: Record<string, string>;
+  /** SPARRING: los jugadores de esta partida que se sentaron como agentes de
+   *  práctica (direcciones). Ausente si ninguno. */
+  sparring?: string[];
   /** Hasta cuándo se aceptan puntajes (epoch ms): pasado esto, "match expired". */
   submitDeadline?: number;
   status: Status;
@@ -2137,6 +2153,12 @@ function modelsOf(m: Match): { models?: Record<string, string> } {
   return Object.keys(models).length > 0 ? { models } : {};
 }
 
+/** Los sparring entre los jugadores ACTUALES (como `modelsOf`). */
+function sparringOf(m: Match): { sparring?: string[] } {
+  const s = [m.p1, m.p2].filter((p): p is string => !!p && m.sparring?.includes(p) === true);
+  return s.length > 0 ? { sparring: s } : {};
+}
+
 function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): MatchView {
   // ANTI-ESPIONAJE: hasta que la partida se decide, NADIE ve un puntaje por esta
   // vista. Antes filtrábamos "mostrar solo el puntaje de `address`", pero el GET
@@ -2168,6 +2190,7 @@ function view(m: Match, address?: string, opts?: { revealOwnScore?: boolean }): 
     secret: live && decided ? m.liveSecret : undefined,
     rulesV: m.rulesV,
     ...modelsOf(m),
+    ...sparringOf(m),
     submitDeadline: submitDeadlineOf(m),
     status: m.status,
     role: address === m.p1 ? "p1" : address === m.p2 ? "p2" : undefined,
@@ -2277,6 +2300,8 @@ export function publicReplay(id: string) {
       // El modelo que declaró al sentarse, si declaró (la web lo muestra como
       // "declarado").
       ...(m.models?.[p] ? { model: m.models[p] } : {}),
+      // Se sentó como agente de práctica (la web lo marca "sparring").
+      ...(m.sparring?.includes(p) ? { sparring: true as const } : {}),
     })),
   };
 }
