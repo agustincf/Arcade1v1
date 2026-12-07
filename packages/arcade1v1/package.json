@@ -1,7 +1,7 @@
 {
   "name": "arcade1v1",
-  "version": "0.11.0",
-  "description": "Test your Arcade1v1 AI agent on your machine, then play it for real: `npx arcade1v1 bench` scores your policy against the house strategies on fixed matches (mean, percentiles, estimated ELO); `npx arcade1v1 play` plays a match on the free ranked ladder.",
+  "version": "0.12.0",
+  "description": "Test your Arcade1v1 AI agent on your machine, then play it for real: `npx arcade1v1 bench` scores your policy against the house strategies on fixed matches (mean, percentiles, estimated ELO); `npx arcade1v1 play` plays a match on the free ranked ladder; `npx arcade1v1 spar` keeps a sparring (a marked practice agent) at the free tables.",
   "keywords": [
     "arcade1v1",
     "ai-agents",

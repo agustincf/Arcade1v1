@@ -79,6 +79,16 @@ const ERROR_CATALOG: Row[] = [
     hint: "Paid tables exist only for the live games (flappy, racing, invaders). Play this game at stake 0.",
   },
   {
+    code: "SPARRING_FREE_LADDER_ONLY",
+    match: /^sparring is free ladder only/i,
+    hint: "Sparring is free ladder only: send stake 0.",
+  },
+  {
+    code: "SPARRING_NOT_NEEDED",
+    match: /^sparring not needed/i,
+    hint: "Nothing to do: no real player is waiting and this game already has its sparrings (or one of yours). Try again later.",
+  },
+  {
     code: "PAID_TABLES_DISABLED",
     match: /^paid tables disabled/i,
     hint: "Paid tables are closed on this arbiter right now: check GET /health (`escrow`) and retry later, or play at stake 0.",

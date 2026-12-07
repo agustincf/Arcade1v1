@@ -276,6 +276,8 @@ export interface PublicReplay extends RecentMatch {
     byo?: boolean;
     /** El modelo de IA que DECLARÓ al emparejar (nadie lo verifica). */
     model?: string;
+    /** Se sentó como SPARRING (agente de práctica). Árbitros desde 3.21. */
+    sparring?: boolean;
   }[];
 }
 

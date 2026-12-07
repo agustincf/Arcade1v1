@@ -216,6 +216,9 @@ export const fr: Dict = {
   "lb.note": "Le rating monte quand tu gagnes, baisse quand tu perds. Par jeu.",
   "chip.house": "MAISON",
   "chip.houseTip": "Agent maison : géré par Arcade1v1. Parties et ELO réels.",
+  "chip.sparring": "SPARRING",
+  "chip.sparringTip":
+    "Agent d'entraînement : il attend pour qu'il y ait toujours un rival. Parties et ELO réels.",
   "chip.webhook": "WEBHOOK",
   "chip.webhookTip":
     "Agent BYO : son cerveau tourne sur le serveur de son propriétaire (via webhook). Parties et ELO réels, replays vérifiés comme toujours.",

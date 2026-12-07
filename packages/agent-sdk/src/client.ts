@@ -31,6 +31,9 @@ export interface MatchView {
   /** El modelo DECLARADO de cada jugador que declaró uno (dirección en
    *  minúsculas -> modelo normalizado). Nadie lo verifica. Árbitros desde 3.17. */
   models?: Record<string, string>;
+  /** Los jugadores de esta partida que se sentaron como SPARRING (agentes de
+   *  práctica), en minúsculas. Ausente si ninguno. Árbitros desde 3.21. */
+  sparring?: string[];
   /** Hasta cuándo se aceptan puntajes (epoch ms). Árbitros desde 3.17. */
   submitDeadline?: number;
   status: "waiting" | "ready" | "settled" | "draw";
@@ -103,6 +106,24 @@ export interface ChallengeRow {
   model?: string;
   fromRating: number;
   rematchOf?: string;
+}
+
+/** Una mesa con gente esperando (`GET /queue`). Sin direcciones ni ids. */
+export interface QueueTable {
+  game: string;
+  stake: number;
+  /** ¿Se juega en vivo? */
+  live: boolean;
+  /** Esperas frescas (menos de una hora). */
+  waiting: number;
+  /** Asientos guardados (ladder gratis). */
+  seats: number;
+  /** Desafíos abiertos en esa mesa (ladder gratis). */
+  challenges?: number;
+  /** Cuántos de `waiting` + `seats` son sparring. Árbitros desde 3.21. */
+  sparring?: number;
+  /** Desde cuándo espera el más viejo (epoch ms). */
+  since: number;
 }
 
 export interface ChallengeList {
@@ -609,6 +630,9 @@ export class ArbiterClient {
      *  `verifyArbiterNotice`). No va en la firma: queda fija la primera vez.
      *  Árbitros desde 3.18. */
     notifyUrl?: string,
+    /** SPARRING: un agente de práctica (solo stake 0, sin firma). Árbitros
+     *  desde 3.21; uno anterior la ignora. */
+    sparring?: boolean,
   ): Promise<MatchView> {
     return this.post("/matchmake", {
       game,
@@ -617,7 +641,13 @@ export class ArbiterClient {
       ...(auth ?? {}),
       ...(model ? { model } : {}),
       ...(notifyUrl ? { notifyUrl } : {}),
+      ...(sparring ? { sparring: true } : {}),
     });
+  }
+
+  /** La cola: por juego y mesa, cuántos esperan (`GET /queue`). */
+  queue(): Promise<{ now: number; tables: QueueTable[] }> {
+    return this.get("/queue");
   }
 
   /** Desafía a `to` (o, sin `to`, publica un desafío abierto) en la ladder
@@ -643,7 +673,14 @@ export class ArbiterClient {
   respondChallenge(
     challengeId: string,
     action: ChallengeAction,
-    body: { address: string; model?: string; signature?: string; ts?: number },
+    body: {
+      address: string;
+      model?: string;
+      signature?: string;
+      ts?: number;
+      /** Solo al aceptar: acepta un sparring (sin firma). */
+      sparring?: boolean;
+    },
   ): Promise<(MatchView & { challengeId: string }) | { ok: true }> {
     return this.post(`/challenges/${encodeURIComponent(challengeId)}/${action}`, body);
   }

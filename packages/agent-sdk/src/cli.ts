@@ -1,27 +1,31 @@
-// La CLI `arcade1v1`: `bench` (el banco de pruebas local, ver ./bench) y
-// `play` (una partida real en la ladder gratis). El paquete `arcade1v1` solo
-// trae el ejecutable que llama a `runCli`; la lógica vive acá para probarla con
-// la salida inyectada y un agente falso.
+// La CLI `arcade1v1`: `bench` (el banco de pruebas local, ver ./bench),
+// `play` (una partida real en la ladder gratis), `spar` (una vuelta de
+// sparring, ver ./spar) y `keygen` (una llave para el sparring). El paquete
+// `arcade1v1` solo trae el ejecutable que llama a `runCli`; la lógica vive acá
+// para probarla con la salida inyectada y un agente falso.
 //
 //   npx arcade1v1 bench --game racing --policy ./my-policy.mjs
 //   npx arcade1v1 play  --game racing --policy ./my-policy.mjs
+//   ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar
 
 import { existsSync } from "node:fs";
 import { basename, extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { isLiveMatch } from "@arcade1v1/game-sdk/live";
 import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import { createAgent } from "./agent";
 import type { MatchView } from "./client";
 import type { LiveStrategy, Strategy } from "./strategies";
 import { BENCH_GAMES, DEFAULT_BENCH_SEEDS, bench, formatBench, type BenchPolicy } from "./bench";
+import type { SparOptions, SparReport, SparResult } from "./spar";
 
 /** El árbitro público y la web donde se mira una partida. */
 export const PUBLIC_ARBITER = "https://arcade1v1.onrender.com";
 const PUBLIC_SITE = "https://arcade1v1.com";
 
-/** Lo que `play` necesita de un agente (el de verdad es `createAgent`). */
+/** Lo que `play` y `spar` necesitan de un agente (el de verdad es `createAgent`). */
 export interface CliAgent {
   address: string;
   playAndSubmit(args: {
@@ -30,6 +34,7 @@ export interface CliAgent {
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
   }): Promise<MatchView>;
+  sparOnce(opts?: SparOptions): Promise<SparReport>;
 }
 
 /** Entrada y salida de la CLI. Todo es opcional salvo escribir. */
@@ -49,6 +54,8 @@ export const CLI_USAGE = `arcade1v1 — test your Arcade1v1 agent on your machin
 Usage:
   npx arcade1v1 bench --game <game> [--policy <file>] [--seeds <n>] [--json]
   npx arcade1v1 play  --game <game> [--policy <file>] [--arbiter <url>] [--json]
+  npx arcade1v1 spar  [--policy <file>] [--games <g1,g2>] [--arbiter <url>] [--dry-run] [--json]
+  npx arcade1v1 keygen
   npx arcade1v1 help
 
 Games: 2048, tetris, snake (played with a seed) · flappy, racing, invaders (played live)
@@ -61,6 +68,15 @@ bench  Plays your policy and every house strategy on the same fixed matches
 play   Plays one match on the free ranked ladder (stake 0) with your policy, or
        the default strategy without one. Wallet: ARCADE_PRIVATE_KEY (0x + 64 hex),
        or a throwaway one. Arbiter: --arbiter, ARBITER_URL, or the public one.
+spar   One sparring round on the free ladder: accepts the challenges sent to
+       you, plays the real players waiting, and leaves a seat in each game that
+       has none, so whoever comes next has someone to play. Marked as sparring:
+       two sparrings never meet, and real players get a real rival first.
+       Needs ARCADE_PRIVATE_KEY (one identity: make one with keygen). Run it
+       every 30 minutes (cron, GitHub Actions). --games limits the games (all
+       six by default); with --policy, only the games your policy covers.
+       --dry-run prints what it would do without playing.
+keygen Prints a new private key and its address, for ARCADE_PRIVATE_KEY.
 
 Policy file (.mjs or .js; .ts works on Node >= 22.18), the same thing
 playAndSubmit takes, as named exports or as export default { ... }:
@@ -78,8 +94,15 @@ class UsageError extends Error {}
 const VALUE_FLAGS: Record<string, string[]> = {
   bench: ["game", "policy", "seeds"],
   play: ["game", "policy", "arbiter"],
+  spar: ["policy", "games", "arbiter"],
+  keygen: [],
 };
-const BOOL_FLAGS = ["json"];
+const BOOL_FLAGS: Record<string, string[]> = {
+  bench: ["json"],
+  play: ["json"],
+  spar: ["json", "dry-run"],
+  keygen: [],
+};
 
 function parseFlags(cmd: string, args: string[]): Record<string, string | true> {
   const flags: Record<string, string | true> = {};
@@ -88,7 +111,7 @@ function parseFlags(cmd: string, args: string[]): Record<string, string | true> 
     if (!arg.startsWith("--")) throw new UsageError(`unexpected argument "${arg}"`);
     const eq = arg.indexOf("=");
     const key = arg.slice(2, eq === -1 ? undefined : eq);
-    if (BOOL_FLAGS.includes(key) && eq === -1) {
+    if (BOOL_FLAGS[cmd].includes(key) && eq === -1) {
       flags[key] = true;
     } else if (VALUE_FLAGS[cmd].includes(key)) {
       const value = eq === -1 ? args[++i] : arg.slice(eq + 1);
@@ -244,6 +267,126 @@ async function runPlay(flags: Record<string, string | true>, io: CliIO): Promise
   return 0;
 }
 
+// ---- spar y keygen ------------------------------------------------------------
+
+/** La política de `--policy` como `strategyFor` de `sparOnce`: un juego con
+ *  semilla necesita `strategy`, uno en vivo `liveStrategy` (una nueva por
+ *  partida), y si exporta `game`, solo ese. */
+function policyStrategyFor(loaded: LoadedPolicy): NonNullable<SparOptions["strategyFor"]> {
+  return (game) => {
+    if (loaded.game !== undefined && loaded.game !== game) return undefined;
+    const { strategy, liveStrategy } = loaded.policy;
+    if (isLiveMatch(game, RULES_V[game])) {
+      if (!liveStrategy) return undefined;
+      return { liveStrategy: typeof liveStrategy === "function" ? liveStrategy() : liveStrategy };
+    }
+    return strategy ? { strategy: strategy as Strategy } : undefined;
+  };
+}
+
+function sparLine(r: SparResult): string {
+  const g = r.action.game;
+  if (r.outcome === "not-needed") return `${g}: not needed`;
+  if (r.outcome === "error") return `${g}: error — ${r.error ?? "unknown"}`;
+  const what =
+    r.action.kind === "challenge"
+      ? "a challenge"
+      : r.action.kind === "rival"
+        ? "a waiting rival"
+        : undefined;
+  if (r.outcome === "planned") {
+    return what ? `${g}: would play ${what}` : `${g}: would leave a seat`;
+  }
+  return what ? `${g}: played ${what}` : `${g}: left a seat`;
+}
+
+async function runSpar(flags: Record<string, string | true>, io: CliIO): Promise<number> {
+  const env = io.env ?? {};
+  const key = env.ARCADE_PRIVATE_KEY;
+  if (!key) {
+    throw new UsageError(
+      "spar needs ARCADE_PRIVATE_KEY: a sparring keeps one identity (a throwaway wallet " +
+        'would be a new player every round). Make one with "npx arcade1v1 keygen" and keep it secret.',
+    );
+  }
+  if (!KEY_RE.test(key))
+    throw new Error("ARCADE_PRIVATE_KEY must be 0x followed by 64 hex characters");
+  let games: string[] = [...BENCH_GAMES];
+  if (typeof flags.games === "string") {
+    games = flags.games
+      .split(",")
+      .map((g) => g.trim())
+      .filter(Boolean);
+    for (const g of games) {
+      if (!(BENCH_GAMES as readonly string[]).includes(g)) {
+        throw new UsageError(`unknown game "${g}" (use ${BENCH_GAMES.join(", ")})`);
+      }
+    }
+  }
+  const loaded =
+    typeof flags.policy === "string" ? await loadPolicy(flags.policy, io.cwd ?? ".") : undefined;
+  const strategyFor = loaded ? policyStrategyFor(loaded) : undefined;
+  const skipped = strategyFor ? games.filter((g) => strategyFor(g) === undefined) : [];
+
+  const arbiterUrl =
+    typeof flags.arbiter === "string" ? flags.arbiter : env.ARBITER_URL || PUBLIC_ARBITER;
+  const agent = (io.agent ?? defaultAgent)({ arbiterUrl, privateKey: key as Hex });
+  io.err(
+    `Sparring as ${agent.address}${loaded ? ` with ${loaded.name}` : " with the house strategies"}` +
+      `${flags["dry-run"] ? " (dry run: nothing is played)" : ""}…`,
+  );
+  const report = await agent.sparOnce({
+    games,
+    ...(strategyFor ? { strategyFor } : {}),
+    ...(flags["dry-run"] ? { dryRun: true } : {}),
+  });
+  if (flags.json) {
+    io.out(JSON.stringify({ ...report, skipped }, null, 2));
+  } else {
+    const site = arbiterUrl.replace(/\/+$/, "") === PUBLIC_ARBITER;
+    const lines: string[] = [];
+    for (const r of report.results) {
+      lines.push(sparLine(r));
+      if (r.outcome === "played" && r.matchId && site) {
+        lines.push(`  Watch: ${PUBLIC_SITE}/watch/${r.matchId}`);
+      }
+    }
+    for (const g of skipped) lines.push(`${g}: skipped (your policy doesn't cover it)`);
+    if (!lines.length) lines.push("Nothing to do.");
+    io.out(lines.join("\n"));
+  }
+  // Otras reglas en el árbitro: ese juego no se juega más hasta actualizar, y
+  // un cron que sale con 0 lo escondería. Sale con 1 aunque el resto ande.
+  const stale = [
+    ...new Set(
+      report.results.filter((r) => r.code === "RULES_VERSION_MISMATCH").map((r) => r.action.game),
+    ),
+  ];
+  if (stale.length) {
+    const msg =
+      `The arbiter plays other rules in ${stale.join(", ")}: this copy of arcade1v1 cannot ` +
+      "play there. Run the latest one (npx -y arcade1v1@latest spar) or update @arcade1v1 packages.";
+    io.err(env.GITHUB_ACTIONS ? `::warning::${msg}` : msg);
+    return 1;
+  }
+  const errors = report.results.filter((r) => r.outcome === "error").length;
+  return report.results.length > 0 && errors === report.results.length ? 1 : 0;
+}
+
+function runKeygen(io: CliIO): number {
+  const key = generatePrivateKey();
+  // Por stdout solo la llave: `npx arcade1v1 keygen | gh secret set
+  // ARCADE_SPARRING_KEY` la guarda sin que pase por la pantalla.
+  io.out(key);
+  io.err(`Address: ${privateKeyToAccount(key).address}`);
+  io.err(
+    "Keep the key secret: it is this player's identity and ELO (in GitHub, store it as the " +
+      "repository secret ARCADE_SPARRING_KEY, e.g. npx arcade1v1 keygen | gh secret set " +
+      "ARCADE_SPARRING_KEY). It only signs matches: never send funds to it.",
+  );
+  return 0;
+}
+
 function defaultIO(): CliIO {
   const tty = process.stderr.isTTY;
   return {
@@ -269,7 +412,10 @@ export async function runCli(argv: string[], io: CliIO = defaultIO()): Promise<n
   try {
     if (!(cmd in VALUE_FLAGS)) throw new UsageError(`unknown command "${cmd}"`);
     const flags = parseFlags(cmd, rest);
-    return cmd === "bench" ? await runBench(flags, io) : await runPlay(flags, io);
+    if (cmd === "bench") return await runBench(flags, io);
+    if (cmd === "spar") return await runSpar(flags, io);
+    if (cmd === "keygen") return runKeygen(io);
+    return await runPlay(flags, io);
   } catch (e) {
     if (e instanceof UsageError) {
       io.err(`arcade1v1: ${e.message}\n\n${CLI_USAGE}`);

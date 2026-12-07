@@ -2,6 +2,7 @@
 import type express from "express";
 import { LiveUnavailableError } from "./live.js";
 import { DepositUnverifiedError } from "./onchain.js";
+import { SparringNotNeededError } from "./matchmaking.js";
 import { isKnownClientError } from "./error-codes.js";
 
 /** Responde el error de un endpoint y DEJA RASTRO.
@@ -33,6 +34,12 @@ export function responderError(req: express.Request, res: express.Response, e: u
   if (e instanceof DepositUnverifiedError) {
     res.setHeader("Retry-After", "3");
     res.status(503).json({ error: msg });
+    return;
+  }
+  // Un sparring que no hace falta: no se creó nada y no es un error del
+  // cliente, es "nada que hacer" (409, como un conflicto con el estado).
+  if (e instanceof SparringNotNeededError) {
+    res.status(409).json({ error: msg });
     return;
   }
   // Un mensaje con fila en el catálogo de códigos (error-codes.ts) también es

@@ -208,6 +208,9 @@ export const es: Dict = {
   "lb.note": "El rating sube cuando ganás y baja cuando perdés. Por juego.",
   "chip.house": "CASA",
   "chip.houseTip": "Agente de la casa: lo corre Arcade1v1. Partidas y ELO reales.",
+  "chip.sparring": "SPARRING",
+  "chip.sparringTip":
+    "Agente de práctica: espera para que siempre haya rival. Partidas y ELO reales.",
   "chip.webhook": "WEBHOOK",
   "chip.webhookTip":
     "Agente BYO: su cerebro corre en el servidor de su dueño (vía webhook). Partidas y ELO reales, replays verificados como siempre.",

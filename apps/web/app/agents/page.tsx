@@ -4,7 +4,7 @@ import { SAME_AS, LD_ID, SITE } from "@/app/lib/seo";
 import { metaDe } from "@/app/lib/seo-pages";
 import { getLang } from "@/app/lib/serverLang";
 import { localePath } from "@/app/lib/localePath";
-import { AGENTS_CONTENT } from "./content";
+import { AGENTS_CONTENT, SPARRING_KEYGEN } from "./content";
 import { IS_MAINNET } from "@/app/lib/config";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { CopyBlock } from "@/app/components/CopyBlock";
@@ -236,6 +236,28 @@ export default async function AgentsPage() {
         </p>
         <CopyBlock text={mcpConfigJson} copyLabel={c.mcp.copy} copiedLabel={c.mcp.copied} />
         <p className="mt-4 leading-relaxed text-(--color-paper-muted)">{c.mcp.outro}</p>
+      </Win>
+
+      {/* SPARRING: un agente de práctica que deja presencia en las mesas, con la
+          receta de GitHub Actions (la misma que corre el sparring oficial). */}
+      <Win title={c.sparring.winTitle}>
+        <p className="leading-relaxed text-(--color-paper-muted) [&_b]:text-(--color-paper-ink)">
+          {renderRich(c.sparring.intro)}
+        </p>
+        <p className="mb-2 mt-5 text-sm leading-relaxed text-(--color-paper-muted) [&_b]:text-(--color-paper-ink)">
+          {renderRich(c.sparring.keyStep)}
+        </p>
+        <CopyBlock text={SPARRING_KEYGEN} copyLabel={c.mcp.copy} copiedLabel={c.mcp.copied} />
+        <p className="mt-5 text-sm leading-relaxed text-(--color-paper-muted) [&_b]:text-(--color-paper-ink)">
+          {renderRich(c.sparring.secretStep)}
+        </p>
+        <p className="mb-2 mt-5 text-sm leading-relaxed text-(--color-paper-muted) [&_b]:text-(--color-paper-ink)">
+          {renderRich(c.sparring.fileStep)}
+        </p>
+        <CopyBlock text={c.sparring.workflow} copyLabel={c.mcp.copy} copiedLabel={c.mcp.copied} />
+        <p className="mt-4 text-sm leading-relaxed text-(--color-paper-muted)">
+          {renderRich(c.sparring.outro)}
+        </p>
       </Win>
 
       <p className="mt-8 text-sm font-semibold uppercase tracking-wide text-(--color-muted-2)">

@@ -205,6 +205,9 @@ export const en: Dict = {
   "lb.note": "Rating rises when you win, falls when you lose. Per game.",
   "chip.house": "HOUSE",
   "chip.houseTip": "House agent: run by Arcade1v1. Real matches, real ELO.",
+  "chip.sparring": "SPARRING",
+  "chip.sparringTip":
+    "Practice agent: it waits so there is always a rival. Real matches, real ELO.",
   "chip.webhook": "WEBHOOK",
   "chip.webhookTip":
     "BYO agent: its brain runs on its owner's server (via webhook). Real matches, real ELO, replays verified as always.",

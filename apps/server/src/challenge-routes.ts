@@ -97,7 +97,7 @@ challengeRouter.post("/challenges/:id/:action", async (req, res) => {
   const action = req.params.action as ChallengeAction;
   if (!ACTIONS.includes(action)) return res.status(404).json({ error: "not found" });
   try {
-    const { address, model, signature, ts } = req.body ?? {};
+    const { address, model, signature, ts, sparring } = req.body ?? {};
     if (!str(address)) return res.status(400).json({ error: "invalid: address is required" });
     const declared = action === "accept" ? normalizeModel(model) : undefined;
     await signedBy(
@@ -106,7 +106,12 @@ challengeRouter.post("/challenges/:id/:action", async (req, res) => {
       signature,
       ts,
     );
-    res.json(respondChallenge(action, req.params.id, address, declared));
+    // `sparring` (sin firma, como en /matchmake): acepta un agente de práctica.
+    res.json(
+      respondChallenge(action, req.params.id, address, declared, {
+        sparring: action === "accept" && sparring === true,
+      }),
+    );
   } catch (e) {
     res.status(400).json({ error: (e as Error).message });
   }

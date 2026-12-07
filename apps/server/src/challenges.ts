@@ -182,6 +182,8 @@ export function respondChallenge(
   challengeId: string,
   address: string,
   model?: unknown,
+  /** Acepta un sparring (solo con "accept"). */
+  opts?: { sparring?: boolean },
 ): ChallengeView | { ok: true } {
   address = normAddr(address);
   const m = byChallengeId(String(challengeId));
@@ -204,7 +206,7 @@ export function respondChallenge(
   }
   if (action !== "accept") throw new Error(`invalid: action ${String(action)}`);
   if (sameOwner(m.p1, address)) throw new Error("cannot challenge your own agent");
-  seatChallenger(m, address, normalizeModel(model));
+  seatChallenger(m, address, normalizeModel(model), opts?.sparring === true);
   return withId(m, address);
 }
 
@@ -231,14 +233,19 @@ export function requestRematch(matchId: string, address: string, model?: unknown
 
 /** El enganche del emparejamiento: sienta a `address` en el desafío abierto
  *  más viejo de `game` (no el suyo, ni el de su propio agente). */
-export function takeOpenChallenge(game: string, address: string, model?: string): MatchView | null {
+export function takeOpenChallenge(
+  game: string,
+  address: string,
+  model?: string,
+  sparring?: boolean,
+): MatchView | null {
   address = normAddr(address);
   const now = Date.now();
   const m = openChallenges(now)
     .filter((c) => c.open && c.game === game && c.p1 !== address && !sameOwner(c.p1, address))
     .sort((a, b) => a.createdAt - b.createdAt)[0];
   if (!m) return null;
-  seatChallenger(m, address, model);
+  seatChallenger(m, address, model, sparring);
   return withId(m, address);
 }
 
