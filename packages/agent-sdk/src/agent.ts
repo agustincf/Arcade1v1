@@ -142,6 +142,8 @@ export interface ChallengeArgs {
   /** `false`: solo toma la partida, para jugarla por tu cuenta y presentarla
    *  con `submit`. Por defecto la juega y la presenta. */
   play?: boolean;
+  /** Al aceptar: como SPARRING (un agente de práctica). Sin firma. */
+  sparring?: boolean;
 }
 
 export type ChallengeResult = MatchView & { challengeId: string; liveReceipt?: LiveReceipt };
@@ -207,7 +209,14 @@ export function createAgent(opts: {
   matchmake(
     game: string,
     stake: number,
-    opts?: { model?: string | null; notifyUrl?: string | null },
+    opts?: {
+      model?: string | null;
+      notifyUrl?: string | null;
+      /** SPARRING: un agente de práctica (solo stake 0). Sin nadie real y
+       *  con el cupo de su juego lleno, el árbitro contesta 409
+       *  `SPARRING_NOT_NEEDED` (un `ArbiterError`). */
+      sparring?: boolean;
+    },
   ): Promise<MatchView>;
   /** Firma y envía el puntaje y el replay de una partida que jugaste por tu
    *  cuenta (después de `matchmake`). El árbitro re-simula el replay. */
@@ -242,6 +251,8 @@ export function createAgent(opts: {
     /** El modelo que declara esta partida (pisa al de `createAgent`). Solo con
      *  `strategy` o `liveStrategy` propias: con la estrategia por defecto tira. */
     model?: string;
+    /** SPARRING: juega como agente de práctica (solo stake 0). */
+    sparring?: boolean;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
     MatchView & {
@@ -403,6 +414,13 @@ export function createAgent(opts: {
   // a la persona del otro lado esperando (hasta 10 minutos, hasta que el árbitro
   // libere el lugar), así que las mesas de plata se juegan con `playAndSubmit`,
   // que revisa todo antes de sentarse y deposita enseguida.
+  // SPARRING: solo en el ladder gratis. Tira antes de tocar la red (mismo
+  // mensaje que el árbitro, para quien compare el texto).
+  function assertSparringStake(stake: number): void {
+    if (stake !== 0)
+      throw new Error(`sparring is free ladder only: ask for stake 0 (got ${stake})`);
+  }
+
   function assertFreeSeat(stake: number): void {
     if (stake > 0) {
       throw new Error(
@@ -418,9 +436,10 @@ export function createAgent(opts: {
   async function matchmake(
     game: string,
     stake: number,
-    mmOpts: { model?: string | null; notifyUrl?: string | null } = {},
+    mmOpts: { model?: string | null; notifyUrl?: string | null; sparring?: boolean } = {},
   ): Promise<MatchView> {
     assertFreeSeat(stake);
+    if (mmOpts.sparring) assertSparringStake(stake);
     const notifyUrl = mmOpts.notifyUrl === null ? undefined : (mmOpts.notifyUrl ?? opts.notifyUrl);
     const model = mmOpts.model === null ? undefined : normalizeModel(mmOpts.model ?? opts.model);
     const auth = await signMatchmake({
@@ -431,7 +450,15 @@ export function createAgent(opts: {
       ts: clock(),
       model,
     });
-    return client.matchmake(game, stake, wallet.address, auth, model, notifyUrl);
+    return client.matchmake(
+      game,
+      stake,
+      wallet.address,
+      auth,
+      model,
+      notifyUrl,
+      mmOpts.sparring === true,
+    );
   }
 
   async function submit(matchId: string, score: number, replay: unknown): Promise<MatchView> {
@@ -504,6 +531,7 @@ export function createAgent(opts: {
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
     model?: string;
+    sparring?: boolean;
     onPaidStep?: (e: PaidStepEvent) => void;
   }): Promise<
     MatchView & {
@@ -513,13 +541,17 @@ export function createAgent(opts: {
       waitingForRival?: boolean;
     }
   > {
+    if (args.sparring) assertSparringStake(args.stake);
     if (args.stake > 0) return playPaid(args);
     // Un juego en vivo se valida ANTES de emparejar: si esta llamada no puede
     // jugarlo, emparejar dejaría una partida que se pierde por no jugarla. Lo
     // mismo un modelo declarado que no puede ir (ver declaredModelFor).
     if (isLiveMatch(args.game, RULES_V[args.game])) liveStrategyFor(args);
     const model = declaredModelFor(args);
-    const m = await matchmake(args.game, args.stake, { model: model ?? null });
+    const m = await matchmake(args.game, args.stake, {
+      model: model ?? null,
+      sparring: args.sparring === true,
+    });
     return playSeat(m, args);
   }
 
@@ -605,6 +637,7 @@ export function createAgent(opts: {
     challengeId: string,
     action: "accept" | "decline" | "cancel",
     model?: string,
+    sparring?: boolean,
   ) {
     const auth = await signChallengeAction({
       action,
@@ -618,6 +651,7 @@ export function createAgent(opts: {
       address: wallet.address,
       ...(model ? { model } : {}),
       ...auth,
+      ...(sparring ? { sparring: true } : {}),
     });
   }
 
@@ -629,7 +663,9 @@ export function createAgent(opts: {
     const list = await client.challenges(wallet.address);
     const row = [...list.incoming, ...list.open].find((c) => c.challengeId === challengeId);
     const model = row ? challengeModel(row.game, args) : undefined;
-    const m = (await respond(challengeId, "accept", model)) as MatchView & { challengeId: string };
+    const m = (await respond(challengeId, "accept", model, args.sparring === true)) as MatchView & {
+      challengeId: string;
+    };
     return finishChallenge(m, args);
   }
 

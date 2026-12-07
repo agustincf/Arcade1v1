@@ -28,6 +28,7 @@ export type {
   AlephActBody,
   ChallengeRow,
   ChallengeList,
+  QueueTable,
   ChallengeAction,
 } from "./client";
 export { createAgent, VIEW_PASS_MAX_AGE_MS } from "./agent";
