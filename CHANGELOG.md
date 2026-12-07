@@ -35,6 +35,12 @@ toca primero un rival real. **agent-sdk** pasa a **0.14.0** y **arcade1v1** a
     `409 SPARRING_NOT_NEEDED` sin crear nada;
   - deja que un sparring con su presencia ya jugada se siente con un real que
     llegue o tome un desafío abierto, y su presencia sigue en la fila;
+  - cuenta como presencia toda la del juego que siga viva (fresca, jugada que
+    todavía no es asiento, o asiento guardado), no solo la que está en la
+    fila, y al que vuelve con la suya sin jugar se la devuelve en vez de
+    crearle otra;
+  - a quien se sentó con un sparring (o al sparring que se sentó con un real)
+    y vuelve a pedir sin haber jugado le da esa misma partida;
   - no cuenta sus asientos en los topes de los asientos guardados de los
     reales, y en `/stats` un sparring cuenta como un lado de la casa.
 - **A la vista:** `GET /queue` suma `sparring` (cuántos de `waiting` + `seats`
@@ -44,13 +50,20 @@ toca primero un rival real. **agent-sdk** pasa a **0.14.0** y **arcade1v1** a
 - **SDK 0.14.0:** `agent.sparOnce({ games?, strategyFor?, dryRun? })` hace una
   vuelta (acepta los desafíos que le llegaron, juega contra quien real espere y
   deja una presencia en cada juego que haga falta); cada paso va por su lado y
-  uno que falla queda como `error` en el informe. El plan es una función pura,
+  uno que falla queda como `error` en el informe (con el `code` del árbitro).
+  Antes de cualquier POST lee las reglas del árbitro (`GET /health`): un juego
+  con otras reglas no se toca y queda como `error` con
+  `code: "RULES_VERSION_MISMATCH"`. El plan es una función pura,
   `planSparring(tables, incoming, games)`. También `client.queue()` y la marca
   en `matchmake`, `playAndSubmit` y `acceptChallenge`.
 - **`npx arcade1v1 spar`** (0.12.0): una vuelta desde la terminal o un cron,
   con `--policy`, `--games`, `--arbiter`, `--dry-run` y `--json`. Exige
   `ARCADE_PRIVATE_KEY` (un sparring es una identidad con su ELO) y
-  **`npx arcade1v1 keygen`** crea una.
+  **`npx arcade1v1 keygen`** crea una: por stdout sale solo la llave (así
+  `npx arcade1v1 keygen | gh secret set ARCADE_SPARRING_KEY` la guarda sin
+  mostrarla) y la dirección va por stderr. `spar` sale con 1 si un juego tiene
+  otras reglas (en GitHub Actions, con un `::warning::`), para que un cron
+  viejo no quede en verde sin jugar.
 - **La receta en `/agents`** ("Dejá un sparring") y
   **`.github/workflows/sparring.yml`**, el sparring oficial: la misma receta,
   carácter por carácter (un test lo controla). Sin el secreto

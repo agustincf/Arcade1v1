@@ -463,6 +463,24 @@ export const isSparringSeat = (m: Match) => m.sparring?.includes(m.p1) === true;
 /** Cuántas presencias de sparring caben por juego, entre todos (env). */
 export const sparringPerGame = () => envCount("SPARRING_PER_GAME", 2);
 
+/** Las presencias VIVAS de sparring de un juego (ladder gratis): sin rival y
+ *  con las reglas de hoy, estén en la fila o no. Una jugada que pasó la hora
+ *  sale de la fila (`pruneQueue`) y recién en el próximo barrido se hace
+ *  asiento: en ese hueco tiene que seguir contando, o el mismo sparring dejaría
+ *  una segunda. Una sin jugar cuenta mientras su ventana siga abierta. */
+function sparringPresences(game: string, now = Date.now()): Match[] {
+  const out: Match[] = [];
+  for (const m of matches.values()) {
+    if (m.game !== game || m.stake !== 0 || m.p2 || m.status !== "waiting") continue;
+    if (!isSparringSeat(m) || (m.rulesV ?? 1) !== (RULES_V[m.game] ?? 1)) continue;
+    const alive = isSeat(m)
+      ? now <= m.seatUntil!
+      : m.scores[m.p1] !== undefined || now <= submitDeadlineOf(m);
+    if (alive) out.push(m);
+  }
+  return out;
+}
+
 /** Un sparring pidió partida y no hace falta: no hay nadie real y su juego ya
  *  tiene su cupo de sparrings (o una presencia suya). No se creó nada: para el
  *  cliente es "nada que hacer" (409), no un error. */
@@ -984,6 +1002,28 @@ export async function matchmake(
     }
   }
 
+  // Ladder gratis: el p2 de una partida con un SPARRING (contra uno, o siendo
+  // uno) que vuelve a preguntar sin haber jugado recibe esa misma partida. Con
+  // presencias de sparring en la mesa, un reintento o un doble click lo
+  // sentaría en una segunda partida que, si la abandona, pierde por no jugar.
+  if (stake === 0) {
+    const now = Date.now();
+    for (const m of matches.values()) {
+      if (
+        m.game === game &&
+        m.stake === 0 &&
+        m.p2 === address &&
+        m.status === "ready" &&
+        m.sparring?.length &&
+        m.scores[address] === undefined &&
+        now <= submitDeadlineOf(m)
+      ) {
+        registerNotify(m, address, notify);
+        return attachSeat(view(m, address), address);
+      }
+    }
+  }
+
   // El mismo jugador re-consulta su espera: devolvemos su partida
   // (idempotente). En una mesa de plata, si todavía no abrió en la cadena y
   // otro ya depositó, mejor sentarlo con ese (abajo): la web vuelve a
@@ -994,6 +1034,13 @@ export async function matchmake(
   // Un sparring con su presencia YA jugada no la recibe de vuelta: lo que pide
   // es un rival real (y si no hay, nada). Sin jugar, sí: una vuelta cortada.
   const resumeMine = mine && (!sparring || mine.scores[address] === undefined);
+  // Un sparring retoma su presencia sin jugar aunque haya salido de la fila
+  // (pasó la hora con un intento en vivo a medio jugar, por ejemplo).
+  const ownPresence = sparring ? sparringPresences(game).find((w) => w.p1 === address) : undefined;
+  if (ownPresence && ownPresence.scores[address] === undefined && ownPresence !== mine) {
+    registerNotify(ownPresence, address, notify);
+    return attachSeat(view(ownPresence, address), address);
+  }
   if (mine && resumeMine) {
     const own = await waiterState(mine);
     if (own === "pairable" || own === "gone") {
@@ -1065,8 +1112,7 @@ export async function matchmake(
   // Un sparring sin nadie real: deja una presencia solo si su juego tiene
   // lugar en el cupo de sparrings y él no tiene ya una ahí. Si no, no crea nada.
   if (sparring) {
-    const presences = queued(k).filter(isSparringSeat);
-    if (presences.some((w) => w.p1 === address) || presences.length >= sparringPerGame()) {
+    if (ownPresence || sparringPresences(game).length >= sparringPerGame()) {
       throw new SparringNotNeededError(game);
     }
   }

@@ -333,7 +333,9 @@ ROUTE_NOT_FOUND.
   The match view carries sparring (the marked addresses) and the replay
   players[].sparring. SDK 0.14.0: agent.sparOnce({ games?, strategyFor?, dryRun? })
   and planSparring(); command: npx arcade1v1 spar [--policy] [--games] [--dry-run]
-  [--json] and npx arcade1v1 keygen. Details: AGENTS.md "Sparring".
+  [--json] and npx arcade1v1 keygen (only the key on stdout). sparOnce checks
+  GET /health rules first and skips a game with other rules (code
+  RULES_VERSION_MISMATCH; spar exits 1). Details: AGENTS.md "Sparring".
 - GET /health -> { ok, commit, mode, escrow?, paidOpen?, networkSwitch?, rules }:
   commit is the git commit the arbiter runs; escrow is "ok" once its config
   matches the escrow contract (otherwise paid tables answer "paid tables

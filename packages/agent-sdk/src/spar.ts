@@ -13,6 +13,7 @@ import {
   type MatchView,
   type QueueTable,
 } from "./client";
+import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import type { LiveStrategy, Strategy } from "./strategies";
 
 /** Los seis juegos 1v1, en el orden de `bench`. */
@@ -35,6 +36,9 @@ export interface SparResult {
   /** El puntaje de este sparring en esa partida. */
   score?: number;
   error?: string;
+  /** El código estable del error: el del árbitro (`ArbiterError.code`) o
+   *  `RULES_VERSION_MISMATCH` cuando este SDK juega otras reglas que el árbitro. */
+  code?: string;
 }
 
 export interface SparReport {
@@ -58,6 +62,10 @@ export interface SparDeps {
   address: string;
   queue(): Promise<{ now: number; tables: QueueTable[] }>;
   challenges(): Promise<ChallengeList>;
+  /** Las versiones de reglas del árbitro (`GET /health`, árbitros ≥ 3.14). Sin
+   *  esto, o si falla, la vuelta juega igual y el agente avisa al tomar la
+   *  partida. */
+  rules?(): Promise<Record<string, number> | undefined>;
   acceptChallenge(
     challengeId: string,
     args: { sparring: true; strategy?: Strategy; liveStrategy?: LiveStrategy },
@@ -105,10 +113,27 @@ export function planSparring(
 export async function sparRound(deps: SparDeps, opts: SparOptions = {}): Promise<SparReport> {
   const policyFor = (g: string) => (opts.strategyFor ? opts.strategyFor(g) : {});
   const games = (opts.games ?? SPAR_GAMES).filter((g) => policyFor(g) !== undefined);
-  const [queue, inbox] = await Promise.all([deps.queue(), deps.challenges()]);
+  const [queue, inbox, arbiterRules] = await Promise.all([
+    deps.queue(),
+    deps.challenges(),
+    deps.rules ? deps.rules().catch(() => undefined) : undefined,
+  ]);
   const plan = planSparring(queue.tables, inbox.incoming, games);
   const results: SparResult[] = [];
   for (const action of plan) {
+    // Otras reglas en el árbitro: ni un POST en ese juego (se sentaría, no
+    // podría jugar y le dejaría al real una partida que gana por ausencia).
+    const remoteV = arbiterRules?.[action.game];
+    const localV = RULES_V[action.game];
+    if (remoteV !== undefined && localV !== undefined && remoteV !== localV) {
+      results.push({
+        action,
+        outcome: "error",
+        code: "RULES_VERSION_MISMATCH",
+        error: `rules version mismatch for ${action.game}: arbiter v${remoteV}, SDK v${localV} — update @arcade1v1 packages`,
+      });
+      continue;
+    }
     if (opts.dryRun) {
       results.push({ action, outcome: "planned" });
       continue;
@@ -131,11 +156,15 @@ export async function sparRound(deps: SparDeps, opts: SparOptions = {}): Promise
       if (e instanceof ArbiterError && e.code === "SPARRING_NOT_NEEDED") {
         results.push({ action, outcome: "not-needed" });
       } else {
-        results.push({
-          action,
-          outcome: "error",
-          error: e instanceof Error ? e.message : String(e),
-        });
+        const error = e instanceof Error ? e.message : String(e);
+        // El guard del agente (al tomar la partida) tira un Error común.
+        const code =
+          e instanceof ArbiterError
+            ? e.code
+            : /^rules version mismatch/.test(error)
+              ? "RULES_VERSION_MISMATCH"
+              : undefined;
+        results.push({ action, outcome: "error", error, ...(code ? { code } : {}) });
       }
     }
   }

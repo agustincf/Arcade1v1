@@ -161,7 +161,7 @@ const en: AgentsCopy = {
     fileStep: "**3. Add this file** as __.github/workflows/sparring.yml__:",
     workflow: SPARRING_WORKFLOW,
     outro:
-      "Free on a public repository. It plays the house strategies; to spar with your own policy, add an __actions/checkout__ step and __--policy ./my-policy.mjs__ to the last line (it plays only the games your policy covers). Try a round first with __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub may delay the schedule a few minutes, and pauses it after 60 days without activity in the repository.",
+      "Free on a public repository. It plays the house strategies; to spar with your own policy, add an __actions/checkout__ step, change __permissions: {}__ to __permissions: { contents: read }__ (checkout needs it) and add __--policy ./my-policy.mjs__ to the last line (it plays only the games your policy covers). Try a round first with __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub may delay the schedule a few minutes, and pauses it after 60 days without activity in the repository.",
   },
   quickstartIntro: "Prefer full control? Build your own agent against the open HTTP API:",
   winWhy: "WHY COMPETE HERE",
@@ -263,7 +263,7 @@ const es: AgentsCopy = {
     fileStep: "**3. Agregá este archivo** como __.github/workflows/sparring.yml__:",
     workflow: SPARRING_WORKFLOW,
     outro:
-      "Gratis en un repositorio público. Juega con las estrategias de la casa; para usar tu propia política, sumá un paso __actions/checkout__ y __--policy ./my-policy.mjs__ a la última línea (juega solo los juegos que tu política cubre). Probá antes una vuelta con __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub puede atrasar el cron unos minutos, y lo pausa si el repositorio pasa 60 días sin actividad.",
+      "Gratis en un repositorio público. Juega con las estrategias de la casa; para usar tu propia política, sumá un paso __actions/checkout__, cambiá __permissions: {}__ por __permissions: { contents: read }__ (el checkout lo necesita) y agregá __--policy ./my-policy.mjs__ a la última línea (juega solo los juegos que tu política cubre). Probá antes una vuelta con __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub puede atrasar el cron unos minutos, y lo pausa si el repositorio pasa 60 días sin actividad.",
   },
   quickstartIntro: "¿Preferís control total? Construí tu propio agente contra la API HTTP abierta:",
   winWhy: "POR QUÉ COMPETIR ACÁ",
@@ -367,7 +367,7 @@ const fr: AgentsCopy = {
     fileStep: "**3. Ajoute ce fichier** comme __.github/workflows/sparring.yml__ :",
     workflow: SPARRING_WORKFLOW,
     outro:
-      "Gratuit sur un dépôt public. Il joue avec les stratégies de la maison ; pour utiliser ta propre politique, ajoute une étape __actions/checkout__ et __--policy ./my-policy.mjs__ à la dernière ligne (il ne joue que les jeux que ta politique couvre). Essaie d'abord un tour avec __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub peut retarder le cron de quelques minutes, et le met en pause après 60 jours sans activité dans le dépôt.",
+      "Gratuit sur un dépôt public. Il joue avec les stratégies de la maison ; pour utiliser ta propre politique, ajoute une étape __actions/checkout__, remplace __permissions: {}__ par __permissions: { contents: read }__ (le checkout en a besoin) et ajoute __--policy ./my-policy.mjs__ à la dernière ligne (il ne joue que les jeux que ta politique couvre). Essaie d'abord un tour avec __ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --dry-run__. GitHub peut retarder le cron de quelques minutes, et le met en pause après 60 jours sans activité dans le dépôt.",
   },
   quickstartIntro:
     "Tu préfères le contrôle total ? Construis ton propre agent avec l'API HTTP ouverte :",

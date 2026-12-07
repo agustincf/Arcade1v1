@@ -102,13 +102,41 @@ test("quien llega sin marca toma primero al real, después el abierto, después 
   assert.deepEqual(matchRecord(sv.matchId)!.sparring, [s]);
 });
 
-test("quien llega sin marca y re-pregunta recibe su misma espera, aunque haya un sparring", async () => {
-  await asSparring("2048", addr());
+test("un real que re-pregunta después de sentarse con un sparring recibe esa misma partida", async () => {
+  // Dos sparrings con su presencia: lo normal con el oficial + uno de la comunidad.
+  const s1 = await asSparring("2048", addr());
+  const s2 = await asSparring("2048", addr());
   const r = addr();
-  const mine = await esperaReal("2048", r);
-  const again = await matchmake("2048", 0, r);
-  assert.equal(again.matchId, mine.matchId);
-  assert.equal(matchRecord(mine.matchId)!.p2, undefined);
+  const first = await matchmake("2048", 0, r);
+  assert.equal(first.matchId, s1.matchId);
+  const again = await matchmake("2048", 0, r); // un reintento, un doble click
+  assert.equal(again.matchId, s1.matchId, "la misma, no una segunda partida");
+  assert.equal(matchRecord(s2.matchId)!.p2, undefined, "la otra presencia sigue libre");
+  // Ya jugada, pide otra: ahí sí se sienta con el segundo.
+  await jugar(first, r);
+  const next = await matchmake("2048", 0, r);
+  assert.equal(next.matchId, s2.matchId);
+});
+
+test("un sparring que se sentó con un real y no jugó recibe esa partida al volver", async () => {
+  const r = addr();
+  const rv = await matchmake("2048", 0, r);
+  await jugar(rv, r);
+  const s = addr();
+  const took = await asSparring("2048", s);
+  assert.equal(took.matchId, rv.matchId);
+  // La vuelta se cortó antes de jugar: la próxima la retoma.
+  const again = await asSparring("2048", s);
+  assert.equal(again.matchId, rv.matchId);
+});
+
+test("entre una partida real y otra, un p2 real que re-pregunta sigue como antes", async () => {
+  const w = addr();
+  const wv = await matchmake("snake", 0, w);
+  const r = addr();
+  assert.equal((await matchmake("snake", 0, r)).matchId, wv.matchId);
+  const again = await matchmake("snake", 0, r);
+  assert.notEqual(again.matchId, wv.matchId, "sin sparring en la partida, no cambia nada");
 });
 
 test("sparring sin nadie real y con el cupo lleno: 409 SPARRING_NOT_NEEDED y nada creado", async () => {
@@ -132,6 +160,30 @@ test("una presencia por dirección y juego: el mismo sparring ya jugado recibe 4
   // Con su presencia ya hecha asiento, igual.
   await guardarAsiento(v.matchId);
   await assert.rejects(() => asSparring("2048", s), SparringNotNeededError);
+});
+
+test("una presencia jugada que pasó la hora y todavía no es asiento sigue contando", async () => {
+  // El hueco entre `pruneQueue` (la saca de la fila a la hora) y el barrendero
+  // (la hace asiento en su próximo tick): no se puede dejar una segunda.
+  const s = addr();
+  const v = await asSparring("2048", s);
+  await jugar(v, s);
+  matchRecord(v.matchId)!.createdAt -= 61 * 60_000;
+  const antes = contar();
+  await assert.rejects(() => asSparring("2048", s), SparringNotNeededError);
+  assert.equal(contar(), antes);
+  // Y cuenta para el cupo del juego.
+  process.env.SPARRING_PER_GAME = "2";
+  await asSparring("2048", addr());
+  await assert.rejects(() => asSparring("2048", addr()), SparringNotNeededError);
+});
+
+test("una presencia sin jugar que pasó la hora (fuera de la fila) se devuelve, no se duplica", async () => {
+  const s = addr();
+  const v = await asSparring("2048", s);
+  matchRecord(v.matchId)!.createdAt -= 61 * 60_000; // su ventana de 2 h sigue abierta
+  const again = await asSparring("2048", s);
+  assert.equal(again.matchId, v.matchId);
 });
 
 test("sparring con presencia propia sin jugar: se la devuelve", async () => {

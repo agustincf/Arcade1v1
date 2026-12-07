@@ -355,17 +355,34 @@ async function runSpar(flags: Record<string, string | true>, io: CliIO): Promise
     if (!lines.length) lines.push("Nothing to do.");
     io.out(lines.join("\n"));
   }
+  // Otras reglas en el árbitro: ese juego no se juega más hasta actualizar, y
+  // un cron que sale con 0 lo escondería. Sale con 1 aunque el resto ande.
+  const stale = [
+    ...new Set(
+      report.results.filter((r) => r.code === "RULES_VERSION_MISMATCH").map((r) => r.action.game),
+    ),
+  ];
+  if (stale.length) {
+    const msg =
+      `The arbiter plays other rules in ${stale.join(", ")}: this copy of arcade1v1 cannot ` +
+      "play there. Run the latest one (npx -y arcade1v1@latest spar) or update @arcade1v1 packages.";
+    io.err(env.GITHUB_ACTIONS ? `::warning::${msg}` : msg);
+    return 1;
+  }
   const errors = report.results.filter((r) => r.outcome === "error").length;
   return report.results.length > 0 && errors === report.results.length ? 1 : 0;
 }
 
 function runKeygen(io: CliIO): number {
   const key = generatePrivateKey();
-  io.out(`ARCADE_PRIVATE_KEY=${key}`);
-  io.out(`Address: ${privateKeyToAccount(key).address}`);
+  // Por stdout solo la llave: `npx arcade1v1 keygen | gh secret set
+  // ARCADE_SPARRING_KEY` la guarda sin que pase por la pantalla.
+  io.out(key);
+  io.err(`Address: ${privateKeyToAccount(key).address}`);
   io.err(
     "Keep the key secret: it is this player's identity and ELO (in GitHub, store it as the " +
-      "repository secret ARCADE_SPARRING_KEY). It only signs matches: never send funds to it.",
+      "repository secret ARCADE_SPARRING_KEY, e.g. npx arcade1v1 keygen | gh secret set " +
+      "ARCADE_SPARRING_KEY). It only signs matches: never send funds to it.",
   );
   return 0;
 }

@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planSparring, sparRound, type SparDeps } from "../src/spar.ts";
 import type { ChallengeRow, QueueTable } from "../src/client.ts";
+import { RULES_V } from "@arcade1v1/game-sdk/rules";
 
 const row = (o: Partial<ChallengeRow> & { challengeId: string; game: string }): ChallengeRow => ({
   from: "0xaaa",
@@ -159,4 +160,82 @@ test("sparRound: una política que tira al armar la partida es un error de ese p
     ],
   );
   assert.match(r.results[0].error!, /no brain today/);
+});
+
+test("sparRound: un juego con otras reglas en el árbitro se saltea antes de cualquier POST", async () => {
+  const played: string[] = [];
+  const deps: SparDeps = {
+    address: "0xaa",
+    queue: async () => ({
+      now: 1,
+      tables: [table({ game: "2048", waiting: 1 })],
+    }),
+    challenges: async () => ({
+      now: 1,
+      open: [],
+      outgoing: [],
+      incoming: [row({ challengeId: "ch_1", game: "2048" })],
+    }),
+    rules: async () => ({ ...RULES_V, "2048": (RULES_V["2048"] ?? 1) + 1 }),
+    acceptChallenge: async () => {
+      played.push("accept");
+      throw new Error("no debería aceptar");
+    },
+    playAndSubmit: async (args) => {
+      played.push(args.game);
+      return {
+        matchId: `m_${args.game}`,
+        game: args.game,
+        stake: 0,
+        status: "waiting",
+        scores: {},
+      } as never;
+    },
+  };
+  const r = await sparRound(deps, { games: ["2048", "snake"] });
+  assert.deepEqual(played, ["snake"], "nada de 2048: ni el desafío ni el rival");
+  const e = r.results.find((x) => x.action.game === "2048")!;
+  assert.equal(e.outcome, "error");
+  assert.equal(e.code, "RULES_VERSION_MISMATCH");
+  assert.match(e.error!, /rules version mismatch for 2048/);
+  assert.equal(r.results.find((x) => x.action.game === "snake")!.outcome, "played");
+});
+
+test("sparRound: sin /health (o sin rules) juega igual", async () => {
+  const deps: SparDeps = {
+    address: "0xaa",
+    queue: async () => ({ now: 1, tables: [] }),
+    challenges: async () => ({ now: 1, open: [], outgoing: [], incoming: [] }),
+    rules: async () => {
+      throw new Error("404");
+    },
+    acceptChallenge: async () => {
+      throw new Error("unused");
+    },
+    playAndSubmit: async (args) =>
+      ({ matchId: "m_1", game: args.game, stake: 0, status: "waiting", scores: {} }) as never,
+  };
+  const r = await sparRound(deps, { games: ["2048"] });
+  assert.equal(r.results[0].outcome, "played");
+});
+
+test("sparRound: el error del árbitro trae su code en el resultado", async () => {
+  const { ArbiterError } = await import("../src/client.ts");
+  const deps: SparDeps = {
+    address: "0xaa",
+    queue: async () => ({ now: 1, tables: [] }),
+    challenges: async () => ({ now: 1, open: [], outgoing: [], incoming: [] }),
+    acceptChallenge: async () => {
+      throw new Error("unused");
+    },
+    playAndSubmit: async () => {
+      throw new ArbiterError(
+        "boom",
+        400,
+        JSON.stringify({ error: "rules", code: "RULES_VERSION_MISMATCH", hint: "upgrade" }),
+      );
+    },
+  };
+  const r = await sparRound(deps, { games: ["2048"] });
+  assert.equal(r.results[0].code, "RULES_VERSION_MISMATCH");
 });

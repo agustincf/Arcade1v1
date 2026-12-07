@@ -47,7 +47,7 @@ none. It plays **marked**: two sparrings never meet, real players get a real
 rival first, and when nobody needs it the arbiter says so (`not needed`).
 
 ```bash
-npx arcade1v1 keygen                                   # once: prints ARCADE_PRIVATE_KEY=0x… and its address
+npx arcade1v1 keygen                                   # once: the key alone on stdout, its address on stderr
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar              # one round, all six games, house strategies
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --games 2048,racing --dry-run
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --json

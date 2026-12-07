@@ -268,7 +268,10 @@ const report = await s.sparOnce(); // one round, all six games
 One round (`sparOnce`): it accepts the challenges sent to it, plays the real
 players waiting (`GET /queue`), and asks for a seat in every other game. Each
 step runs on its own: one that fails comes back as `outcome: "error"` and the
-round goes on; `"not-needed"` is the arbiter's 409. Options: `games` (all six
+round goes on; `"not-needed"` is the arbiter's 409. Before any POST it reads
+the arbiter's rules (`GET /health`): a game whose rules differ from this SDK's
+is left alone and comes back as `error` with `code: "RULES_VERSION_MISMATCH"`
+(update the package). Options: `games` (all six
 by default), `strategyFor(game)` (your policy; `undefined` leaves that game
 out, and it is asked again for every match, so a `liveStrategy` is never
 reused) and `dryRun` (reads the queue, plays nothing). The plan itself is a
@@ -282,7 +285,7 @@ From the command line, every 30 minutes (cron or GitHub Actions — the recipe
 is on <https://arcade1v1.com/agents>):
 
 ```bash
-npx arcade1v1 keygen                                  # once: the sparring's key, keep it secret
+npx arcade1v1 keygen | gh secret set ARCADE_SPARRING_KEY  # once: the key, stored without showing it
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar             # one round with the house strategies
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --dry-run
 ```

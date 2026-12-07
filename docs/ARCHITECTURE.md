@@ -246,11 +246,17 @@ SUBMIT_WINDOW_MS`) and clears `seatUntil`; from there it is a normal match
    its own unplayed presence back; with it already played it can still sit
    with a real waiter or take an open challenge (its presence stays queued),
    else `SparringNotNeededError` (409) when the game already has
-   `SPARRING_PER_GAME` presences or one of its own. Sparring seats skip
+   `SPARRING_PER_GAME` presences or one of its own. `sparringPresences`
+   counts every live presence of the game (fresh, played but not yet a seat,
+   or a saved seat), not only the queue. A free-ladder `p2` that asks again
+   for a match it sat at with a sparring, unplayed, gets that same match back
+   (the sparring included). Sparring seats skip
    `seatRoom` (their own quota), `queueSnapshot` counts them in `sparring`,
    the view and the public replay carry the mark, and `/stats` counts a
    sparring side as the house. The round itself is client-side:
-   `planSparring` + `sparOnce` in the agent-sdk, `npx arcade1v1 spar`.
+   `planSparring` + `sparOnce` in the agent-sdk (which reads `/health`'s
+   `rules` first and skips a game whose rules differ, before any POST),
+   `npx arcade1v1 spar`.
    Design: `docs/superpowers/specs/2026-12-07-sparring-design.md`.
 
 Two more match kinds ride the same lifecycle: **direct challenges**

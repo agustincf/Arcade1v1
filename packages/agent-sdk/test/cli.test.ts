@@ -347,17 +347,38 @@ test("spar: si todos los pasos fallan, o la vuelta no arranca, sale con 1", asyn
   assert.match(down.err(), /fetch failed/);
 });
 
-test("keygen imprime una llave 0x+64 hex y su dirección, con el aviso de no ponerle fondos", async () => {
+test("keygen: por stdout SOLO la llave (para guardarla sin verla), la dirección y el aviso por stderr", async () => {
   const h = harness();
   assert.equal(await runCli(["keygen"], h.io), 0);
-  const key = h.out().match(/0x[0-9a-f]{64}/)?.[0] as `0x${string}`;
-  assert.ok(key, h.out());
+  const key = h.out().trim() as `0x${string}`;
+  assert.match(key, /^0x[0-9a-f]{64}$/, "nada más que la llave: `| gh secret set` la toma entera");
   const addr = privateKeyToAccount(key).address;
-  assert.ok(h.out().includes(addr), "la dirección es la de esa llave");
+  assert.ok(h.err().includes(addr), "la dirección es la de esa llave");
+  assert.ok(!h.err().includes(key), "la llave no se repite por stderr");
   assert.match(h.err(), /secret/i);
   assert.match(h.err(), /funds/i);
   const again = harness();
   await runCli(["keygen"], again.io);
-  assert.notEqual(again.out().match(/0x[0-9a-f]{64}/)?.[0], key, "una nueva cada vez");
+  assert.notEqual(again.out().trim(), key, "una nueva cada vez");
   assert.equal(await runCli(["keygen", "--json"], harness().io), 2, "keygen no lleva opciones");
+});
+
+test("spar: un juego con otras reglas sale con 1 aunque los demás anden (no se rompe en silencio)", async () => {
+  const h = harness({
+    env: { ARCADE_PRIVATE_KEY: KEY },
+    spar: () => ({
+      address: "0xaa",
+      results: [
+        {
+          action: { kind: "seat", game: "racing" },
+          outcome: "error",
+          code: "RULES_VERSION_MISMATCH",
+          error: "rules version mismatch for racing: arbiter v4, SDK v3",
+        },
+        { action: { kind: "seat", game: "2048" }, outcome: "not-needed" },
+      ],
+    }),
+  });
+  assert.equal(await runCli(["spar"], h.io), 1);
+  assert.match(h.err(), /npx -y arcade1v1@latest/);
 });

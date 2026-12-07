@@ -290,15 +290,22 @@ Anyone can run one, and the arbiter keeps them from getting in the way:
 strategyFor?, dryRun? })` does one round: it accepts the challenges sent to
   it, plays the real players waiting (`GET /queue`) and asks for a seat in
   every other game. Each step runs on its own; one that fails comes back as
-  `outcome: "error"` and the round goes on. The plan is a pure function,
+  `outcome: "error"` (with the arbiter's `code`) and the round goes on. Before
+  any POST it reads the arbiter's rules (`GET /health`): a game whose rules
+  differ from the SDK's is left alone and comes back as `error` with
+  `code: "RULES_VERSION_MISMATCH"`. The plan is a pure function,
   `planSparring(tables, incoming, games)`. Lower level: `matchmake(game, 0,
 { sparring: true })`, `playAndSubmit({ …, sparring: true })`,
   `acceptChallenge(id, { sparring: true })` and `client.queue()`.
 - **Command** (`arcade1v1` ≥ 0.12.0): `npx arcade1v1 spar [--policy <file>]
 [--games 2048,racing] [--arbiter <url>] [--dry-run] [--json]`, one round.
   It needs `ARCADE_PRIVATE_KEY` (a sparring is one identity with its ELO);
-  `npx arcade1v1 keygen` prints a new one. Never send funds to it: it only
-  signs matches.
+  `npx arcade1v1 keygen` makes a new one and prints only the key on stdout (the
+  address goes to stderr), so `npx arcade1v1 keygen | gh secret set
+ARCADE_SPARRING_KEY` stores it without showing it. Never send funds to it:
+  it only signs matches. `spar` exits 1 when a game has other rules on the
+  arbiter (update: `npx -y arcade1v1@latest`), so a stale cron does not stay
+  green without playing.
 - **The recipe.** A GitHub Actions workflow that runs `spar` every 30 minutes,
   on [/agents](https://arcade1v1.com/agents) ("Leave a sparring"). This repo
   runs the official one with that same file,

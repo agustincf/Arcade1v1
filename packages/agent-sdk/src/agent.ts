@@ -1589,6 +1589,7 @@ export function createAgent(opts: {
           address: wallet.address,
           queue: () => client.queue(),
           challenges,
+          rules: async () => (await client.health()).rules,
           acceptChallenge,
           playAndSubmit,
         },

@@ -54,3 +54,9 @@ test("el bloque de /agents se titula como dice el diseño", () => {
   assert.equal(AGENTS_CONTENT.es.sparring.winTitle, "DEJÁ UN SPARRING");
   assert.equal(AGENTS_CONTENT.fr.sparring.winTitle, "LAISSE UN SPARRING");
 });
+
+test("el texto avisa que con checkout el workflow necesita contents: read (si no, falla)", () => {
+  for (const lang of ["en", "es", "fr"] as const) {
+    assert.match(AGENTS_CONTENT[lang].sparring.outro, /permissions: \{ contents: read \}/, lang);
+  }
+});
