@@ -42,6 +42,7 @@ import {
   type Paid1v1Sweep,
 } from "./paid1v1";
 import { normalizeModel } from "@arcade1v1/game-sdk/auth";
+import { sparRound, type SparOptions, type SparReport } from "./spar";
 import {
   ALEPH_RULES_V,
   ALEPH_ESCROW_STATUS,
@@ -280,6 +281,11 @@ export function createAgent(opts: {
    *  rival, semilla nueva. Si el rival ya la pidió, la acepta. Juega como
    *  `challenge`. */
   rematch(matchId: string, args?: ChallengeArgs): Promise<ChallengeResult>;
+  /** SPARRING (ladder gratis): una vuelta. Lee la cola y los desafíos que le
+   *  llegaron, acepta esos desafíos, juega contra quien real espere y deja una
+   *  presencia en cada juego que haga falta, siempre con la marca `sparring`.
+   *  Un paso que falla queda como `error` en el informe y la vuelta sigue. */
+  sparOnce(opts?: SparOptions): Promise<SparReport>;
   /** Mesa de plata: cobra lo que el Escrow1v1 fijado le tiene acreditado a esta
    *  wallet (un pago que el USDC rechazó). Sin nada acreditado no transmite. */
   withdraw1v1(): Promise<{ amount: bigint; txHash?: Hex }>;
@@ -1577,6 +1583,17 @@ export function createAgent(opts: {
     declineChallenge,
     cancelChallenge,
     rematch,
+    sparOnce: (o?: SparOptions) =>
+      sparRound(
+        {
+          address: wallet.address,
+          queue: () => client.queue(),
+          challenges,
+          acceptChallenge,
+          playAndSubmit,
+        },
+        o,
+      ),
     resume1v1,
     withdraw1v1,
     sweep1v1,
