@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planSparring } from "../src/spar.ts";
+import { planSparring, sparRound, type SparDeps } from "../src/spar.ts";
 import type { ChallengeRow, QueueTable } from "../src/client.ts";
 
 const row = (o: Partial<ChallengeRow> & { challengeId: string; game: string }): ChallengeRow => ({
@@ -84,4 +84,79 @@ test("planSparring: árbitro sin el campo sparring (anterior a 3.21) cuenta todo
   delete (t as Partial<QueueTable>).sparring;
   delete (t as Partial<QueueTable>).challenges;
   assert.deepEqual(planSparring([t], [], ["2048"]), [{ kind: "rival", game: "2048" }]);
+});
+
+test("sparRound: pide la política de nuevo para cada partida (una liveStrategy por partida)", async () => {
+  const got: unknown[] = [];
+  let n = 0;
+  const deps: SparDeps = {
+    address: "0xAA",
+    queue: async () => ({ now: 1, tables: [] }),
+    challenges: async () => ({
+      now: 1,
+      open: [],
+      outgoing: [],
+      incoming: [row({ challengeId: "ch_1", game: "racing" })],
+    }),
+    acceptChallenge: async (_id, args) => {
+      got.push(args.liveStrategy);
+      return {
+        matchId: "m_1",
+        game: "racing",
+        stake: 0,
+        status: "settled",
+        scores: { "0xaa": 5 },
+      } as never;
+    },
+    playAndSubmit: async (args) => {
+      got.push(args.liveStrategy);
+      return { matchId: "m_2", game: "racing", stake: 0, status: "waiting", scores: {} } as never;
+    },
+  };
+  const r = await sparRound(deps, {
+    games: ["racing"],
+    strategyFor: () => ({ liveStrategy: { maxTicks: ++n, decide: () => null } }),
+  });
+  assert.deepEqual(
+    r.results.map((x) => x.outcome),
+    ["played", "played"],
+  );
+  assert.equal(r.results[0].score, 5);
+  assert.equal(got.length, 2);
+  assert.notEqual(got[0], got[1]);
+});
+
+test("sparRound: una política que tira al armar la partida es un error de ese paso", async () => {
+  let calls = 0;
+  const deps: SparDeps = {
+    address: "0xaa",
+    queue: async () => ({ now: 1, tables: [] }),
+    challenges: async () => ({ now: 1, open: [], outgoing: [], incoming: [] }),
+    acceptChallenge: async () => {
+      throw new Error("unused");
+    },
+    playAndSubmit: async (args) =>
+      ({
+        matchId: `m_${args.game}`,
+        game: args.game,
+        stake: 0,
+        status: "waiting",
+        scores: {},
+      }) as never,
+  };
+  const r = await sparRound(deps, {
+    games: ["2048", "snake"],
+    strategyFor: (g) => {
+      if (g === "2048" && ++calls > 1) throw new Error("no brain today");
+      return {};
+    },
+  });
+  assert.deepEqual(
+    r.results.map((x) => [x.action.game, x.outcome]),
+    [
+      ["2048", "error"],
+      ["snake", "played"],
+    ],
+  );
+  assert.match(r.results[0].error!, /no brain today/);
 });

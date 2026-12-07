@@ -34,3 +34,10 @@ test("bench corre de punta a punta", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).game, "2048");
 });
+
+test("keygen corre de punta a punta: la llave y la dirección en stdout, el aviso en stderr", () => {
+  const r = run("keygen");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /0x[0-9a-f]{64}/);
+  assert.match(r.stderr, /funds/i);
+});

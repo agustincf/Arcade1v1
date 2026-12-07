@@ -46,7 +46,8 @@ export interface SparOptions {
   /** Los juegos de la vuelta; por defecto los seis. */
   games?: readonly string[];
   /** La política por juego. `undefined` saca el juego de la vuelta; `{}` usa la
-   *  estrategia por defecto del SDK. */
+   *  estrategia por defecto del SDK. Se llama una vez para elegir los juegos y
+   *  otra para cada partida (una `liveStrategy` es de una sola partida). */
   strategyFor?: (game: string) => { strategy?: Strategy; liveStrategy?: LiveStrategy } | undefined;
   /** Solo planear: lee la cola y los desafíos, no manda ningún POST. */
   dryRun?: boolean;
@@ -102,12 +103,8 @@ export function planSparring(
  *  árbitro es de 12 POST cada 10 s) y cada uno en su propio try: uno que falla
  *  queda como `error` y la vuelta sigue. */
 export async function sparRound(deps: SparDeps, opts: SparOptions = {}): Promise<SparReport> {
-  const policies = new Map<string, { strategy?: Strategy; liveStrategy?: LiveStrategy }>();
-  for (const g of opts.games ?? SPAR_GAMES) {
-    const p = opts.strategyFor ? opts.strategyFor(g) : {};
-    if (p !== undefined) policies.set(g, p);
-  }
-  const games = [...policies.keys()];
+  const policyFor = (g: string) => (opts.strategyFor ? opts.strategyFor(g) : {});
+  const games = (opts.games ?? SPAR_GAMES).filter((g) => policyFor(g) !== undefined);
   const [queue, inbox] = await Promise.all([deps.queue(), deps.challenges()]);
   const plan = planSparring(queue.tables, inbox.incoming, games);
   const results: SparResult[] = [];
@@ -116,8 +113,8 @@ export async function sparRound(deps: SparDeps, opts: SparOptions = {}): Promise
       results.push({ action, outcome: "planned" });
       continue;
     }
-    const policy = policies.get(action.game)!;
     try {
+      const policy = policyFor(action.game) ?? {};
       const v =
         action.kind === "challenge"
           ? await deps.acceptChallenge(action.challengeId, { sparring: true, ...policy })

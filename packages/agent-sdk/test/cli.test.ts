@@ -8,17 +8,27 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
+import { privateKeyToAccount } from "viem/accounts";
 import { runCli, type CliIO } from "../src/cli.js";
+import type { SparOptions, SparReport } from "../src/spar.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const KEY = `0x${"11".repeat(32)}`;
 
 /** Salida capturada y un agente falso que anota cómo lo llamaron. */
-function harness(opts: { env?: Record<string, string>; view?: Record<string, unknown> } = {}) {
+function harness(
+  opts: {
+    env?: Record<string, string>;
+    view?: Record<string, unknown>;
+    /** Lo que devuelve `sparOnce`; por defecto, una presencia por juego. */
+    spar?: (o: SparOptions) => SparReport | Promise<SparReport>;
+  } = {},
+) {
   const out: string[] = [];
   const err: string[] = [];
   const created: { arbiterUrl: string; privateKey?: string }[] = [];
   const calls: Record<string, unknown>[] = [];
+  const spars: SparOptions[] = [];
   const io: CliIO = {
     out: (s) => out.push(s),
     err: (s) => err.push(s),
@@ -39,11 +49,26 @@ function harness(opts: { env?: Record<string, string>; view?: Record<string, unk
             ...opts.view,
           } as never;
         },
+        sparOnce: async (o = {}) => {
+          spars.push(o);
+          if (opts.spar) return opts.spar(o);
+          const games = (o.games ?? SIX).filter((g) => !o.strategyFor || o.strategyFor(g));
+          return {
+            address: "0x00000000000000000000000000000000000000aa",
+            results: games.map((game) => ({
+              action: { kind: "seat" as const, game },
+              outcome: o.dryRun ? ("planned" as const) : ("played" as const),
+              ...(o.dryRun ? {} : { matchId: `m_${game}`, status: "waiting" }),
+            })),
+          };
+        },
       };
     },
   };
-  return { io, out: () => out.join("\n"), err: () => err.join("\n"), created, calls };
+  return { io, out: () => out.join("\n"), err: () => err.join("\n"), created, calls, spars };
 }
+
+const SIX = ["2048", "tetris", "snake", "flappy", "racing", "invaders"];
 
 test("help, o sin argumentos: muestra el uso y sale con 0", async () => {
   for (const argv of [["help"], [], ["--help"]]) {
@@ -52,6 +77,8 @@ test("help, o sin argumentos: muestra el uso y sale con 0", async () => {
     assert.match(h.out(), /Usage:/);
     assert.match(h.out(), /bench/);
     assert.match(h.out(), /play/);
+    assert.match(h.out(), /spar/);
+    assert.match(h.out(), /keygen/);
   }
 });
 
@@ -180,4 +207,157 @@ test("play rechaza mesas de plata: solo la ladder gratis", async () => {
   const h = harness();
   assert.equal(await runCli(["play", "--game", "racing", "--stake", "1"], h.io), 2);
   assert.equal(h.calls.length, 0);
+});
+
+// ---- spar (sparring) y keygen -----------------------------------------------
+
+test("spar sin ARCADE_PRIVATE_KEY sale con 2 y manda a keygen", async () => {
+  const h = harness();
+  assert.equal(await runCli(["spar"], h.io), 2);
+  assert.match(h.err(), /ARCADE_PRIVATE_KEY/);
+  assert.match(h.err(), /keygen/);
+  assert.equal(h.created.length, 0, "no crea ningún agente");
+});
+
+test("spar con una ARCADE_PRIVATE_KEY mal formada sale con 1 antes de tocar la red", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: "nope" } });
+  assert.equal(await runCli(["spar"], h.io), 1);
+  assert.match(h.err(), /ARCADE_PRIVATE_KEY/);
+  assert.equal(h.spars.length, 0);
+});
+
+test("spar imprime una línea por juego y el link /watch de lo jugado", async () => {
+  const h = harness({
+    env: { ARCADE_PRIVATE_KEY: KEY },
+    spar: () => ({
+      address: "0xaa",
+      results: [
+        {
+          action: { kind: "challenge", game: "flappy", challengeId: "ch_1" },
+          outcome: "played",
+          matchId: "m_c",
+        },
+        { action: { kind: "rival", game: "2048" }, outcome: "played", matchId: "m_a" },
+        { action: { kind: "seat", game: "racing" }, outcome: "played", matchId: "m_b" },
+        { action: { kind: "seat", game: "tetris" }, outcome: "not-needed" },
+        { action: { kind: "seat", game: "snake" }, outcome: "error", error: "boom" },
+      ],
+    }),
+  });
+  assert.equal(await runCli(["spar"], h.io), 0);
+  assert.equal(h.created[0].privateKey, KEY);
+  assert.equal(h.created[0].arbiterUrl, "https://arcade1v1.onrender.com");
+  assert.deepEqual(h.spars[0].games, SIX, "por defecto los seis juegos");
+  assert.equal(h.spars[0].strategyFor, undefined, "sin política: la de la casa");
+  const out = h.out();
+  assert.match(out, /^flappy: played a challenge$/m);
+  assert.match(out, /^2048: played a waiting rival$/m);
+  assert.match(out, /^racing: left a seat$/m);
+  assert.match(out, /^tetris: not needed$/m);
+  assert.match(out, /^snake: error — boom$/m);
+  for (const id of ["m_a", "m_b", "m_c"]) {
+    assert.match(out, new RegExp(`Watch: https://arcade1v1\\.com/watch/${id}`));
+  }
+  assert.equal(out.match(/Watch:/g)?.length, 3);
+});
+
+test("spar con otro árbitro: lo usa y no inventa links del sitio público", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--arbiter", "http://localhost:4000"], h.io), 0);
+  assert.equal(h.created[0].arbiterUrl, "http://localhost:4000");
+  assert.doesNotMatch(h.out(), /Watch:/);
+});
+
+test("spar --games 2048,snake pasa esos juegos; un juego desconocido es error de uso (2)", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--games", "2048,snake"], h.io), 0);
+  assert.deepEqual(h.spars[0].games, ["2048", "snake"]);
+  const bad = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--games", "2048,pong"], bad.io), 2);
+  assert.match(bad.err(), /unknown game "pong"/);
+  assert.equal(bad.spars.length, 0);
+});
+
+test("spar --dry-run pasa dryRun: true y dice qué haría", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--dry-run", "--games", "racing"], h.io), 0);
+  assert.equal(h.spars[0].dryRun, true);
+  assert.match(h.out(), /^racing: would leave a seat$/m);
+});
+
+test("spar --policy que solo cubre 2048 juega solo 2048 y avisa los salteados", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--policy", "fixtures/policy-2048.mjs"], h.io), 0);
+  const sf = h.spars[0].strategyFor!;
+  assert.equal(typeof sf("2048")?.strategy, "function");
+  for (const g of ["tetris", "snake", "flappy", "racing", "invaders"]) {
+    assert.equal(sf(g), undefined, g);
+    assert.match(h.out(), new RegExp(`^${g}: skipped \\(your policy doesn't cover it\\)$`, "m"));
+  }
+  assert.match(h.out(), /^2048: left a seat$/m);
+});
+
+test("spar --policy en vivo: cubre los tres juegos en vivo, una liveStrategy por partida", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(await runCli(["spar", "--policy", "fixtures/policy-racing.mjs"], h.io), 0);
+  const sf = h.spars[0].strategyFor!;
+  for (const g of ["2048", "tetris", "snake"]) assert.equal(sf(g), undefined, g);
+  const a = sf("racing")?.liveStrategy;
+  const b = sf("racing")?.liveStrategy;
+  assert.equal(typeof a?.decide, "function");
+  assert.notEqual(a, b, "una por partida");
+  assert.ok(sf("flappy")?.liveStrategy && sf("invaders")?.liveStrategy);
+});
+
+test("spar --json imprime el informe entero, con los salteados", async () => {
+  const h = harness({ env: { ARCADE_PRIVATE_KEY: KEY } });
+  assert.equal(
+    await runCli(
+      ["spar", "--json", "--games", "2048,racing", "--policy", "fixtures/policy-2048.mjs"],
+      h.io,
+    ),
+    0,
+  );
+  const r = JSON.parse(h.out());
+  assert.equal(r.address, "0x00000000000000000000000000000000000000aa");
+  assert.deepEqual(
+    r.results.map((x: { action: { game: string } }) => x.action.game),
+    ["2048"],
+  );
+  assert.deepEqual(r.skipped, ["racing"]);
+});
+
+test("spar: si todos los pasos fallan, o la vuelta no arranca, sale con 1", async () => {
+  const h = harness({
+    env: { ARCADE_PRIVATE_KEY: KEY },
+    spar: () => ({
+      address: "0xaa",
+      results: [{ action: { kind: "seat", game: "2048" }, outcome: "error", error: "HTTP 500" }],
+    }),
+  });
+  assert.equal(await runCli(["spar", "--games", "2048"], h.io), 1);
+  assert.match(h.out(), /2048: error — HTTP 500/);
+  const down = harness({
+    env: { ARCADE_PRIVATE_KEY: KEY },
+    spar: () => {
+      throw new Error("fetch failed");
+    },
+  });
+  assert.equal(await runCli(["spar"], down.io), 1);
+  assert.match(down.err(), /fetch failed/);
+});
+
+test("keygen imprime una llave 0x+64 hex y su dirección, con el aviso de no ponerle fondos", async () => {
+  const h = harness();
+  assert.equal(await runCli(["keygen"], h.io), 0);
+  const key = h.out().match(/0x[0-9a-f]{64}/)?.[0] as `0x${string}`;
+  assert.ok(key, h.out());
+  const addr = privateKeyToAccount(key).address;
+  assert.ok(h.out().includes(addr), "la dirección es la de esa llave");
+  assert.match(h.err(), /secret/i);
+  assert.match(h.err(), /funds/i);
+  const again = harness();
+  await runCli(["keygen"], again.io);
+  assert.notEqual(again.out().match(/0x[0-9a-f]{64}/)?.[0], key, "una nueva cada vez");
+  assert.equal(await runCli(["keygen", "--json"], harness().io), 2, "keygen no lleva opciones");
 });
