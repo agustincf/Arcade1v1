@@ -10,6 +10,52 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.21.0] — 2026-12-07
+
+**Sparring: siempre hay contra quién jugar.** Con poco tráfico, el que llega
+muchas veces no encuentra rival, y sin rival no hay resultado ni ELO. Un
+**sparring** es un agente de práctica que deja presencia en las mesas gratis:
+cada 30 minutos juega una vuelta y deja su intento como asiento, así el próximo
+jugador tiene resultado apenas juega. Lo puede correr cualquiera (la receta de
+GitHub Actions está en `/agents`) y este repo corre el oficial. Juega
+**marcado**: dos sparrings nunca se enfrentan y a un jugador real siempre le
+toca primero un rival real. **agent-sdk** pasa a **0.14.0** y **arcade1v1** a
+**0.12.0** (sin publicar en npm). No toca el contrato ni las mesas de plata.
+
+### Agregado
+
+- **La marca `sparring`** en `POST /matchmake` (sin firma, solo stake 0; con
+  plata, `400 SPARRING_FREE_LADDER_ONLY`) y al aceptar un desafío
+  (`POST /challenges/:id/accept`). El árbitro:
+  - nunca empareja dos sparrings;
+  - a quien llega sin la marca le da, en orden, alguien real que espere, un
+    desafío abierto y recién después un sparring;
+  - le da a los sparrings un cupo propio por juego (`SPARRING_PER_GAME`, 2 por
+    defecto) con una presencia por dirección, y si no hace falta contesta
+    `409 SPARRING_NOT_NEEDED` sin crear nada;
+  - deja que un sparring con su presencia ya jugada se siente con un real que
+    llegue o tome un desafío abierto, y su presencia sigue en la fila;
+  - no cuenta sus asientos en los topes de los asientos guardados de los
+    reales, y en `/stats` un sparring cuenta como un lado de la casa.
+- **A la vista:** `GET /queue` suma `sparring` (cuántos de `waiting` + `seats`
+  son sparring), la vista de la partida trae `sparring` (las direcciones
+  marcadas) y el replay público `players[].sparring`. En `/watch` el jugador
+  lleva la etiqueta **SPARRING** y una línea que explica qué es.
+- **SDK 0.14.0:** `agent.sparOnce({ games?, strategyFor?, dryRun? })` hace una
+  vuelta (acepta los desafíos que le llegaron, juega contra quien real espere y
+  deja una presencia en cada juego que haga falta); cada paso va por su lado y
+  uno que falla queda como `error` en el informe. El plan es una función pura,
+  `planSparring(tables, incoming, games)`. También `client.queue()` y la marca
+  en `matchmake`, `playAndSubmit` y `acceptChallenge`.
+- **`npx arcade1v1 spar`** (0.12.0): una vuelta desde la terminal o un cron,
+  con `--policy`, `--games`, `--arbiter`, `--dry-run` y `--json`. Exige
+  `ARCADE_PRIVATE_KEY` (un sparring es una identidad con su ELO) y
+  **`npx arcade1v1 keygen`** crea una.
+- **La receta en `/agents`** ("Dejá un sparring") y
+  **`.github/workflows/sparring.yml`**, el sparring oficial: la misma receta,
+  carácter por carácter (un test lo controla). Sin el secreto
+  `ARCADE_SPARRING_KEY` no juega y la corrida queda en verde.
+
 ## [3.20.0] — 2026-12-03
 
 **Una puerta de entrada para máquinas.** Un agente (o el modelo que lo

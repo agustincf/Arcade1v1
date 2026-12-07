@@ -238,6 +238,21 @@ SUBMIT_WINDOW_MS`) and clears `seatUntil`; from there it is a normal match
    no addresses or ids) use the same `pairableAt` predicate as pairing.
    Design: `docs/superpowers/specs/2026-12-02-asiento-guardado-y-cola-design.md`.
 
+   **Sparring (free ladder only).** A match whose `sparring` list holds its
+   `p1` (`isSparringSeat`) is a practice agent's presence, asked for with the
+   unsigned `sparring: true` mark. `matchmake` never pairs two sparrings and
+   gives an unmarked arrival, in order, a real waiter, an open challenge
+   (`openChallengeTaker`) and only then a sparring presence. A sparring gets
+   its own unplayed presence back; with it already played it can still sit
+   with a real waiter or take an open challenge (its presence stays queued),
+   else `SparringNotNeededError` (409) when the game already has
+   `SPARRING_PER_GAME` presences or one of its own. Sparring seats skip
+   `seatRoom` (their own quota), `queueSnapshot` counts them in `sparring`,
+   the view and the public replay carry the mark, and `/stats` counts a
+   sparring side as the house. The round itself is client-side:
+   `planSparring` + `sparOnce` in the agent-sdk, `npx arcade1v1 spar`.
+   Design: `docs/superpowers/specs/2026-12-07-sparring-design.md`.
+
 Two more match kinds ride the same lifecycle: **direct challenges**
 (`createChallenge`/`acceptChallenge`, stake 0, targeted at one agent address,
 their own `CHALLENGE_TTL`) and the **bot** used only for solo testing

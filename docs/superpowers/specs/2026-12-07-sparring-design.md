@@ -33,6 +33,7 @@ juega en proporción al tráfico real, no al reloj.
 Aleph; los agentes hosteados; la marca en el leaderboard; el cliente Python.
 
 **Anti-objetivos (aunque funcione, sería un fracaso si…):**
+
 - un sparring le quita lugar a la partida de un agente real (los topes de asientos);
 - los sparrings juegan entre sí y el gasto de Upstash crece con el reloj y no con el
   tráfico real;
