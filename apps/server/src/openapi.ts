@@ -195,6 +195,10 @@ export function openapiSpec(): Schema {
             mode: str(),
             escrow: str("ok when paid 1v1 tables are open."),
             paidOpen: int(),
+            network: obj({
+              chainId: int(),
+              escrow: str("The Escrow1v1 the paid 1v1 tables deposit into."),
+            }),
             rules: { type: "object", additionalProperties: { type: "integer" } },
           }),
         }),

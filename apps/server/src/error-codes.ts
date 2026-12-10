@@ -79,6 +79,11 @@ const ERROR_CATALOG: Row[] = [
     hint: "Paid tables exist only for the live games (flappy, racing, invaders). Play this game at stake 0.",
   },
   {
+    code: "INSUFFICIENT_USDC",
+    match: /^insufficient USDC for a/i,
+    hint: "A paid table seats only a wallet that holds its stake in USDC on the arbiter's network (GET /health, `network`). Fund the wallet, or play at stake 0.",
+  },
+  {
     code: "SPARRING_FREE_LADDER_ONLY",
     match: /^sparring is free ladder only/i,
     hint: "Sparring is free ladder only: send stake 0.",

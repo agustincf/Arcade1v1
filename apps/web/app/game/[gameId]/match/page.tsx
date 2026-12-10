@@ -14,7 +14,7 @@ import { onchainEnabled } from "@/app/lib/escrow";
 import { txUrl } from "@/app/lib/explorer";
 import { moneyTableBlocked } from "@/app/lib/config-guard";
 import { rememberMatch, rememberWin } from "@/app/lib/openMatches";
-import { failureText, isPaidTableClosed } from "@/app/lib/errors";
+import { failureText, isInsufficientUsdc, isPaidTableClosed } from "@/app/lib/errors";
 import { depositedBy, noShowSide } from "@/app/lib/result";
 import { useDisconnect, useSignMessage } from "wagmi";
 import {
@@ -119,7 +119,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   // "rules" es que las reglas del juego cambiaron mientras jugabas (el replay
   // quedó viejo: hace falta recargar, no reintentar a ciegas con el mismo run).
   // En todos los casos hay una acción de recuperación (antes quedaba trancado sin salida).
-  const [error, setError] = useState<null | "sign" | "server" | "rules" | "tablesClosed">(null);
+  const [error, setError] = useState<
+    null | "sign" | "server" | "rules" | "tablesClosed" | "noUsdc"
+  >(null);
   const [retry, setRetry] = useState(0);
   const [slowHint, setSlowHint] = useState(false);
   // Esperando que la wallet firme el emparejamiento. Con el QR (WalletConnect),
@@ -321,6 +323,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
         mmStarted.current = false;
         if (isPaidTableClosed(e)) {
           setError("tablesClosed");
+        } else if (isInsufficientUsdc(e)) {
+          // El árbitro no sienta a una wallet sin el USDC de la mesa.
+          setError("noUsdc");
         } else if (devMode) {
           setOffline(true);
           setSeed(rnd());
@@ -1017,8 +1022,17 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                     ? t("err.rulesVersion")
                     : error === "tablesClosed"
                       ? t("err.tablesClosed")
-                      : t("match.error")}
+                      : error === "noUsdc"
+                        ? t("err.noUsdc", { stake: bet })
+                        : t("match.error")}
               </p>
+              {error === "noUsdc" && !IS_MAINNET && (
+                <p className="mt-2 text-sm">
+                  <Link href="/faucet" className="text-(--color-accent-2) hover:underline">
+                    {t("match.faucetLink")}
+                  </Link>
+                </p>
+              )}
               <button
                 onClick={error === "rules" ? () => window.location.reload() : retryAfterError}
                 className="btn3d btn3d--magenta mt-5"

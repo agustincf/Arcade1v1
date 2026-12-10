@@ -43,6 +43,7 @@ import { deliverNotice, validateNotifyUrl } from "./match-notify.js";
 import { jsonMapStore } from "./persist.js";
 import { authRequiredFor } from "./config-guard.js";
 import { paidTableClosed, type EscrowExpect } from "./escrow-check.js";
+import { chainIdFromEnv } from "./env.js";
 import { forgetLiveAttempts, saveLiveAttempt, withLiveLock } from "./live-store.js";
 import { recordMatchCreated, recordMatchSettled, recordVerificationRejected } from "./stats.js";
 
@@ -291,6 +292,10 @@ export interface Match {
    *  asiento firmado no se puede revocar en el contrato: si uno se une igual
    *  antes de `fundDeadline`, la cadena manda y vuelve a ser el p2. */
   revokedSeats?: string[];
+  /** Mesa de plata: cuándo perdió el lugar cada uno de `revokedSeats` (epoch
+   *  ms). Durante `PAID_SEAT_COOLDOWN_MS` no se lo sienta frente a otro que ya
+   *  depositó (ver `lostPaidSeatRecently`). */
+  seatLostAt?: Record<string, number>;
   eloUpdate?: { p1: RatingUpdate; p2: RatingUpdate }; // cambio de rating al liquidar
   /** Intentos EN VIVO por jugador (juegos en vivo; ver live.ts). */
   live?: Record<string, LiveAttempt>;
@@ -1049,6 +1054,15 @@ export async function matchmake(
     }
   }
 
+  // Mesa de plata: solo se sienta (o abre) quien tiene el USDC de la mesa en
+  // la red del árbitro, y quien acaba de dejar plantado a otro no se sienta
+  // frente a nadie por un rato (abre la suya).
+  let seatBanned = false;
+  if (stake !== 0 && onchainEnabled()) {
+    await assertCanFundSeat(address, stake);
+    seatBanned = lostPaidSeatRecently(address);
+  }
+
   // Hay rivales esperando: emparejamos con el primero (orden de llegada) que
   // se pueda. Cada jugador abre/se une on-chain por su cuenta -> el árbitro no
   // crea la partida ni paga gas. Los reales van antes que los sparring, y un
@@ -1084,7 +1098,7 @@ export async function matchmake(
     }
     return undefined;
   };
-  const real = await sitWith(rivals.filter((w) => !isSparringSeat(w)));
+  const real = seatBanned ? undefined : await sitWith(rivals.filter((w) => !isSparringSeat(w)));
   if (real) return real;
 
   // Ladder gratis sin rival real en la fila: el desafío abierto más viejo de
@@ -1195,6 +1209,45 @@ export const OPEN_GRACE_MS = 10 * 60_000;
  *  tiempo antes de que venza el fondeo. */
 export const JOIN_WINDOW_MS = 10 * 60_000;
 
+/** RIVAL FANTASMA, segunda vuelta (antes de mainnet): quien perdió el lugar de
+ *  p2 por no unirse no vuelve a sentarse frente a otro que ya depositó durante
+ *  este tiempo (igual a `WAIT_TTL`: a una misma espera no la retiene dos veces).
+ *  Puede abrir su propia mesa: ahí el que deposita primero es él. */
+export const PAID_SEAT_COOLDOWN_MS = WAIT_TTL;
+
+/** ¿`address` perdió hace poco el lugar de p2 en alguna mesa de plata? */
+function lostPaidSeatRecently(address: string, now = Date.now()): boolean {
+  for (const m of matches.values()) {
+    const at = m.stake !== 0 ? m.seatLostAt?.[address] : undefined;
+    if (at !== undefined && now - at < PAID_SEAT_COOLDOWN_MS) return true;
+  }
+  return false;
+}
+
+/** El que no puede pagar la mesa no se sienta (antes de mainnet). Sentarse en
+ *  una mesa de plata solo cuesta una firma: sin esto, wallets vacías (o un
+ *  agente que quedó apuntando a otra red) se sentaban frente a quien ya había
+ *  depositado y lo retenían `JOIN_WINDOW_MS` cada una. Si la cadena no
+ *  contesta, no se frena a nadie: el plazo para unirse sigue cubriendo. */
+async function assertCanFundSeat(address: string, stake: number): Promise<void> {
+  const read = escrowChain().usdcBalance;
+  if (!read) return;
+  let have: bigint;
+  try {
+    have = await read(address as Hex);
+  } catch (e) {
+    console.error(`[fila] no se pudo leer el USDC de ${address}:`, (e as Error).message);
+    return;
+  }
+  const need = stakeUnits(stake);
+  if (have < need) {
+    throw new Error(
+      `insufficient USDC for a ${stake} USDC table: this wallet has ${have} micro-USDC ` +
+        `on chain ${chainIdFromEnv()}, needs ${need}`,
+    );
+  }
+}
+
 /** Limpia la fila de una mesa: lo que ya no puede emparejarse sale. */
 function pruneQueue(k: string, now = Date.now()): void {
   for (const w of queued(k)) {
@@ -1304,6 +1357,7 @@ async function checkJoin(m: Match, now: number): Promise<void> {
   if (m.scores[m.p2] !== undefined || m.live?.[m.p2]) return;
   console.log(`[fila] ${m.id}: ${m.p2} no se unió a tiempo; la partida vuelve a la fila`);
   m.revokedSeats = [...(m.revokedSeats ?? []), m.p2];
+  m.seatLostAt = { ...m.seatLostAt, [m.p2]: now };
   m.p2 = undefined;
   m.pairedAt = undefined;
   m.status = "waiting";

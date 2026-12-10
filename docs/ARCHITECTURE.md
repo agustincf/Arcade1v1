@@ -734,7 +734,8 @@ arcade:lease:epoch`, which is atomic; the owner is the instance holding the
   a paid table; `commit` is the first 7
   characters of `RENDER_GIT_COMMIT` (`version.ts`, `null` outside Render),
   enough to confirm from outside which build is serving and how the handoff
-  ended. With the 1v1 escrow on it adds `escrow` (`ok`/`blocked`/`unverified`):
+  ended. With the 1v1 escrow on it adds `network` (`{ chainId, escrow }`, so a
+  paid agent notices a stale pin before taking a seat) and `escrow` (`ok`/`blocked`/`unverified`):
   the `escrow-check` job compares the chain, `arbiter()`, `feeBps()` and
   `allowedStake` with the arbiter's config every minute, and paid tables stay
   closed until they match. It also adds `paidOpen` (the paid matches not yet

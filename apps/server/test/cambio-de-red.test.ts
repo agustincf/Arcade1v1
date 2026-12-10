@@ -106,6 +106,9 @@ test("árbitro: paidOpen cuenta las mesas de plata abiertas; durante el cambio n
   assert.equal(h.escrow, "ok");
   assert.equal(h.paidOpen, openPaidMatches().length);
   assert.equal(h.networkSwitch, undefined);
+  // La red y el escrow de las mesas de plata, para que un agente note antes de
+  // sentarse que su configuración apunta a otra red.
+  assert.deepEqual(h.network, { chainId: 31337, escrow: "0x" + "e".repeat(40) });
 
   const t = deps(VIEJA, () => ["0xviejo"]);
   await ns.reviewNetworkSwitch(t.d);

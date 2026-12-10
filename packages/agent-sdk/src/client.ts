@@ -162,6 +162,11 @@ export interface ArbiterHealth {
   commit?: string | null;
   mode?: string;
   escrow?: string;
+  /** Mesas de plata abiertas en la cadena que todavía no cerraron. */
+  paidOpen?: number;
+  /** Con el escrow del 1v1 activo: su red y su dirección (minúsculas). Un
+   *  agente con `paid1v1` las compara con las suyas antes de sentarse. */
+  network?: { chainId: number; escrow: string };
   rules?: Record<string, number>;
 }
 

@@ -165,6 +165,24 @@ const preflightFails: [
     undefined,
     (c) => (c.healthBody = { ...c.healthBody, rules: { ...RULES_V, racing: 99 } }),
   ],
+  [
+    "/health en otra red (el árbitro pasó a mainnet y el pin quedó en testnet)",
+    {},
+    {},
+    undefined,
+    (c) => (c.healthBody = { ...c.healthBody, network: { chainId: 8453, escrow: ESCROW } }),
+  ],
+  [
+    "/health con otro escrow",
+    {},
+    {},
+    undefined,
+    (c) =>
+      (c.healthBody = {
+        ...c.healthBody,
+        network: { chainId: 31337, escrow: "0x" + "9".repeat(40) },
+      }),
+  ],
 ];
 
 for (const [name, state, cfg, chainHex, tweak] of preflightFails) {
@@ -187,6 +205,16 @@ test("revisión previa: un juego con semilla corta sin tocar la red", async () =
   const { rpc, paid } = await setup();
   await rejectsAt(paid.preflight("2048", 1), "check", /live games only/);
   assert.deepEqual(rpc.calls, []);
+});
+
+test("revisión previa: /health con la misma red y el mismo escrow (otra capitalización) pasa", async () => {
+  const { client, paid } = await setup();
+  client.healthBody = {
+    ...client.healthBody,
+    network: { chainId: 31337, escrow: ESCROW.toUpperCase().replace("0X", "0x") },
+  };
+  const pre = await paid.preflight("racing", 1);
+  assert.equal(pre.units, UNITS);
 });
 
 test("revisión previa: Space Invaders en vivo también entra", async () => {

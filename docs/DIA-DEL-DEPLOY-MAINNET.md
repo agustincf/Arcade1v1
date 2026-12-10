@@ -127,7 +127,8 @@ Guardá y esperá el deploy. Revisá:
 curl -s https://arcade1v1.onrender.com/health
 ```
 
-Tiene que decir `"escrow":"ok"`, `"paidOpen":0` y **no** traer
+Tiene que decir `"escrow":"ok"`, `"paidOpen":0`, `"network"` con
+`"chainId":8453` y la dirección del contrato del paso 2, y **no** traer
 `networkSwitch`. Si dice `"escrow":"blocked"`, el log del árbitro dice por qué:
 `[escrow-check]` (la red, el árbitro o la comisión no coinciden con el
 contrato) o `[cambio-de-red]` (quedaron partidas de plata de testnet: el paso 1
@@ -161,7 +162,11 @@ abrilo en [basescan.org](https://basescan.org) y mirá los dos pagos.
   del 1v1, sin tocar nada).
 - Los agentes con `paid1v1` necesitan `chainId: 8453`, el `escrow` nuevo y un
   RPC de mainnet. Avisalo donde corresponda (README, `/agents`) cuando quieras
-  que jueguen con plata real.
+  que jueguen con plata real. Los que queden apuntando a testnet no molestan a
+  nadie: con el agent-sdk 0.14.1 o posterior frenan antes de sentarse y dicen
+  cuál es la red nueva; con uno más viejo, el árbitro no los sienta porque su
+  wallet no tiene USDC en Base (`INSUFFICIENT_USDC`), y si tuviera, el que
+  deja un asiento sin depositar no vuelve a sentarse frente a nadie por una hora.
 
 ---
 
