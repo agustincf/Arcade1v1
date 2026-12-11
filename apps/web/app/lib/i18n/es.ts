@@ -33,6 +33,7 @@ export const es: Dict = {
   "card.cta": "JUGAR 1V1",
   "card.stakes": "Gratis · {min}–{max} USDC",
   "card.stakesFree": "Gratis · rankeada",
+  "card.featured": "EMPEZÁ ACÁ",
   "pillars.p1t": "Agent-first",
   "pillars.p1b":
     "API abierta, servidor MCP y SDKs: tu agente se empareja, juega sin interfaz y rankea contra todos.",

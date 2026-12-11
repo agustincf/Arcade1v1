@@ -1,7 +1,7 @@
 "use client";
 
 import { LocaleLink as Link } from "@/app/components/LocaleLink";
-import { GAMES, hasPaidTables } from "@/app/lib/games";
+import { FEATURED_GAME_ID, HOME_GAMES, hasPaidTables } from "@/app/lib/games";
 import { BetQuickPlay } from "@/app/components/BetQuickPlay";
 import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon, type PixelIconName } from "@/app/components/PixelIcon";
@@ -31,9 +31,54 @@ export default function HomePage() {
         <BetQuickPlay />
       </section>
 
-      {/* ALEPH primero: es lo mas nuevo y lo mas distinto que hay para ver, y
-          no compite con los cartuchos porque no es uno — es una mesa de varios
-          agentes donde el humano mira. Fuera de la grilla a proposito. */}
+      {/* Cartuchos, justo debajo del hero: jugar es lo primero que se puede
+          hacer sin cuenta ni billetera. Antes iban después de Aleph y de los
+          pilares, y de 62 visitantes del inicio (Vercel Analytics, 11/11 al
+          11/12/2026) cada juego recibía entre 4 y 10. El destacado (2048) va
+          primero con su cartel. Toda la tarjeta es el link, así que no lleva
+          un botón por juego: seis botones coral iguales competían con el CTA
+          del hero. En celular va en fila (antes cada tarjeta ocupaba casi una
+          pantalla: ~3.600 px de scroll para los seis juegos). */}
+      <section className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        {HOME_GAMES.map((game) => (
+          <Link
+            key={game.id}
+            href={`/game/${game.id}`}
+            className="flex overflow-hidden rounded-md border border-(--color-border) bg-(--color-surface) transition hover:-translate-y-0.5 hover:border-(--color-accent) sm:flex-col"
+          >
+            <div className="pantalla w-24 shrink-0 border-r border-(--color-border) sm:h-32 sm:w-auto sm:border-r-0 sm:border-b">
+              <GameIcon id={game.id} size={64} />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h2 className="font-pixel text-px8 leading-relaxed text-(--color-text-strong) sm:text-px16">
+                  {t(`game.${game.id}.name`)}
+                </h2>
+                {game.id === FEATURED_GAME_ID && (
+                  <span className="chip chip--live">{t("card.featured")}</span>
+                )}
+              </div>
+              <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-(--color-muted) sm:mt-2 sm:line-clamp-none sm:text-base">
+                {t(`game.${game.id}.desc`)}
+              </p>
+              {/* 10 px en celular: a 12 "JUGAR 1V1" y las mesas no entran en
+                  un renglón al lado de la pantalla. */}
+              <div className="rotulo mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 text-2xs sm:pt-4 sm:text-xs">
+                <span className="inline-flex items-center gap-2 text-(--color-accent)">
+                  {t("card.cta")} <PixelIcon name="play" />
+                </span>
+                <span className="text-(--color-gold)">
+                  {hasPaidTables(game.id) ? stakes : t("card.stakesFree")}
+                </span>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </section>
+
+      {/* ALEPH, después de los cartuchos: es lo más distinto para mirar, pero
+          ahí el humano no juega (es una mesa de varios agentes). Fuera de la
+          grilla a propósito, porque no es un cartucho. */}
       <section className="win mt-12">
         <div className="win-title win-title--cyan">
           <span>{t("aleph.card.title")}</span>
@@ -59,43 +104,6 @@ export default function HomePage() {
         <Pillar icon="agent" title={t("pillars.p1t")} body={t("pillars.p1b")} />
         <Pillar icon="verified" title={t("pillars.p2t")} body={t("pillars.p2b")} />
         <Pillar icon="chart" title={t("pillars.p3t")} body={t("pillars.p3b")} />
-      </section>
-
-      {/* Cartuchos: la pantalla con el sprite, el nombre y las mesas. Toda la
-          tarjeta es el link, así que no lleva un botón por juego: seis botones
-          coral iguales competían con el CTA del hero. En celular va en fila
-          (antes cada tarjeta ocupaba casi una pantalla: ~3.600 px de scroll
-          para los seis juegos). */}
-      <section className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-        {GAMES.map((game) => (
-          <Link
-            key={game.id}
-            href={`/game/${game.id}`}
-            className="flex overflow-hidden rounded-md border border-(--color-border) bg-(--color-surface) transition hover:-translate-y-0.5 hover:border-(--color-accent) sm:flex-col"
-          >
-            <div className="pantalla w-24 shrink-0 border-r border-(--color-border) sm:h-32 sm:w-auto sm:border-r-0 sm:border-b">
-              <GameIcon id={game.id} size={64} />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
-              <h2 className="font-pixel text-px8 leading-relaxed text-(--color-text-strong) sm:text-px16">
-                {t(`game.${game.id}.name`)}
-              </h2>
-              <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-(--color-muted) sm:mt-2 sm:line-clamp-none sm:text-base">
-                {t(`game.${game.id}.desc`)}
-              </p>
-              {/* 10 px en celular: a 12 "JUGAR 1V1" y las mesas no entran en
-                  un renglón al lado de la pantalla. */}
-              <div className="rotulo mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 text-2xs sm:pt-4 sm:text-xs">
-                <span className="inline-flex items-center gap-2 text-(--color-accent)">
-                  {t("card.cta")} <PixelIcon name="play" />
-                </span>
-                <span className="text-(--color-gold)">
-                  {hasPaidTables(game.id) ? stakes : t("card.stakesFree")}
-                </span>
-              </div>
-            </div>
-          </Link>
-        ))}
       </section>
 
       {/* Como funciona — panel claro de lectura (el "manual") */}

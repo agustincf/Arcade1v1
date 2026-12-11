@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { LocaleLink as Link, useLocalePath } from "@/app/components/LocaleLink";
 import { useRouter } from "next/navigation";
-import { GAMES } from "@/app/lib/games";
+import { HOME_GAMES } from "@/app/lib/games";
 import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { useT } from "@/app/lib/i18n";
@@ -13,7 +13,8 @@ export function BetQuickPlay() {
   const lp = useLocalePath();
   const { t } = useT();
   const [picking, setPicking] = useState(false);
-  const live = GAMES.filter((g) => g.status === "live");
+  // Mismo orden que la grilla de la portada: el juego destacado primero.
+  const live = HOME_GAMES.filter((g) => g.status === "live");
 
   // "Probar gratis" va a la LADDER GRATIS (bet=0): rival real + ELO, sin
   // depósito. El modo práctica offline sigue vivo en ?free=1.

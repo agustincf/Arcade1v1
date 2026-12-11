@@ -31,6 +31,20 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   del SDK (`APPROVE_GAS` + `DEPOSIT_GAS` = 295.000, por 1,5 el precio del gas)
   sigue alcanzando con margen.
 
+### Cambiado
+
+- **Portada: los juegos primero, con 2048 destacado.** Los seis juegos pasan a
+  ir justo debajo del título. Antes estaban después de la tarjeta de Aleph y de
+  los tres pilares. 2048 va primero, con el cartel "EMPEZÁ ACÁ" ("START HERE",
+  "COMMENCEZ ICI"), y también encabeza el selector de "Probar gratis". El
+  motivo son los datos de Vercel Analytics del 11/11 al 11/12/2026: de 62
+  visitantes del inicio, cada juego recibía entre 4 y 10, y 2048 es el que más
+  engancha (unas 7 pantallas de partida por visitante, contra 1 o 2 en los
+  otros). Aleph y los pilares siguen en la portada, debajo de los juegos. El
+  orden del ranking, del sitemap y del espectador no cambia (`GAMES`): la
+  portada usa su propio orden (`HOME_GAMES`, `FEATURED_GAME_ID` en
+  `apps/web/app/lib/games.ts`).
+
 ## [3.22.0] — 2026-12-10
 
 **Mesas de plata: nadie se sienta frente a quien ya depositó sin poder pagar.**
