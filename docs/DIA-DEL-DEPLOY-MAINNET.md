@@ -25,12 +25,26 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
       (`npx tsx packages/contracts/deploy-mainnet.ts hash`). Sin ese archivo,
       el script de deploy no firma nada.
 - [ ] **La Safe creada en Base** (O1), en [app.safe.global](https://app.safe.global),
-      red **Base**, con tu Ledger como firmante. Anotá su dirección: es
+      red **Base**, con la cuenta de MetaMask del deploy (abajo) como firmante.
+      Anotá su dirección: es
       `SAFE_ADDRESS`, la dueña del contrato (puede cambiar el árbitro, la wallet
       de cobro y la comisión, así que no conviene que sea una wallet común).
-- [ ] **Tu Ledger** con la app de Ethereum, y una cuenta suya con un poco de
-      ETH en Base para el gas del deploy (con unos USD 5 sobra; el script
-      chequea que alcance antes de firmar). Es `DEPLOYER_ADDRESS`.
+- [ ] **Una cuenta de MetaMask nueva, solo para el deploy**, **sin "smart
+      account"** (si la activaste, el script se niega: la cuenta tendría
+      código), con un poco de ETH en Base para el gas (con unos USD 5 sobra; el
+      script chequea que alcance antes de firmar). Es `DEPLOYER_ADDRESS`. Tu
+      clave nunca sale de MetaMask: forge abre una página en el navegador y
+      MetaMask firma cada transacción.
+- [ ] **La prueba de la firma con MetaMask en testnet**, con esa misma cuenta y
+      un poco de ETH de Base Sepolia (de un faucet, gratis): manda las mismas 6
+      transacciones que el deploy real, sin plata real.
+
+      ```bash
+      bash packages/contracts/prueba-metamask-sepolia.sh <tu cuenta de MetaMask>
+      ```
+
+      Tiene que terminar en `✅ La firma con MetaMask anda`.
+
 - [ ] **La wallet que cobra la comisión**: tu MetaMask (es `PLATFORM_WALLET`).
       Confirmá la dirección ese día, copiándola de MetaMask.
 - [ ] **La llave del árbitro.** Recomendado: **la misma que hoy** (la de
@@ -75,12 +89,12 @@ quedan para reembolsar a mano en el contrato viejo (lo frena y lo avisa:
    liquida o se reembolsa sola (esperando rival: hasta 1 h; jugándose: la
    ventana de 2 h más el pago).
 
-### 2. Desplegar el contrato (con la Ledger)
+### 2. Desplegar el contrato (con MetaMask)
 
 En `packages/contracts/.env.mainnet` (ver `DEPLOY.md`): `BASE_MAINNET_RPC_URL`,
 `DEPLOYER_ADDRESS`, `SAFE_ADDRESS`, `ARBITER_ADDRESS`, `PLATFORM_WALLET` y
-`ETHERSCAN_API_KEY`. Después, con la Ledger conectada y la app de Ethereum
-abierta:
+`ETHERSCAN_API_KEY`. Después, con MetaMask abierto en el navegador, en la cuenta
+del deploy y en la red Base:
 
 ```bash
 bash packages/contracts/deploy-base-mainnet.sh chequeos
@@ -94,13 +108,22 @@ Si algo falla, dice qué. Con los chequeos en verde:
 bash packages/contracts/deploy-base-mainnet.sh
 ```
 
-Pide escribir `MAINNET` y la Ledger pide 6 firmas (el contrato, las 4 mesas y el
-traspaso a la Safe). **Anotá la dirección del contrato** que imprime al final.
+Pide escribir `MAINNET` y abre una página de Foundry en el navegador
+(`http://127.0.0.1:9545`; si no se abre sola o se abre en un navegador sin
+MetaMask, abrila a mano en el que tenga MetaMask). Ahí:
+
+1. En la lista elegí **MetaMask**, tocá **Connect Wallet** y después **Confirm
+   Connection**. Tiene que decir tu cuenta y `chain: Base (8453)`.
+2. Para cada una de las 6 transacciones (el contrato, las 4 mesas y el traspaso
+   a la Safe): tocá **Sign & Send** en la página y confirmá en MetaMask. Van de
+   a una: la siguiente aparece cuando la anterior quedó confirmada.
+3. No cierres la pestaña ni la terminal hasta que la terminal termine. **Anotá la dirección del contrato** que imprime al final.
 
 ### 3. La Safe acepta el contrato
 
 En app.safe.global (red Base) → Transaction Builder → la dirección del contrato
-→ `acceptOwnership()`, y firmalo con la Ledger. Después:
+→ `acceptOwnership()`, y firmalo con MetaMask (la cuenta firmante de la Safe).
+Después:
 
 ```bash
 bash packages/contracts/deploy-base-mainnet.sh verificar <dirección del contrato>

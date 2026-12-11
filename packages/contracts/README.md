@@ -248,22 +248,23 @@ bash deploy-base-mainnet.sh verificar <dirección>   # releer un deploy (p. ej. 
   pre-auditoría, por decisión del dueño de salir sin auditoría externa; si es
   `null` no hay deploy), el árbol está limpio y el commit está en `main`,
   la red es Base (8453) con el USDC de Circle, la Safe contesta como una Safe,
-  la Ledger y el árbitro son cuentas comunes (sin delegación EIP-7702) y
+  la cuenta de MetaMask y el árbitro son cuentas comunes (sin delegación EIP-7702) y
   alcanza el gas.
-- **El deploy** (`script/DeployMainnet.s.sol`, firma la Ledger): red, USDC,
+- **El deploy** (`script/DeployMainnet.s.sol`, firma MetaMask con `forge --browser --slow`): red, USDC,
   comisión (15%) y mesas (1, 2, 5, 10) son constantes del script, atadas a la
-  web por `test/deploy-mainnet.test.ts`; la Ledger habilita las mesas y le
+  web por `test/deploy-mainnet.test.ts`; esa cuenta habilita las mesas y le
   pasa el contrato a la Safe (`transferOwnership`; la Safe después firma
   `acceptOwnership()`). La fuente va a Basescan (`--verify`).
 - **Después** (`verificar`): el código desplegado contra el compilado (salvo
   los inmutables), cada parámetro, las mesas, el dominio EIP-712, el traspaso
   a la Safe y la fuente en Basescan.
 
-Requiere `.env.mainnet` con `DEPLOYER_ADDRESS` (la Ledger), `SAFE_ADDRESS`,
+Requiere `.env.mainnet` con `DEPLOYER_ADDRESS` (la cuenta de MetaMask), `SAFE_ADDRESS`,
 `ARBITER_ADDRESS`, `PLATFORM_WALLET`, `ETHERSCAN_API_KEY` y, opcional,
 `BASE_MAINNET_RPC_URL` (detalle en
 [`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md)). Ensayo completo, salvo
-la Ledger, en una copia de Base con el USDC real (corre en CI). Después de
+MetaMask (la firma se prueba aparte en Base Sepolia con
+`prueba-metamask-sepolia.sh`), en una copia de Base con el USDC real (corre en CI). Después de
 desplegar y releer, juega de verdad sobre ese contrato: el árbitro y agentes
 del SDK en la red 8453 depositan, cobran, empatan, y un ganador que el USDC de
 Circle bloquea cobra después (paso 7, `apps/server/src/sdk-1v1-onchain-e2e.ts`):

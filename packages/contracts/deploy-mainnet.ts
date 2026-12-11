@@ -11,7 +11,8 @@
 // aprobado (build-aprobada.json: el hash del bytecode de creación, que cubre la
 // fuente, las librerías, el compilador y su configuración), el árbol está limpio
 // y el commit está en main, la red es Base mainnet con el USDC real, la Safe es
-// una Safe, la Ledger y la llave del árbitro no tienen código, y alcanza el gas.
+// una Safe, la cuenta de MetaMask que firma y la llave del árbitro no tienen
+// código, y alcanza el gas.
 // Después de firmar (verificar): relee el contrato desplegado —el código contra
 // el compilado, cada parámetro, las mesas, el dominio EIP-712 y el traspaso a la
 // Safe— y comprueba que la fuente quedó verificada en Basescan.
@@ -33,8 +34,10 @@ import {
   http,
   isAddress,
   keccak256,
+  parseAbi,
   zeroAddress,
   type Hex,
+  type PublicClient,
 } from "viem";
 
 export const BASE_CHAIN_ID = 8453;
@@ -163,16 +166,17 @@ function envProblems(env: Record<string, string | undefined>): string[] {
     else if (!isAddress(val, { strict: false })) p.push(`${v} no es una dirección ("${val}")`);
   }
   const { DEPLOYER_ADDRESS: dep, ARBITER_ADDRESS: arb, PLATFORM_WALLET: plat } = env;
-  // El árbitro firma desde un servidor: su llave no puede ser la Ledger, ni la
+  // El árbitro firma desde un servidor: su llave no puede ser la cuenta que
+  // despliega (la de MetaMask), ni la
   // Safe, ni la que junta la comisión.
-  if (same(arb, dep)) p.push("ARBITER_ADDRESS es la Ledger que despliega");
+  if (same(arb, dep)) p.push("ARBITER_ADDRESS es la cuenta de MetaMask que despliega");
   if (same(arb, env.SAFE_ADDRESS)) p.push("ARBITER_ADDRESS es la Safe");
   if (same(arb, plat)) p.push("ARBITER_ADDRESS es la wallet de la comisión");
   // Variables de la versión anterior del deploy: el script ya no las lee, y un
   // valor distinto del fijo pasaría sin que nadie se entere.
   if (env.OWNER_ADDRESS) {
     p.push(
-      "OWNER_ADDRESS ya no se usa: la Ledger que firma va en DEPLOYER_ADDRESS y la dueña final es SAFE_ADDRESS",
+      "OWNER_ADDRESS ya no se usa: la cuenta de MetaMask que firma va en DEPLOYER_ADDRESS y la dueña final es SAFE_ADDRESS",
     );
   }
   if (env.USDC_ADDRESS && !same(env.USDC_ADDRESS, USDC_BASE)) {
@@ -256,7 +260,7 @@ export function preflightChecks(f: PreflightFacts): Check[] {
     checks.push(fail("safe", "SAFE_ADDRESS no contesta como una Safe (getThreshold)"));
   } else {
     const single =
-      f.safe.threshold === 1 ? " (con una sola firma no protege más que una Ledger)" : "";
+      f.safe.threshold === 1 ? " (con una sola firma no protege más que una wallet común)" : "";
     checks.push(
       ok(
         "safe",
@@ -270,16 +274,18 @@ export function preflightChecks(f: PreflightFacts): Check[] {
   } else {
     const p: string[] = [];
     // Una cuenta con código (una delegación EIP-7702) la puede mover un
-    // contrato además de su llave: la Ledger queda de dueña hasta que la Safe
+    // contrato además de su llave: la cuenta de MetaMask queda de dueña hasta que la Safe
     // acepte, y el árbitro firma los pagos.
     if (f.accounts.deployerHasCode)
-      p.push("DEPLOYER_ADDRESS tiene código (¿una delegación EIP-7702?)");
+      p.push(
+        'DEPLOYER_ADDRESS tiene código (¿la "smart account" de MetaMask, una delegación EIP-7702?): usá una cuenta sin smart account',
+      );
     if (f.accounts.arbiterHasCode)
       p.push("ARBITER_ADDRESS tiene código: tiene que ser una llave común");
     checks.push(
       p.length
         ? fail("cuentas", p.join("; "))
-        : ok("cuentas", "la Ledger y el árbitro son cuentas comunes"),
+        : ok("cuentas", "la cuenta de MetaMask y el árbitro son cuentas comunes"),
     );
   }
 
@@ -289,11 +295,13 @@ export function preflightChecks(f: PreflightFacts): Check[] {
     checks.push(
       fail(
         "saldo",
-        `la Ledger tiene ${formatEther(f.balance.wei)} ETH y el deploy pide al menos ${formatEther(f.balance.requiredWei)}`,
+        `la cuenta de MetaMask tiene ${formatEther(f.balance.wei)} ETH y el deploy pide al menos ${formatEther(f.balance.requiredWei)}`,
       ),
     );
   } else {
-    checks.push(ok("saldo", `${formatEther(f.balance.wei)} ETH en la Ledger (alcanza)`));
+    checks.push(
+      ok("saldo", `${formatEther(f.balance.wei)} ETH en la cuenta de MetaMask (alcanza)`),
+    );
   }
   return checks;
 }
@@ -419,7 +427,7 @@ export function deploymentChecks(e: DeployExpect, f: DeployFacts): Check[] {
       checks.push({
         id: "duenio",
         status: "pending",
-        msg: `falta que la Safe acepte: la dueña sigue siendo la Ledger hasta que la Safe firme acceptOwnership() en ${e.escrow}`,
+        msg: `falta que la Safe acepte: la dueña sigue siendo la cuenta de MetaMask hasta que la Safe firme acceptOwnership() en ${e.escrow}`,
       });
     } else {
       checks.push(
@@ -499,6 +507,12 @@ const DIR = dirname(fileURLToPath(import.meta.url));
 const ARTIFACT = join(DIR, "out/Escrow1v1.sol/Escrow1v1.json");
 const APPROVED_FILE = join(DIR, "build-aprobada.json");
 const TOOL_ENV = { ...process.env, PATH: `${homedir()}/.foundry/bin:${process.env.PATH ?? ""}` };
+
+/** `--browser` abre solo el navegador por defecto. Con NO_ABRIR_NAVEGADOR=1 no
+ *  lo abre: la página queda en http://localhost:9545 para abrirla en el que
+ *  tenga MetaMask. */
+const browserFlags = () =>
+  process.env.NO_ABRIR_NAVEGADOR === "1" ? ["--browser", "--browser-disable-open"] : ["--browser"];
 
 const rpcUrl = () => process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org";
 const client = () => createPublicClient({ transport: http(rpcUrl()) });
@@ -588,8 +602,8 @@ function readApproved(): ApprovedBuild | null {
   return a;
 }
 
-const hasCode = async (address: string) => {
-  const code = await client().getCode({ address: address as Hex });
+const hasCode = async (address: string, c: { getCode: PublicClient["getCode"] } = client()) => {
+  const code = await c.getCode({ address: address as Hex });
   return !!code && code !== "0x";
 };
 
@@ -816,9 +830,13 @@ const anyFail = (checks: Check[]) => checks.some((c) => c.status === "fail");
 /** El escrow del último `forge script --broadcast` de DeployMainnet.
  *  `notBefore` (epoch ms): si el registro es anterior, es de otro intento (forge
  *  falló antes de mandar nada) y no cuenta. */
-export function lastBroadcastEscrow(notBefore?: number): string | null {
+export function lastBroadcastEscrow(
+  notBefore?: number,
+  script = "DeployMainnet.s.sol",
+  chainId = BASE_CHAIN_ID,
+): string | null {
   const dir = process.env.FOUNDRY_BROADCAST || join(DIR, "broadcast");
-  const file = join(dir, "DeployMainnet.s.sol", String(BASE_CHAIN_ID), "run-latest.json");
+  const file = join(dir, script, String(chainId), "run-latest.json");
   if (!existsSync(file)) return null;
   if (notBefore !== undefined && statSync(file).mtimeMs < notBefore) return null;
   return escrowFromBroadcast(JSON.parse(readFileSync(file, "utf8")));
@@ -896,7 +914,7 @@ async function deploy(): Promise<boolean> {
   const env = process.env;
   console.log(`
 ⚠️  ESTÁS POR DESPLEGAR EN BASE MAINNET — ESTO MANEJA DINERO REAL.
-    Firma (y dueña hasta que la Safe acepte): ${env.DEPLOYER_ADDRESS}  ← tu Ledger
+    Firma (y dueña hasta que la Safe acepte): ${env.DEPLOYER_ADDRESS}  ← tu MetaMask
     Dueña final (Safe)                       : ${env.SAFE_ADDRESS}
     Árbitro (firma resultados y asientos)    : ${env.ARBITER_ADDRESS}
     Wallet de la comisión                    : ${env.PLATFORM_WALLET}
@@ -905,7 +923,10 @@ async function deploy(): Promise<boolean> {
     USDC                                     : ${USDC_BASE}
     Build                                    : commit ${facts.approved?.commit} (${facts.approved?.basis})
 
-    La Ledger te va a pedir 6 firmas: el contrato, las 4 mesas y el traspaso a la Safe.
+    Se abre una página en el navegador (http://localhost:9545): conectá ahí la
+    cuenta de MetaMask del deploy, en la red Base. MetaMask te va a pedir 6
+    firmas, una por vez: el contrato, las 4 mesas y el traspaso a la Safe.
+    No cierres esa pestaña ni la terminal hasta que termine.
 `);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await rl.question("Escribí MAINNET en mayúsculas para confirmar: ");
@@ -925,7 +946,7 @@ async function deploy(): Promise<boolean> {
       "script/DeployMainnet.s.sol:DeployMainnet",
       "--rpc-url",
       rpcUrl(),
-      "--ledger",
+      ...browserFlags(),
       "--sender",
       env.DEPLOYER_ADDRESS!,
       "--broadcast",
@@ -975,6 +996,103 @@ Próximos pasos:
   return good;
 }
 
+// ---- Ensayo de la firma con MetaMask, en Base Sepolia -------------------------
+
+export const BASE_SEPOLIA_CHAIN_ID = 84532;
+const SEPOLIA_RPC = () => process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org";
+
+/** Manda las mismas 6 transacciones que el deploy real (PruebaMetaMask.s.sol),
+ *  firmadas con MetaMask como el día del deploy (`--browser --slow --sender`),
+ *  en Base Sepolia: sin plata real y sin la Safe. Después relee el contrato. */
+async function pruebaMetaMask(cuenta: string | undefined): Promise<boolean> {
+  if (!cuenta || !isAddress(cuenta, { strict: false })) {
+    console.log("❌ Pasá la dirección de tu cuenta de MetaMask: prueba-metamask 0x...");
+    return false;
+  }
+  const c = createPublicClient({ transport: http(SEPOLIA_RPC()) });
+  const chainId = await c.getChainId();
+  if (chainId !== BASE_SEPOLIA_CHAIN_ID) {
+    console.log(`❌ El nodo dice red ${chainId}, no Base Sepolia (${BASE_SEPOLIA_CHAIN_ID}).`);
+    return false;
+  }
+  if (await hasCode(cuenta, c)) {
+    console.log(
+      '❌ Esa cuenta tiene código (la "smart account" de MetaMask, EIP-7702). Usá una cuenta sin smart account.',
+    );
+    return false;
+  }
+  const wei = await c.getBalance({ address: cuenta as Hex });
+  const minimo = 4_000_000_000_000_000n; // 0,004 ETH de prueba: lo que forge estima para las 6 (gasta menos)
+  if (wei < minimo) {
+    console.log(
+      `❌ La cuenta tiene ${formatEther(wei)} ETH en Base Sepolia; hace falta al menos ${formatEther(minimo)} (de un faucet, es gratis).`,
+    );
+    return false;
+  }
+  console.log(`
+Prueba de la firma con MetaMask, en Base Sepolia (testnet, sin plata real).
+    Cuenta: ${cuenta}  (${formatEther(wei)} ETH de prueba)
+
+    Se abre una página en el navegador (http://localhost:9545): conectá ahí esa
+    cuenta de MetaMask, en la red Base Sepolia. MetaMask te va a pedir 6 firmas,
+    una por vez, igual que el día del deploy. No cierres esa pestaña ni la
+    terminal hasta que termine.
+`);
+  const started = Date.now();
+  const r = spawnSync(
+    "forge",
+    [
+      "script",
+      "script/PruebaMetaMask.s.sol:PruebaMetaMask",
+      "--rpc-url",
+      SEPOLIA_RPC(),
+      ...browserFlags(),
+      "--sender",
+      cuenta,
+      "--broadcast",
+      "--slow",
+      "-vv",
+    ],
+    { cwd: DIR, stdio: "inherit", env: TOOL_ENV },
+  );
+  const escrow = lastBroadcastEscrow(started, "PruebaMetaMask.s.sol", BASE_SEPOLIA_CHAIN_ID);
+  if (!escrow) {
+    console.log(`\n❌ forge terminó con código ${r.status} y no quedó contrato en el registro.`);
+    return false;
+  }
+  const abi = parseAbi([
+    "function owner() view returns (address)",
+    "function pendingOwner() view returns (address)",
+    "function allowedStake(uint256) view returns (bool)",
+  ]);
+  const at = escrow as Hex;
+  const [owner, pending, ...mesas] = await Promise.all([
+    c.readContract({ address: at, abi, functionName: "owner" }),
+    c.readContract({ address: at, abi, functionName: "pendingOwner" }),
+    ...STAKES_USDC.map((usdc) =>
+      c.readContract({
+        address: at,
+        abi,
+        functionName: "allowedStake",
+        args: [BigInt(usdc) * 1_000_000n],
+      }),
+    ),
+  ]);
+  const good =
+    r.status === 0 &&
+    same(owner as string, cuenta) &&
+    same(pending as string, cuenta) &&
+    mesas.every(Boolean);
+  console.log(`
+${good ? "✓" : "✗"} contrato de prueba: ${escrow}
+${same(owner as string, cuenta) ? "✓" : "✗"} dueño: ${owner}
+${same(pending as string, cuenta) ? "✓" : "✗"} dueño pendiente (el paso que el día real va a la Safe): ${pending}
+${mesas.every(Boolean) ? "✓" : "✗"} mesas habilitadas: ${STAKES_USDC.filter((_, i) => mesas[i]).join(", ")} USDC
+    https://sepolia.basescan.org/address/${escrow}
+${good ? "\n✅ La firma con MetaMask anda: el día del deploy es igual, en la red Base." : "\n❌ Algo no salió como el deploy real: no sigas y avisá."}`);
+  return good;
+}
+
 async function main(): Promise<number> {
   const [cmd = "desplegar", arg] = process.argv.slice(2);
   switch (cmd) {
@@ -990,6 +1108,8 @@ async function main(): Promise<number> {
     case "fuente":
       if (!arg) throw new Error("fuente <dirección>");
       return verifySource(arg) ? 0 : 1;
+    case "prueba-metamask":
+      return (await pruebaMetaMask(arg)) ? 0 : 1;
     case "hash": {
       // Lo que va en "aprobada" de build-aprobada.json (falta "basis": qué la
       // aprobó, p. ej. el informe de la auditoría).
@@ -999,7 +1119,9 @@ async function main(): Promise<number> {
       return 0;
     }
     default:
-      throw new Error(`no conozco "${cmd}": desplegar, chequeos, verificar, fuente o hash`);
+      throw new Error(
+        `no conozco "${cmd}": desplegar, chequeos, verificar, fuente, prueba-metamask o hash`,
+      );
   }
 }
 

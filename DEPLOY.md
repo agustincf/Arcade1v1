@@ -326,8 +326,10 @@ A diferencia de testnet, mainnet usa el **USDC real de Base**
 (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, verificado on-chain) y exige
 **llaves seguras**. Antes de desplegar, cerrá estos puntos:
 
-- [ ] **Dueño del contrato = una Safe multisig**, y una **Ledger** para firmar el
-      deploy (el script le pasa el contrato a la Safe, que lo acepta después).
+- [ ] **Dueño del contrato = una Safe multisig**, y una cuenta de **MetaMask**
+      nueva, solo para el deploy y sin "smart account", para firmarlo (forge
+      `--browser`: la clave no sale de MetaMask; el script le pasa el contrato
+      a la Safe, que lo acepta después).
       NUNCA una clave generada por script en un `.env`.
 - [ ] **Llave del árbitro resguardada** (KMS/HSM o secret del hosting), no en texto
       plano. Su dirección va en `ARBITER_ADDRESS` y debe coincidir con la del servidor.
@@ -372,19 +374,22 @@ quedan mesas de plata abiertas al cambiar, el árbitro de la red nueva no abre
 las suyas hasta que esas terminen solas (hasta ~3 h), y los depósitos quedan
 para reembolsar a mano en el contrato viejo (`network-switch.ts`).
 
-**Desplegar** (firma una Ledger, sin claves en disco). Primero, en
+**Desplegar** (firma MetaMask desde el navegador, sin claves en disco). Primero, en
 `packages/contracts/.env.mainnet`:
 
 ```bash
 BASE_MAINNET_RPC_URL=https://...        # tu nodo de Base mainnet (Alchemy/QuickNode)
-DEPLOYER_ADDRESS=0x...                  # la cuenta de tu Ledger que firma
+DEPLOYER_ADDRESS=0x...                  # la cuenta de MetaMask que firma
 SAFE_ADDRESS=0x...                      # la Safe que queda de dueña
 ARBITER_ADDRESS=0x...                   # la llave del árbitro (resguardada)
 PLATFORM_WALLET=0x...                   # cobra la comisión
 ETHERSCAN_API_KEY=...                   # para verificar la fuente en Basescan
 ```
 
-Después, con la Ledger conectada y la app de Ethereum abierta:
+Antes, una vez, probá la firma en Base Sepolia con esa cuenta (mismas 6
+transacciones, sin plata real):
+`bash packages/contracts/prueba-metamask-sepolia.sh <tu cuenta>`. Después, con
+MetaMask abierto en la red Base:
 
 ```bash
 bash packages/contracts/deploy-base-mainnet.sh chequeos   # mirar, sin firmar nada
@@ -397,7 +402,10 @@ contrato de la pre-auditoría), el árbol limpio y el commit en `main`, la red B
 real, la Safe una Safe, y tiene que alcanzar el gas. Si el código no coincide,
 dice por qué: el contrato, una librería que no es la exacta (con el comando
 para reinstalarlas como en CI), el compilador o la versión de forge. Pide escribir `MAINNET`,
-y la Ledger pide 6 firmas (el contrato, las 4 mesas y el traspaso a la Safe).
+y forge abre una página en el navegador (`http://127.0.0.1:9545`): elegís
+MetaMask, conectás, y por cada una de las 6 transacciones (el contrato, las 4
+mesas y el traspaso a la Safe) tocás **Sign & Send** y confirmás en MetaMask
+(`--slow`: de a una, cada una confirmada antes de la siguiente).
 Al final relee el contrato desplegado y dice los pasos que siguen:
 
 1. **La Safe acepta**: en app.safe.global (red Base) → Transaction Builder →

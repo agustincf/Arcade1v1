@@ -187,7 +187,7 @@ test("la Safe tiene que ser un contrato que conteste como una Safe", () => {
   assert.match(msgOf(single, "safe"), /1 de 1/);
 });
 
-test("la Ledger y la llave del árbitro no pueden tener código (delegación EIP-7702)", () => {
+test("la cuenta del deploy y la llave del árbitro no pueden tener código (delegación EIP-7702)", () => {
   const c = preflightChecks({
     ...GOOD,
     accounts: { deployerHasCode: true, arbiterHasCode: false },
@@ -208,7 +208,7 @@ test("variables: faltantes, mal formadas, repetidas o de la versión vieja", () 
   assert.deepEqual(failed(preflightChecks({ ...GOOD, env: { ...ENV, ARBITER_ADDRESS: "0x12" } })), [
     "env",
   ]);
-  // El árbitro firma con una llave caliente: no puede ser la Ledger ni la Safe.
+  // El árbitro firma con una llave caliente: no puede ser la cuenta del deploy ni la Safe.
   const same = preflightChecks({ ...GOOD, env: { ...ENV, ARBITER_ADDRESS: ENV.DEPLOYER_ADDRESS } });
   assert.deepEqual(failed(same), ["env"]);
   // OWNER_ADDRESS, USDC_ADDRESS y FEE_BPS ya no se configuran: si quedaron con
@@ -293,7 +293,7 @@ test("cada parámetro que no coincide falla con su nombre", () => {
     [{ feeBps: 1000 }, "comision"],
     [{ allowedStakes: [1, 2, 10] }, "mesas"],
     [{ owner: A("9"), pendingOwner: A("0") }, "duenio"],
-    // La Ledger sigue de dueña pero el traspaso no se hizo (o va a otro lado).
+    // La cuenta del deploy sigue de dueña pero el traspaso no se hizo (o va a otro lado).
     [{ pendingOwner: A("0") }, "duenio"],
     [{ pendingOwner: A("9") }, "duenio"],
     [{ domain: { ...base.domain, version: "1" } }, "dominio"],

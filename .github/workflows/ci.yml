@@ -158,7 +158,7 @@ jobs:
       - name: Instalar dependencias (para el ensayo del deploy, con tsx)
         run: npm ci
 
-      # El deploy a mainnet de punta a punta (salvo la Ledger) en una copia de
+      # El deploy a mainnet de punta a punta (salvo la firma con MetaMask) en una copia de
       # Base: USDC real, la Safe como dueña, la relectura del contrato, y
       # partidas de plata de agentes del SDK sobre ese contrato (red 8453).
       - name: Ensayo del deploy a mainnet (copia de Base)
