@@ -10,6 +10,17 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **La build de `Escrow1v1` para mainnet quedó aprobada**
+  (`packages/contracts/build-aprobada.json`). Decisión del dueño: salir a
+  mainnet sin auditoría externa por ahora, con el tope de plata en juego
+  (3.23.0) acotando lo que un error del contrato podría exponer. La build es la
+  del contrato de la pre-auditoría (sin cambios desde #59), con las librerías y
+  el forge de CI (OpenZeppelin 5.6.1, forge-std 1.16.1, forge 1.8.3, solc
+  0.8.24). Con esto, `deploy-base-mainnet.sh` ya puede desplegar, y el ensayo
+  sobre la copia de Base compara el contrato desplegado contra esta build.
+
 ## [3.23.0] — 2026-12-11
 
 **Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener
