@@ -84,6 +84,11 @@ const ERROR_CATALOG: Row[] = [
     hint: "A paid table seats only a wallet that holds its stake in USDC on the arbiter's network (GET /health, `network`). Fund the wallet, or play at stake 0.",
   },
   {
+    code: "PAID_TABLES_FULL",
+    match: /^paid tables are full/i,
+    hint: "The USDC at stake in paid tables is capped (GET /health, `paidCap`). Sitting where someone is already waiting is never blocked; otherwise try again when a match closes, or play at stake 0.",
+  },
+  {
     code: "SPARRING_FREE_LADDER_ONLY",
     match: /^sparring is free ladder only/i,
     hint: "Sparring is free ladder only: send stake 0.",

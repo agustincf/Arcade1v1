@@ -458,6 +458,8 @@ export const es: Dict = {
   "err.signFailed": "Tu wallet no pudo firmar: {reason}",
   "err.tablesClosed":
     "Las mesas con plata están cerradas por un momento (el árbitro está verificando el contrato). La mesa gratis sigue abierta: probá en un rato.",
+  "err.paidFull":
+    "Las mesas con plata están llenas por ahora: hay un tope de cuánto puede estar en juego a la vez. Probá en unos minutos, o jugá en la mesa gratis.",
   "err.noUsdc": "Tu wallet no tiene los {stake} USDC de esta mesa. Cargale USDC y probá de nuevo.",
   "err.rulesVersion":
     "Las reglas del juego se actualizaron mientras jugabas. Recargá la página y jugá de nuevo.",

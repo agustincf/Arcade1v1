@@ -109,6 +109,13 @@ export function isPaidTableClosed(e: unknown): boolean {
   return /paid tables? disabled/i.test(reason);
 }
 
+/** true si el árbitro no abrió una mesa de plata porque ya hay en juego todo lo
+ *  que permite su tope (apps/server/src/matchmaking.ts, `paidTableFull`). */
+export function isPaidTablesFull(e: unknown): boolean {
+  const reason = e instanceof Error ? e.message : String(e);
+  return /paid tables are full/i.test(reason);
+}
+
 /** true si el árbitro no sentó a la wallet porque no tiene en la cadena el
  *  USDC de la mesa (apps/server/src/matchmaking.ts, `assertCanFundSeat`). */
 export function isInsufficientUsdc(e: unknown): boolean {

@@ -739,7 +739,10 @@ arcade:lease:epoch`, which is atomic; the owner is the instance holding the
   the `escrow-check` job compares the chain, `arbiter()`, `feeBps()` and
   `allowedStake` with the arbiter's config every minute, and paid tables stay
   closed until they match. It also adds `paidOpen` (the paid matches not yet
-  closed on chain) and, during a network change, `networkSwitch`
+  closed on chain), `paidCap` (`{ max, atStake }`: the cap on USDC at stake at
+  once in paid 1v1 tables, `PAID_MAX_AT_STAKE_USDC`, 200 by default; each open
+  paid match counts for its whole pot, and only opening a new table is
+  refused, with `PAID_TABLES_FULL`) and, during a network change, `networkSwitch`
   (`network-switch.ts`): the arbiter records its network (chain + escrow) in
   Redis (`arcade:network1v1`); if it boots with another one while paid matches
   of the previous network are still open, paid tables stay closed

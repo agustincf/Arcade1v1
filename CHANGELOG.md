@@ -10,7 +10,28 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.23.0] — 2026-12-11
+
+**Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener
+adentro a la vez queda acotado: si algún día aparece un error en `Escrow1v1`,
+expone a lo sumo eso. Es la forma de salir a mainnet con un riesgo medido sin
+pagar todavía una auditoría externa completa (la decisión sobre la auditoría
+sigue abierta). Además, el ensayo de mainnet ahora juega partidas de verdad
+sobre el contrato desplegado.
+
 ### Agregado
+
+- **`PAID_MAX_AT_STAKE_USDC`** (200 USDC si falta). Cada mesa de plata que
+  todavía no cerró en la cadena cuenta por su pozo entero (2 × stake), haya
+  depositado uno o los dos. Si abrir una mesa nueva pasara el tope, el árbitro
+  no la abre: `400 PAID_TABLES_FULL`, antes de cualquier depósito. Sentarse
+  frente a quien ya espera nunca se frena (su pozo ya estaba contado), y quien
+  vuelve a pedir su propia mesa en espera la recibe igual.
+- `/health` suma `paidCap: { max, atStake }`, también en `openapi.json`.
+- La revisión de configuración no arranca con un tope mal escrito, con uno
+  menor que el pozo de la mesa más grande, ni sin tope (0) en Base mainnet.
+- Web: "las mesas con plata están llenas por ahora", en los tres idiomas.
+- El SDK y el MCP no cambian: el error llega con su código antes de depositar.
 
 - **Partidas de plata en una copia de Base mainnet, con el USDC real de
   Circle.** Hasta ahora el ensayo del deploy a mainnet
