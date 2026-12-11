@@ -327,3 +327,38 @@ test("PAID_SEEDED_GAMES=1 (plata en 2048, Tetris y Snake) no arranca en Base mai
     ),
   );
 });
+
+test("PAID_MAX_AT_STAKE_USDC: sin la variable vale el default, y un monto bien escrito pasa", () => {
+  assert.deepEqual(productionConfigErrors(OK), []);
+  assert.deepEqual(productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: "500" }), []);
+  assert.deepEqual(productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: "20" }), []);
+});
+
+test("PAID_MAX_AT_STAKE_USDC mal escrito no cae en silencio al default", () => {
+  for (const bad of ["doscientos", "-5", "200usdc", "1e3"]) {
+    const errs = productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: bad });
+    assert.ok(
+      errs.some((e) => e.includes("PAID_MAX_AT_STAKE_USDC inválido")),
+      bad,
+    );
+  }
+});
+
+test("PAID_MAX_AT_STAKE_USDC=0 (sin tope) no arranca en Base mainnet, sí en testnet", () => {
+  const main = productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: "0" });
+  assert.ok(main.some((e) => e.includes("el tope es obligatorio")));
+  assert.deepEqual(
+    productionConfigErrors({ ...OK, CHAIN_ID: "84532", PAID_MAX_AT_STAKE_USDC: "0" }),
+    [],
+  );
+});
+
+test("PAID_MAX_AT_STAKE_USDC menor que el pozo de la mesa más grande se rechaza", () => {
+  const errs = productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: "19" });
+  assert.ok(errs.some((e) => e.includes("2 × 10 USDC")));
+  // Sin la mesa de 10, 19 alcanza para la de 5.
+  assert.deepEqual(
+    productionConfigErrors({ ...OK, PAID_MAX_AT_STAKE_USDC: "19", STAKES_ALLOWED: "1,2,5" }),
+    [],
+  );
+});

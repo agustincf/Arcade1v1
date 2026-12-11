@@ -110,16 +110,17 @@ Tiene que decir `✓ [duenio] la dueña es la Safe`.
 
 En las variables del servicio del árbitro:
 
-| Variable               | Valor                                                                     |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `CHAIN_ID`             | `8453`                                                                    |
-| `ESCROW_ADDRESS`       | la dirección del contrato del paso 2                                      |
-| `RPC_URL`              | tu RPC de Base mainnet                                                    |
-| `STAKES_ALLOWED`       | **borrarla** (vuelve a 1, 2, 5 y 10)                                      |
-| `ALEPH_CHAIN_ID`       | `84532` (Aleph se queda en testnet; sin esto el árbitro no arranca)       |
-| `ALEPH_RPC_URL`        | un RPC de Base Sepolia (`https://sepolia.base.org` o el tuyo)             |
-| `ALEPH_ESCROW_ADDRESS` | el de testnet, el mismo de hoy (no se toca)                               |
-| `ARBITER_PRIVATE_KEY`  | no se toca (salvo que hayas elegido una llave nueva y rotado la de Aleph) |
+| Variable                 | Valor                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `CHAIN_ID`               | `8453`                                                                           |
+| `ESCROW_ADDRESS`         | la dirección del contrato del paso 2                                             |
+| `RPC_URL`                | tu RPC de Base mainnet                                                           |
+| `STAKES_ALLOWED`         | **borrarla** (vuelve a 1, 2, 5 y 10)                                             |
+| `PAID_MAX_AT_STAKE_USDC` | el tope de USDC en juego a la vez (si la borrás, 200); en mainnet no puede ser 0 |
+| `ALEPH_CHAIN_ID`         | `84532` (Aleph se queda en testnet; sin esto el árbitro no arranca)              |
+| `ALEPH_RPC_URL`          | un RPC de Base Sepolia (`https://sepolia.base.org` o el tuyo)                    |
+| `ALEPH_ESCROW_ADDRESS`   | el de testnet, el mismo de hoy (no se toca)                                      |
+| `ARBITER_PRIVATE_KEY`    | no se toca (salvo que hayas elegido una llave nueva y rotado la de Aleph)        |
 
 Guardá y esperá el deploy. Revisá:
 
@@ -128,7 +129,8 @@ curl -s https://arcade1v1.onrender.com/health
 ```
 
 Tiene que decir `"escrow":"ok"`, `"paidOpen":0`, `"network"` con
-`"chainId":8453` y la dirección del contrato del paso 2, y **no** traer
+`"chainId":8453` y la dirección del contrato del paso 2, `"paidCap"` con el tope
+que elegiste (`"max"`) y `"atStake":0`, y **no** traer
 `networkSwitch`. Si dice `"escrow":"blocked"`, el log del árbitro dice por qué:
 `[escrow-check]` (la red, el árbitro o la comisión no coinciden con el
 contrato) o `[cambio-de-red]` (quedaron partidas de plata de testnet: el paso 1

@@ -451,6 +451,8 @@ export const en: Dict = {
   "err.signFailed": "Your wallet couldn't sign: {reason}",
   "err.tablesClosed":
     "Paid tables are closed for a moment (the arbiter is verifying the contract). The free table is still open: try again in a bit.",
+  "err.paidFull":
+    "Paid tables are full right now: there's a cap on how much can be in play at once. Try again in a few minutes, or play the free table.",
   "err.noUsdc":
     "Your wallet doesn't have the {stake} USDC for this table. Add USDC to it and try again.",
   "err.rulesVersion":

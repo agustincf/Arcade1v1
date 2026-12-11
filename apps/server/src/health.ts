@@ -7,7 +7,7 @@ import { escrowGate } from "./escrow-check.js";
 import { escrowAddress, onchainEnabled } from "./onchain.js";
 import { chainIdFromEnv } from "./env.js";
 import { networkSwitchPending } from "./network-switch.js";
-import { openPaidMatches } from "./matchmaking.js";
+import { openPaidMatches, paidAtStake, paidMaxAtStake } from "./matchmaking.js";
 
 const COMMIT = deployedCommit();
 
@@ -24,7 +24,11 @@ const COMMIT = deployedCommit();
  *  agente note, ANTES de sentarse, que su configuración apunta a otra red: el
  *  día que el árbitro pase a mainnet, uno que quedó en testnet pasaba todos
  *  sus chequeos (misma llave del árbitro) y abandonaba el asiento. No
- *  reemplaza el pin del agente: si no coinciden, el agente frena. */
+ *  reemplaza el pin del agente: si no coinciden, el agente frena.
+ *  `paidCap` (con el escrow activo y un tope): los USDC en juego ahora en mesas
+ *  1v1 de plata (`atStake`, el pozo entero de cada una abierta) y el tope
+ *  (`max`). Con `atStake + 2 × stake > max` no se abre una mesa nueva de ese
+ *  stake (PAID_TABLES_FULL); sentarse frente a quien espera sí. */
 export function healthBody(): {
   ok: true;
   commit: string | null;
@@ -33,6 +37,7 @@ export function healthBody(): {
   paidOpen?: number;
   networkSwitch?: { from: string; to: string; open: number };
   network?: { chainId: number; escrow: string };
+  paidCap?: { max: number; atStake: number };
   rules: Record<string, number>;
 } {
   const sw = networkSwitchPending();
@@ -46,6 +51,9 @@ export function healthBody(): {
           paidOpen: openPaidMatches().length,
           ...(sw ? { networkSwitch: sw } : {}),
           network: { chainId: chainIdFromEnv(), escrow: escrowAddress().toLowerCase() },
+          ...(paidMaxAtStake() > 0
+            ? { paidCap: { max: paidMaxAtStake(), atStake: paidAtStake() } }
+            : {}),
         }
       : {}),
     rules: RULES_V,

@@ -156,6 +156,20 @@
                       },
                       "additionalProperties": true
                     },
+                    "paidCap": {
+                      "type": "object",
+                      "properties": {
+                        "max": {
+                          "type": "number",
+                          "description": "Cap on the USDC at stake at once in paid 1v1 tables."
+                        },
+                        "atStake": {
+                          "type": "number",
+                          "description": "USDC at stake now: the whole pot (2 × stake) of each paid match not yet closed on chain."
+                        }
+                      },
+                      "additionalProperties": true
+                    },
                     "rules": {
                       "type": "object",
                       "additionalProperties": {
@@ -2553,6 +2567,7 @@
               "STAKE_NOT_ALLOWED",
               "PAID_TABLES_LIVE_ONLY",
               "INSUFFICIENT_USDC",
+              "PAID_TABLES_FULL",
               "SPARRING_FREE_LADDER_ONLY",
               "SPARRING_NOT_NEEDED",
               "PAID_TABLES_DISABLED",

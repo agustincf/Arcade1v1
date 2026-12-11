@@ -217,7 +217,7 @@ app.get("/", (_req, res) =>
     endpoints: {
       "GET /openapi.json": "this API as OpenAPI 3.1 (also https://arcade1v1.com/openapi.json)",
       "GET /health":
-        "{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, rules }: liveness, the commit it runs and each game's rules version",
+        "{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, rules }: liveness, the commit it runs and each game's rules version",
       "GET /queue":
         "{ now, tables: [{ game, stake, live, waiting, seats, since }] }: who is waiting at each table (no addresses). To play any game, pick a table here and /matchmake it",
       "GET /stats":

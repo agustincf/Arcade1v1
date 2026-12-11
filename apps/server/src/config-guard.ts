@@ -150,6 +150,37 @@ export function productionConfigErrors(env: NodeJS.ProcessEnv = process.env): st
         "(es solo para las pruebas).",
     );
   }
+  // El tope de USDC en juego a la vez en mesas 1v1 (matchmaking.ts,
+  // PAID_MAX_AT_STAKE_DEFAULT). Mal escrito caería en silencio al default; en
+  // mainnet no se puede apagar (0), y uno menor que el pozo de la mesa más
+  // grande la dejaría cerrada para siempre.
+  const capRaw = (env.PAID_MAX_AT_STAKE_USDC ?? "").trim();
+  if (onchain && capRaw !== "") {
+    const cap = Number(capRaw);
+    const biggest = Math.max(
+      0,
+      ...(env.STAKES_ALLOWED ?? "1,2,5,10")
+        .split(",")
+        .map((x) => Number(x.trim()))
+        .filter((n) => Number.isFinite(n) && n > 0),
+    );
+    if (!/^[0-9]+(\.[0-9]+)?$/.test(capRaw) || !Number.isFinite(cap)) {
+      errors.push(
+        `PAID_MAX_AT_STAKE_USDC inválido ("${capRaw}"): debe ser un número de USDC (ej. 200), o 0 para no ` +
+          "poner tope fuera de mainnet.",
+      );
+    } else if (cap === 0 && chainIdFromEnv(env) === 8453) {
+      errors.push(
+        "PAID_MAX_AT_STAKE_USDC=0 deja sin tope la plata en juego, y en Base mainnet el tope es obligatorio " +
+          "(acota lo que un error del contrato podría exponer). Poné un monto, o borrá la variable (200).",
+      );
+    } else if (cap > 0 && cap < 2 * biggest) {
+      errors.push(
+        `PAID_MAX_AT_STAKE_USDC=${capRaw} es menor que el pozo de la mesa más grande (2 × ${biggest} USDC): ` +
+          "esa mesa no se podría abrir nunca. Subilo, o sacá la mesa de STAKES_ALLOWED.",
+      );
+    }
+  }
   if (!onchain && !alephOn) return errors; // sin ningún escrow no hay dinero on-chain
 
   // No basta con que las variables EXISTAN: si están mal FORMADAS (un CHAIN_ID no

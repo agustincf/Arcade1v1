@@ -330,6 +330,24 @@ const STAKES_ALLOWED: number[] = (process.env.STAKES_ALLOWED ?? "1,2,5,10")
   .map((s) => Number(s.trim()))
   .filter((n) => Number.isFinite(n) && n > 0);
 
+// TOPE DE PLATA EN JUEGO (decidido por el dueño el 2026-12-11, para lanzar
+// mainnet sin pagar todavía una auditoría externa completa): lo que el contrato
+// puede tener adentro a la vez en mesas 1v1 está acotado, así que un error en el
+// contrato expone a lo sumo eso. Cada mesa de plata que no cerró en la cadena
+// (`paidStillOpen`) cuenta por su pozo entero (2 × stake), haya depositado uno o
+// los dos. Solo frena ABRIR una mesa nueva: sentarse frente a quien ya está
+// esperando nunca suma (su pozo ya se contó). `PAID_MAX_AT_STAKE_USDC`: el tope
+// en USDC (200 si falta); 0 lo apaga, salvo en Base mainnet (config-guard.ts).
+export const PAID_MAX_AT_STAKE_DEFAULT = 200;
+
+/** El tope de USDC en juego a la vez en mesas 1v1 de plata (0 = sin tope). */
+export function paidMaxAtStake(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = (env.PAID_MAX_AT_STAKE_USDC ?? "").trim();
+  if (raw === "") return PAID_MAX_AT_STAKE_DEFAULT;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : PAID_MAX_AT_STAKE_DEFAULT;
+}
+
 // MESAS DE PLATA SOLO EN LOS JUEGOS EN VIVO (C13 de docs/MAINNET.md). En 2048,
 // Tetris y Snake el árbitro entrega la semilla al emparejar, y con ella un
 // programa simula la partida entera antes de jugarla, prueba miles de variantes
@@ -1130,7 +1148,14 @@ export async function matchmake(
       throw new SparringNotNeededError(game);
     }
   }
-  // Nadie con quien sentarse: creamos la partida y quedamos a la espera.
+  // Nadie con quien sentarse: creamos la partida y quedamos a la espera. Una
+  // mesa de plata nueva suma su pozo a lo que está en juego: con el tope
+  // lleno, no se abre (sin await entre el chequeo y la creación: dos pedidos a
+  // la vez no lo pasan juntos).
+  if (stake !== 0 && onchainEnabled()) {
+    const full = paidTableFull(stake);
+    if (full) throw new Error(full);
+  }
   return attachSeat(createWaiting(k, game, stake, address, declared, notify, sparring), address);
 }
 
@@ -1859,6 +1884,28 @@ export function paidStillOpen(m: Match): boolean {
   if (m.status === "settled" && m.winner && !m.settleTx && !m.settleOutcome)
     return !m.signature || m.signatureDeadline !== undefined;
   return false;
+}
+
+/** USDC en juego ahora en mesas 1v1 de plata: el pozo entero (2 × stake) de
+ *  cada una que todavía no cerró en la cadena (ver PAID_MAX_AT_STAKE_DEFAULT). */
+export function paidAtStake(): number {
+  let total = 0;
+  for (const m of matches.values()) if (paidStillOpen(m)) total += 2 * m.stake;
+  return total;
+}
+
+/** Abrir una mesa de `stake` pasaría el tope de plata en juego: el mensaje del
+ *  error (PAID_TABLES_FULL), o null si entra. */
+export function paidTableFull(stake: number): string | null {
+  const max = paidMaxAtStake();
+  if (max <= 0) return null;
+  const at = paidAtStake();
+  if (at + 2 * stake <= max) return null;
+  return (
+    `paid tables are full: ${at} of ${max} USDC are at stake right now and a new ` +
+    `${stake} USDC table adds ${2 * stake}; join a table where someone is waiting, ` +
+    `or try again when a match closes`
+  );
 }
 
 /** Las mesas de plata que todavía no cerraron en la cadena (sus ids). */

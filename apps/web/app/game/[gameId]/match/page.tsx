@@ -14,7 +14,12 @@ import { onchainEnabled } from "@/app/lib/escrow";
 import { txUrl } from "@/app/lib/explorer";
 import { moneyTableBlocked } from "@/app/lib/config-guard";
 import { rememberMatch, rememberWin } from "@/app/lib/openMatches";
-import { failureText, isInsufficientUsdc, isPaidTableClosed } from "@/app/lib/errors";
+import {
+  failureText,
+  isInsufficientUsdc,
+  isPaidTableClosed,
+  isPaidTablesFull,
+} from "@/app/lib/errors";
 import { depositedBy, noShowSide } from "@/app/lib/result";
 import { useDisconnect, useSignMessage } from "wagmi";
 import {
@@ -120,7 +125,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   // quedó viejo: hace falta recargar, no reintentar a ciegas con el mismo run).
   // En todos los casos hay una acción de recuperación (antes quedaba trancado sin salida).
   const [error, setError] = useState<
-    null | "sign" | "server" | "rules" | "tablesClosed" | "noUsdc"
+    null | "sign" | "server" | "rules" | "tablesClosed" | "noUsdc" | "paidFull"
   >(null);
   const [retry, setRetry] = useState(0);
   const [slowHint, setSlowHint] = useState(false);
@@ -323,6 +328,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
         mmStarted.current = false;
         if (isPaidTableClosed(e)) {
           setError("tablesClosed");
+        } else if (isPaidTablesFull(e)) {
+          // Tope de plata en juego lleno: no se abre otra mesa por ahora.
+          setError("paidFull");
         } else if (isInsufficientUsdc(e)) {
           // El árbitro no sienta a una wallet sin el USDC de la mesa.
           setError("noUsdc");
@@ -1024,7 +1032,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                       ? t("err.tablesClosed")
                       : error === "noUsdc"
                         ? t("err.noUsdc", { stake: bet })
-                        : t("match.error")}
+                        : error === "paidFull"
+                          ? t("err.paidFull")
+                          : t("match.error")}
               </p>
               {error === "noUsdc" && !IS_MAINNET && (
                 <p className="mt-2 text-sm">

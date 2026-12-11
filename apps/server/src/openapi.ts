@@ -199,6 +199,12 @@ export function openapiSpec(): Schema {
               chainId: int(),
               escrow: str("The Escrow1v1 the paid 1v1 tables deposit into."),
             }),
+            paidCap: obj({
+              max: num("Cap on the USDC at stake at once in paid 1v1 tables."),
+              atStake: num(
+                "USDC at stake now: the whole pot (2 × stake) of each paid match not yet closed on chain.",
+              ),
+            }),
             rules: { type: "object", additionalProperties: { type: "integer" } },
           }),
         }),
