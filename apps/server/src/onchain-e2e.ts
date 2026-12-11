@@ -377,7 +377,20 @@ async function ghostScenario() {
   const stake = 1_000_000n;
   await send(owner, ESCROW, escrowAbi, "setAllowedStake", [stake, true]);
 
-  // El fantasma empareja y juega, pero NUNCA llama a open/join.
+  // Una wallet SIN el USDC de la mesa ni se sienta (antes de mainnet, W10):
+  // sentarse solo cuesta una firma, y retenía a quien ya había depositado.
+  try {
+    await matchmake("2048", 1, "0x" + "ab".repeat(20));
+    fail("se sentó una wallet sin USDC en una mesa de plata");
+  } catch (e) {
+    if (!/insufficient USDC for a 1 USDC table/.test((e as Error).message)) throw e;
+  }
+  console.log("✓ una wallet sin el USDC de la mesa no se sienta");
+
+  // El fantasma TIENE el USDC (pasa el chequeo de saldo), empareja y juega,
+  // pero NUNCA llama a open/join.
+  await send(owner, USDC, erc20Abi, "mint", [P1, stake]);
+  await send(owner, USDC, erc20Abi, "mint", [P2, stake]);
   const m = await matchmake("2048", 1, P1);
   const run = play2048(m.seed, 120);
 
@@ -396,7 +409,6 @@ async function ghostScenario() {
   }
 
   // Y el control: el mismo jugador, DESPUÉS de depositar, sí puede enviar.
-  await send(owner, USDC, erc20Abi, "mint", [P1, stake]);
   await send(p1, USDC, erc20Abi, "approve", [ESCROW, stake]);
   // W3: mientras P1 no abrió, el que llega NO se sienta con él (su join
   // revertiría "not open"): espera en su propia partida.

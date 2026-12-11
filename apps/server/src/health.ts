@@ -4,7 +4,8 @@ import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import { getMode } from "./readiness.js";
 import { deployedCommit } from "./version.js";
 import { escrowGate } from "./escrow-check.js";
-import { onchainEnabled } from "./onchain.js";
+import { escrowAddress, onchainEnabled } from "./onchain.js";
+import { chainIdFromEnv } from "./env.js";
 import { networkSwitchPending } from "./network-switch.js";
 import { openPaidMatches } from "./matchmaking.js";
 
@@ -17,7 +18,13 @@ const COMMIT = deployedCommit();
  *  `paidOpen` (con el escrow activo): las mesas de plata que todavía no
  *  cerraron en la cadena; tiene que estar en 0 antes de cambiar de red.
  *  `networkSwitch`: el árbitro arrancó con otra red y quedan partidas de plata
- *  de la anterior; mientras tanto `escrow` dice "blocked" (network-switch.ts). */
+ *  de la anterior; mientras tanto `escrow` dice "blocked" (network-switch.ts).
+ *  `network` (con el escrow activo): la red y el escrow de las mesas de plata
+ *  del 1v1. Es pública (la web la trae en su bundle) y sirve para que un
+ *  agente note, ANTES de sentarse, que su configuración apunta a otra red: el
+ *  día que el árbitro pase a mainnet, uno que quedó en testnet pasaba todos
+ *  sus chequeos (misma llave del árbitro) y abandonaba el asiento. No
+ *  reemplaza el pin del agente: si no coinciden, el agente frena. */
 export function healthBody(): {
   ok: true;
   commit: string | null;
@@ -25,6 +32,7 @@ export function healthBody(): {
   escrow?: string;
   paidOpen?: number;
   networkSwitch?: { from: string; to: string; open: number };
+  network?: { chainId: number; escrow: string };
   rules: Record<string, number>;
 } {
   const sw = networkSwitchPending();
@@ -37,6 +45,7 @@ export function healthBody(): {
           escrow: sw ? "blocked" : escrowGate().status,
           paidOpen: openPaidMatches().length,
           ...(sw ? { networkSwitch: sw } : {}),
+          network: { chainId: chainIdFromEnv(), escrow: escrowAddress().toLowerCase() },
         }
       : {}),
     rules: RULES_V,

@@ -10,6 +10,53 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.22.0] — 2026-12-10
+
+**Mesas de plata: nadie se sienta frente a quien ya depositó sin poder pagar.**
+Sentarse en una mesa de plata solo cuesta una firma. Un segundo jugador que no
+se une en la cadena pierde el lugar a los 10 minutos (W3), pero mientras tanto
+retiene a quien ya depositó, y con wallets nuevas se podía repetir sin fin.
+Sin querer, pasaba lo mismo con un agente que se queda apuntando a testnet el
+día del cambio a mainnet: con la misma llave del árbitro, pasaba todos los
+chequeos del SDK y recién al ver el asiento notaba la otra red, y lo
+abandonaba. Revisión de lo que entró después de la pre-auditoría (PR #81 a
+#96), antes de mainnet. **agent-sdk** pasa a **0.14.1** (sin publicar en npm).
+No toca el contrato.
+
+### Cambiado
+
+- **El árbitro solo sienta (o deja abrir) en una mesa de plata a una wallet que
+  tiene en la cadena el USDC de esa mesa.** Si no, `400 INSUFFICIENT_USDC`
+  ("insufficient USDC for a 1 USDC table: …") y no se crea nada. Lo mira antes
+  de emparejar, no al re-preguntar (quien ya está sentado o ya depositó recibe
+  su partida como siempre). Si el nodo no contesta, no frena a nadie: el plazo
+  para unirse sigue cubriendo. La ladder gratis no mira saldos.
+- **Quien pierde el lugar de segundo jugador por no unirse no vuelve a sentarse
+  frente a otro que ya depositó durante una hora** (`PAID_SEAT_COOLDOWN_MS`,
+  igual a la espera de rival: a una misma espera no la retiene dos veces). Puede
+  abrir su propia mesa, donde el que deposita primero es él. Queda guardado en
+  la partida (`seatLostAt`), así que sobrevive a un deploy.
+- **La web** dice "Tu wallet no tiene los N USDC de esta mesa" en vez de un
+  error genérico, con el atajo al faucet en testnet.
+
+### Agregado
+
+- **`GET /health` trae `network: { chainId, escrow }`** cuando hay mesas de
+  plata: la red y el contrato donde se deposita. Es información pública (la web
+  la trae en su código).
+- **agent-sdk 0.14.1: un agente con `paid1v1` compara esa red con la suya antes
+  de sentarse.** Si el árbitro está en otra red o con otro escrow, frena en la
+  revisión previa (`Paid1v1Error`, etapa `check`) diciendo cuál es la del
+  árbitro y cuál la suya, sin tocar la mesa. No adopta la red nueva sola: el pin
+  lo cambia el dueño del agente, después de confirmarla en arcade1v1.com. El MCP
+  (`play_paid`) y `npx arcade1v1` lo heredan.
+
+### Seguridad
+
+- El riesgo que queda: alguien con muchas wallets, cada una con el stake en
+  USDC, todavía puede retener a quien depositó 10 minutos por wallet y por hora.
+  Antes no necesitaba ni un centavo.
+
 ## [3.21.0] — 2026-12-07
 
 **Sparring: siempre hay contra quién jugar.** Con poco tráfico, el que llega

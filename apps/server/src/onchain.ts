@@ -8,7 +8,7 @@
 import { createWalletClient, createPublicClient, http, type Hex, type Chain } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry, base, baseSepolia } from "viem/chains";
-import { escrowAbi } from "./abi.js";
+import { erc20Abi, escrowAbi } from "./abi.js";
 import { chainIdFromEnv, envValue } from "./env.js";
 
 const RPC = envValue("RPC_URL") || "http://localhost:8545";
@@ -107,6 +107,29 @@ async function readMatch(
     blockNumber,
   })) as readonly [string, string, bigint, boolean, boolean, bigint, bigint, number];
   return { p1: r[0], p2: r[1], stake: r[2], status: Number(r[7]) };
+}
+
+/** El USDC del escrow (`usdc()`), leído una vez: es inmutable en el contrato. */
+let usdcCache: Promise<Hex> | null = null;
+
+/** Cuánto USDC (en micro-USDC) tiene `player` en la red del 1v1. Antes de
+ *  sentar a alguien frente a quien ya depositó, el árbitro mira que pueda
+ *  unirse (ver `canTakePaidSeat` en matchmaking.ts). */
+export async function usdcBalanceOnchain(player: Hex): Promise<bigint> {
+  const p = readClient();
+  usdcCache ??= (
+    p.readContract({ address: ESCROW, abi: escrowAbi, functionName: "usdc" }) as Promise<Hex>
+  ).catch((e) => {
+    usdcCache = null; // un parpadeo del nodo no deja la lectura rota para siempre
+    throw e;
+  });
+  const usdc = await usdcCache;
+  return (await p.readContract({
+    address: usdc,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: [player],
+  })) as bigint;
 }
 
 // COLA DE ESCRITURAS ON-CHAIN. Todas las transacciones del árbitro salen de
@@ -313,6 +336,9 @@ export interface EscrowChain {
    *  servidor (pre-auditoría RT3-05). Opcional para las cadenas falsas de los
    *  tests: sin ella, manda el reloj del servidor. */
   time?(): Promise<number>;
+  /** El saldo de USDC de una wallet (micro-USDC). Opcional para las cadenas
+   *  falsas de los tests: sin ella, el árbitro no lo mira. */
+  usdcBalance?(player: Hex): Promise<bigint>;
 }
 
 /** El `timestamp` del último bloque, en segundos. */
@@ -326,6 +352,7 @@ const realEscrowChain: EscrowChain = {
   cancel: cancelMatchOnchain,
   settle: settleMatchOnchain,
   time: chainTimeOnchain,
+  usdcBalance: usdcBalanceOnchain,
 };
 let escrowImpl: EscrowChain = realEscrowChain;
 

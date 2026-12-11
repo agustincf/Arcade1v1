@@ -261,6 +261,19 @@ export function createPaid1v1(d: {
     if (health.escrow !== "ok") {
       fail(`this arbiter's paid tables are not open (escrow: ${health.escrow ?? "off"})`);
     }
+    // La red del árbitro (desde la 3.22.0 del árbitro). El día que pase a
+    // mainnet con la misma llave, un agente que quedó apuntando a testnet pasaba
+    // todos los chequeos de abajo y recién lo notaba con el asiento en la mano:
+    // dejaba plantado a quien ya había depositado. No se adopta la red nueva
+    // sola: el pin lo cambia el dueño del agente, después de confirmarla.
+    const net = health.network;
+    if (net && (net.chainId !== cfg.chainId || lc(net.escrow) !== lc(escrow))) {
+      fail(
+        `this arbiter's paid tables are on chain ${net.chainId} with escrow ${net.escrow}, ` +
+          `but paid1v1 pins chain ${cfg.chainId} and escrow ${lc(escrow)}. If the arbiter ` +
+          `moved networks, confirm the new escrow on arcade1v1.com and update paid1v1`,
+      );
+    }
     const rulesChecked = health.rules !== undefined;
     if (rulesChecked && health.rules![game] !== RULES_V[game]) {
       fail(

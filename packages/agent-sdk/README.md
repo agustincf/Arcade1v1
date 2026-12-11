@@ -467,7 +467,9 @@ What one call does, in order:
    is at most `maxFeeBps` (1500 by default), the table is allowed, the wallet
    has the USDC and the ETH for gas, and the arbiter's paid tables are open with
    your rules version (if neither `/health` nor the seat says that version, it
-   does not deposit).
+   does not deposit). From 0.14.1, if `/health` says the arbiter's paid tables
+   are on another network or escrow (`network`), it stops here and names both:
+   it never adopts the arbiter's network by itself — you update the pin.
 2. **Takes the seat and verifies it** — the arbiter's EIP-712 seat must recover
    to that `arbiter()` for that escrow and network, for the stake you asked and
    sane deadlines; as the second player, the match must be open on-chain with

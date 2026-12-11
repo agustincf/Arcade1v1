@@ -108,3 +108,10 @@ export function isPaidTableClosed(e: unknown): boolean {
   const reason = e instanceof Error ? e.message : String(e);
   return /paid tables? disabled/i.test(reason);
 }
+
+/** true si el árbitro no sentó a la wallet porque no tiene en la cadena el
+ *  USDC de la mesa (apps/server/src/matchmaking.ts, `assertCanFundSeat`). */
+export function isInsufficientUsdc(e: unknown): boolean {
+  const reason = e instanceof Error ? e.message : String(e);
+  return /insufficient USDC/i.test(reason);
+}

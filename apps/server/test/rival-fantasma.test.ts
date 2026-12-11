@@ -38,6 +38,10 @@ const chain = new Map<string, { p1: string; p2: string; status: number }>();
 const unreadable = new Set<string>();
 const cancels: string[] = [];
 let reads = 0;
+/** Saldo de USDC por wallet (micro-USDC); sin entrada, 1000 USDC. */
+const balances = new Map<string, bigint>();
+let balanceDown = false;
+let balanceReads = 0;
 const readsOf = new Map<string, number>();
 OC.setEscrowChainForTest({
   async read(id) {
@@ -54,6 +58,11 @@ OC.setEscrowChainForTest({
   },
   async settle() {
     return ("0x" + "5".repeat(64)) as Hex;
+  },
+  async usdcBalance(who) {
+    balanceReads++;
+    if (balanceDown) throw new Error("fetch failed");
+    return balances.get(who.toLowerCase()) ?? 1_000_000_000n;
   },
 });
 
@@ -247,4 +256,82 @@ test("una partida liberada que nadie retoma se reembolsa al vencer el fondeo", a
   await MM.onchainSettled(id);
   assert.ok(cancels.includes(id), "el árbitro la cancela: A recupera su stake");
   assert.equal(MM.getMatch(id, MM.matchRecord(id)!.p1)!.refund, "done");
+});
+
+// ---- Antes de mainnet: sin el USDC de la mesa no se sienta nadie ---------------------
+// Sentarse solo cuesta una firma: wallets vacías (o un agente que quedó
+// apuntando a otra red el día del cambio) retenían 10 min a quien ya había
+// depositado, una y otra vez.
+
+test("una wallet sin el USDC de la mesa no se sienta ni abre mesa", async () => {
+  const { game, stake } = table();
+  const [A, B] = [addr(), addr()];
+  const a = await MM.matchmake(game, stake, A);
+  open(a.matchId, A);
+  balances.set(B, BigInt(stake) * 1_000_000n - 1n);
+  await assert.rejects(MM.matchmake(game, stake, B), /^Error: insufficient USDC for a/);
+  assert.equal(MM.matchRecord(a.matchId)!.p2, undefined, "A sigue esperando a alguien que pueda");
+
+  balances.set(B, BigInt(stake) * 1_000_000n); // justo el stake: alcanza
+  const b = await MM.matchmake(game, stake, B);
+  assert.equal(b.matchId, a.matchId);
+  assert.equal(b.role, "p2");
+});
+
+test("si la cadena no contesta el saldo, se sienta igual (el plazo para unirse sigue cubriendo)", async () => {
+  const { game, stake } = table();
+  const [A, B] = [addr(), addr()];
+  const a = await MM.matchmake(game, stake, A);
+  open(a.matchId, A);
+  balanceDown = true;
+  try {
+    const b = await MM.matchmake(game, stake, B);
+    assert.equal(b.matchId, a.matchId);
+    assert.equal(b.role, "p2");
+  } finally {
+    balanceDown = false;
+  }
+});
+
+test("el p2 que ya se sentó y vuelve a preguntar antes de depositar no se vuelve a chequear", async () => {
+  const { game, stake } = table();
+  const [A, B] = [addr(), addr()];
+  const a = await MM.matchmake(game, stake, A);
+  open(a.matchId, A);
+  await MM.matchmake(game, stake, B);
+  const before = balanceReads;
+  const again = await MM.matchmake(game, stake, B);
+  assert.equal(again.matchId, a.matchId, "su misma partida, con el asiento de nuevo");
+  assert.equal(balanceReads, before, "no leyó el saldo");
+});
+
+test("quien dejó plantado a otro no se sienta frente a nadie por un rato: abre la suya", async () => {
+  const { id, B, late } = await seated();
+  await MM.sweepMatches(late); // B pierde el lugar
+  const { game, stake } = table();
+  const D = addr();
+  const d = await MM.matchmake(game, stake, D);
+  open(d.matchId, D);
+
+  const b = await MM.matchmake(game, stake, B);
+  assert.notEqual(b.matchId, d.matchId, "no se sienta frente a D, que ya depositó");
+  assert.equal(b.role, "p1", "abre su propia mesa: el que deposita primero es él");
+  assert.equal(MM.matchRecord(d.matchId)!.p2, undefined);
+
+  // Pasado el castigo, vuelve a sentarse como cualquiera (deja su mesa sin abrir).
+  MM.matchRecord(id)!.seatLostAt![B] = Date.now() - MM.PAID_SEAT_COOLDOWN_MS - 1;
+  const again = await MM.matchmake(game, stake, B);
+  assert.equal(again.matchId, d.matchId, "ahora sí se sienta frente a D");
+  assert.equal(again.role, "p2");
+});
+
+test("la ladder gratis no mira saldos", async () => {
+  const before = balanceReads;
+  const [A, B] = [addr(), addr()];
+  balances.set(A, 0n);
+  balances.set(B, 0n);
+  await MM.matchmake("racing", 0, A);
+  const b = await MM.matchmake("racing", 0, B);
+  assert.equal(b.role, "p2");
+  assert.equal(balanceReads, before);
 });

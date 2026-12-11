@@ -12,6 +12,9 @@ interno (`private: true`, no se publica a npm).
   (stake 0) además de las mesas con plata. En una mesa de plata solo se
   empareja con quien ya abrió en la cadena, y un p2 que no se une en 10 minutos
   pierde el lugar (W3: `OPEN_GRACE_MS`, `JOIN_WINDOW_MS` en `matchmaking.ts`).
+  Además, solo se sienta quien tiene en la cadena el USDC de la mesa, y el que
+  perdió el lugar no se sienta frente a otro depositante por una hora
+  (`PAID_SEAT_COOLDOWN_MS`; puede abrir la suya).
 - **Semilla compartida:** los dos jugadores reciben la misma semilla → juego
   justo, nadie puede practicar la suya offline.
 - **Juegos en vivo (Flappy desde las reglas v2, Carrera desde las v3, Space

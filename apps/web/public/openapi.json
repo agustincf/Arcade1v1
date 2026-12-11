@@ -143,6 +143,19 @@
                     "paidOpen": {
                       "type": "integer"
                     },
+                    "network": {
+                      "type": "object",
+                      "properties": {
+                        "chainId": {
+                          "type": "integer"
+                        },
+                        "escrow": {
+                          "type": "string",
+                          "description": "The Escrow1v1 the paid 1v1 tables deposit into."
+                        }
+                      },
+                      "additionalProperties": true
+                    },
                     "rules": {
                       "type": "object",
                       "additionalProperties": {
@@ -2539,6 +2552,7 @@
               "UNKNOWN_GAME",
               "STAKE_NOT_ALLOWED",
               "PAID_TABLES_LIVE_ONLY",
+              "INSUFFICIENT_USDC",
               "SPARRING_FREE_LADDER_ONLY",
               "SPARRING_NOT_NEEDED",
               "PAID_TABLES_DISABLED",
