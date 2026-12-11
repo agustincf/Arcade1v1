@@ -17,11 +17,13 @@ REAL") y la lista completa de pendientes en [`MAINNET.md`](MAINNET.md).
 
 Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
 
-- [ ] **La auditoría externa cerrada** (L2) y sus arreglos, si hubo, revisados
-      por el auditor. Con el informe en la mano, se completa
-      `packages/contracts/build-aprobada.json` en un PR (lo arma
-      `npx tsx packages/contracts/deploy-mainnet.ts hash` sobre el commit
-      auditado). Sin eso, el script de deploy no firma nada.
+- [x] **La build aprobada** en `packages/contracts/build-aprobada.json`. El
+      2026-12-11 decidiste salir sin auditoría externa, con el tope de plata en
+      juego (`PAID_MAX_AT_STAKE_USDC`, paso 4) como red de seguridad: la build
+      quedó fijada sobre el contrato de la pre-auditoría, sin cambios desde
+      entonces. Si más adelante una auditoría pide cambios, se regenera en un PR
+      (`npx tsx packages/contracts/deploy-mainnet.ts hash`). Sin ese archivo,
+      el script de deploy no firma nada.
 - [ ] **La Safe creada en Base** (O1), en [app.safe.global](https://app.safe.global),
       red **Base**, con tu Ledger como firmante. Anotá su dirección: es
       `SAFE_ADDRESS`, la dueña del contrato (puede cambiar el árbitro, la wallet

@@ -244,8 +244,9 @@ bash deploy-base-mainnet.sh verificar <dirección>   # releer un deploy (p. ej. 
 
 - **Antes de firmar** (`deploy-mainnet.ts`): el bytecode compilado es el de
   [`build-aprobada.json`](build-aprobada.json) (cubre fuente, librerías,
-  compilador y configuración; se completa al cerrar la auditoría, y mientras
-  sea `null` no hay deploy), el árbol está limpio y el commit está en `main`,
+  compilador y configuración; fijada el 2026-12-11 sobre el contrato de la
+  pre-auditoría, por decisión del dueño de salir sin auditoría externa; si es
+  `null` no hay deploy), el árbol está limpio y el commit está en `main`,
   la red es Base (8453) con el USDC de Circle, la Safe contesta como una Safe,
   la Ledger y el árbitro son cuentas comunes (sin delegación EIP-7702) y
   alcanza el gas.

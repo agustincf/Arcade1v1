@@ -360,8 +360,9 @@ the web shows) and the tables (1, 2, 5, 10 USDC) are **constants** in
 `script/DeployMainnet.s.sol`, not variables: `test/deploy-mainnet.test.ts`
 ties them to the web's `PLATFORM_FEE`/`BET_AMOUNTS`. The code itself must be
 byte-for-byte the approved build pinned in `packages/contracts/build-aprobada.json`
-(set when the external audit closes; while it is `null`, there is no mainnet
-deploy).
+(pinned on 2026-12-11 over the pre-audit contract, by the owner's decision to
+launch without an external audit, with `PAID_MAX_AT_STAKE_USDC` capping what is
+at stake; while it is `null`, there is no mainnet deploy).
 
 | Variable               | Required     | Default                    | Description                                                                                                                                                                                              |
 | ---------------------- | ------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

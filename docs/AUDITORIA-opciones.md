@@ -1,7 +1,14 @@
 # Auditoría externa de `Escrow1v1`: opciones, precios y el mail para pedir cotización
 
-> Punto **L2** de [`docs/MAINNET.md`](MAINNET.md): sin ella, el script de deploy
-> a Base mainnet no despliega. Investigado el **2026-11-18**. Los
+> **Decisión del 2026-12-11:** el lanzamiento a mainnet va **sin** auditoría
+> externa, con el tope de plata en juego del árbitro (`PAID_MAX_AT_STAKE_USDC`,
+> W11 de [`MAINNET.md`](MAINNET.md)) acotando lo que un error del contrato podría
+> exponer. La build aprobada (`packages/contracts/build-aprobada.json`) quedó
+> fijada sobre el contrato de la pre-auditoría. Este documento queda para cuando
+> haya volumen: si una auditoría pide cambios, se regenera la build aprobada y
+> se despliega un contrato nuevo.
+>
+> Punto **L2** de [`docs/MAINNET.md`](MAINNET.md). Investigado el **2026-11-18**. Los
 > precios con fuente están citados abajo; los que dicen **"≈ (estimación)"**
 > son cuentas propias sobre esas fuentes, porque casi nadie publica una tarifa
 > fija. El paquete para el auditor ya está listo:
