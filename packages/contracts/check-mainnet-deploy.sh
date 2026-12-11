@@ -11,6 +11,10 @@
 #   4. La Safe acepta, y verificar dice que la dueña es la Safe.
 #   5. verificar falla con otro árbitro esperado y contra otro contrato.
 #   6. `deploy-mainnet.ts chequeos` lee bien la red, el USDC, la Safe y el saldo.
+#   7. Se juega de verdad sobre ese contrato: el árbitro (CHAIN_ID=8453) y
+#      agentes del SDK con `paid1v1` en la red 8453 depositan, juegan, cobran,
+#      empatan, y un ganador bloqueado por el USDC de Circle cobra después
+#      (apps/server/src/sdk-1v1-onchain-e2e.ts).
 # Lo único que no se ensaya es la Ledger: acá firma una clave de prueba.
 #
 # Requiere Foundry y `npm ci`. Uso: bash packages/contracts/check-mainnet-deploy.sh
@@ -54,7 +58,8 @@ DEPLOYER_KEY=$(key deployer)
 DEPLOYER=$(addr "$DEPLOYER_KEY")
 SAFE_OWNER_KEY=$(key safe-owner)
 SAFE_OWNER=$(addr "$SAFE_OWNER_KEY")
-ARBITER=$(addr "$(key arbiter)")
+ARBITER_KEY=$(key arbiter)
+ARBITER=$(addr "$ARBITER_KEY")
 PLATFORM=$(addr "$(key platform)")
 for a in "$DEPLOYER" "$SAFE_OWNER"; do
   cast rpc anvil_setBalance "$a" 0x56BC75E2D63100000 --rpc-url "$RPC" >/dev/null # 100 ETH
@@ -128,5 +133,17 @@ for id in red usdc safe saldo cuentas; do
 done
 echo "✓ chequeos de la cadena en orden"
 
+echo "--- 7) Partidas de plata sobre ese contrato: árbitro y agentes en la red 8453 ---"
+# La copia arranca en un bloque fijo del pasado; el árbitro firma los plazos con
+# la hora real y el contrato los topea contra la hora de la cadena ("deadlines
+# too far"). En Base las dos coinciden: acá se adelanta la copia a hoy.
+cast rpc evm_setNextBlockTimestamp "$(date +%s)" --rpc-url "$RPC" >/dev/null
+cast rpc evm_mine --rpc-url "$RPC" >/dev/null
+# El árbitro paga el gas de settle y de los reembolsos.
+cast rpc anvil_setBalance "$ARBITER" 0x56BC75E2D63100000 --rpc-url "$RPC" >/dev/null
+CHAIN_ID=8453 ESCROW_ADDRESS="$ESCROW" ARBITER_PRIVATE_KEY="$ARBITER_KEY" RPC_URL="$RPC" \
+  "$TSX" "$ROOT/apps/server/src/sdk-1v1-onchain-e2e.ts" ||
+  fail "las partidas de plata en la copia de Base fallaron"
+
 echo ""
-echo "DEPLOY A MAINNET ENSAYADO ✅ (copia de Base, USDC real, Safe como dueña, relectura)"
+echo "DEPLOY A MAINNET ENSAYADO ✅ (copia de Base, USDC real, Safe como dueña, relectura, partidas de agentes)"

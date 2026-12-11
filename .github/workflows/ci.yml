@@ -10,7 +10,8 @@
 #         y el contrato paga a todos; después, un fondeo incompleto que se cancela)
 #   - aparte, no requerido para mergear: Escrow1v1 contra el USDC real de
 #     Circle en una copia de Base mainnet (test/fork/), y el ensayo del deploy
-#     a mainnet en esa copia (check-mainnet-deploy.sh)
+#     a mainnet en esa copia (check-mainnet-deploy.sh), con partidas de
+#     agentes del SDK sobre el contrato que deja ese deploy
 name: CI
 
 on:
@@ -158,7 +159,8 @@ jobs:
         run: npm ci
 
       # El deploy a mainnet de punta a punta (salvo la Ledger) en una copia de
-      # Base: USDC real, la Safe como dueña, y la relectura del contrato.
+      # Base: USDC real, la Safe como dueña, la relectura del contrato, y
+      # partidas de plata de agentes del SDK sobre ese contrato (red 8453).
       - name: Ensayo del deploy a mainnet (copia de Base)
         run: bash packages/contracts/check-mainnet-deploy.sh
         env:
