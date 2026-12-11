@@ -61,6 +61,20 @@ export function hasPaidTables(id: string): boolean {
   return isLiveMatch(id, RULES_V[id] ?? 1);
 }
 
+/** El juego que la portada pone primero y marca con "EMPEZÁ ACÁ". Es 2048
+ *  porque es el que más engancha a quien llega: en Vercel Analytics (11/11 al
+ *  11/12/2026) sus visitantes vieron ~7 pantallas de partida cada uno, contra
+ *  1–2 en los otros cinco. Es una decisión de la portada, no del arcade: el
+ *  orden de GAMES (ranking, sitemap, espectador) no cambia. */
+export const FEATURED_GAME_ID = "2048";
+
+/** Los seis juegos en el orden de la portada y del selector "Probar gratis":
+ *  el destacado primero y el resto en el orden de exhibición. */
+export const HOME_GAMES: GameInfo[] = [
+  ...GAMES.filter((g) => g.id === FEATURED_GAME_ID),
+  ...GAMES.filter((g) => g.id !== FEATURED_GAME_ID),
+];
+
 /** Los juegos con mesas de plata, en el orden de exhibición. */
 export const PAID_GAMES: GameInfo[] = GAMES.filter((g) => hasPaidTables(g.id));
 
