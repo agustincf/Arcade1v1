@@ -48,7 +48,10 @@ export const MAX_PLAY_AHEAD_S = 6 * 3600;
 export const CHAIN_MARGIN_S = 60;
 /** Gas que se presupuesta para el approve y para el depósito al revisar el ETH:
  *  lo medido en el e2e de anvil (sdk-1v1-onchain-e2e.ts: approve 46.354, open
- *  148.980, join 93.185) con un 50 % de margen. */
+ *  148.980, join 93.185) con un 50 % de margen. Con el USDC de Circle (el mismo
+ *  e2e en una copia de Base): approve 55.437, open ~153.200, join ~97.400; los
+ *  dos juntos (295.000) siguen con un 41 % de margen, y el precio del gas va
+ *  por 1,5. */
 export const APPROVE_GAS = 70_000n;
 export const DEPOSIT_GAS = 225_000n;
 

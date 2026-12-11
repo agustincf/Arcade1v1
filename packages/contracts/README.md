@@ -262,7 +262,10 @@ Requiere `.env.mainnet` con `DEPLOYER_ADDRESS` (la Ledger), `SAFE_ADDRESS`,
 `ARBITER_ADDRESS`, `PLATFORM_WALLET`, `ETHERSCAN_API_KEY` y, opcional,
 `BASE_MAINNET_RPC_URL` (detalle en
 [`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md)). Ensayo completo, salvo
-la Ledger, en una copia de Base con el USDC real (corre en CI):
+la Ledger, en una copia de Base con el USDC real (corre en CI). Después de
+desplegar y releer, juega de verdad sobre ese contrato: el árbitro y agentes
+del SDK en la red 8453 depositan, cobran, empatan, y un ganador que el USDC de
+Circle bloquea cobra después (paso 7, `apps/server/src/sdk-1v1-onchain-e2e.ts`):
 
 ```bash
 bash check-mainnet-deploy.sh

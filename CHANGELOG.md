@@ -10,6 +10,27 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Agregado
+
+- **Partidas de plata en una copia de Base mainnet, con el USDC real de
+  Circle.** Hasta ahora el ensayo del deploy a mainnet
+  (`check-mainnet-deploy.sh`) desplegaba el contrato y lo releía, pero ninguna
+  partida se había jugado contra ese contrato: todos los e2e de partidas usaban
+  un USDC de prueba en una red local (31337). Ahora el ensayo tiene un paso 7:
+  sobre el `Escrow1v1` que deja el deploy (comisión y mesas de mainnet, la Safe
+  como dueña), el árbitro con `CHAIN_ID=8453` y agentes del SDK con `paid1v1`
+  en la red 8453 depositan, juegan y cobran (con la comisión que llega a la
+  plataforma), empatan y se les reembolsa, y un ganador que el propio USDC de
+  Circle bloquea queda acreditado y cobra con `withdraw1v1()` cuando lo
+  desbloquean; también la banca (barrido y piso). Es el mismo e2e de agentes
+  (`apps/server/src/sdk-1v1-onchain-e2e.ts`), que ahora corre en las dos
+  redes. Corre en CI en el trabajo de la copia de Base (no requerido para
+  mergear). Sin cambios de comportamiento.
+- Gas medido con el USDC de Circle: approve 55.437, open ~153.200 y join
+  ~97.400 (con el de prueba: 46.354, 148.980 y 93.185). El presupuesto de ETH
+  del SDK (`APPROVE_GAS` + `DEPOSIT_GAS` = 295.000, por 1,5 el precio del gas)
+  sigue alcanzando con margen.
+
 ## [3.22.0] — 2026-12-10
 
 **Mesas de plata: nadie se sienta frente a quien ya depositó sin poder pagar.**
