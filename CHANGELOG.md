@@ -63,6 +63,11 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
 - Al recargar con la wallet conectada, y en la práctica de 2048, React rehacía la
   página entera (error de hidratación).
 - `/watch/<id>` decía "no encontrada" para una partida que esperaba rival.
+- **El contenido de cada página viaja en el HTML.** El `loading.tsx` de la raíz lo
+  mandaba escondido al final y solo aparecía con JavaScript: un agente que lee el
+  HTML no veía nada, y la página saltaba al cargar. Ahora una barra arriba avisa
+  que la próxima página está en camino.
+- `/status` muestra qué mide desde el arranque, con guiones hasta tener los números.
 
 ### Mainnet
 
