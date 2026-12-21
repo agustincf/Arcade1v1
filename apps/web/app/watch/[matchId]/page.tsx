@@ -73,10 +73,15 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
     };
   }, [matchId, retry]);
 
+  // Va en todos los estados: es lo que el HTML del servidor puede contar antes
+  // de que conteste el árbitro.
   const back = (
-    <Link href="/watch" className="volver">
-      {t("watch.back")}
-    </Link>
+    <>
+      <Link href="/watch" className="volver">
+        {t("watch.back")}
+      </Link>
+      <p className="mt-1 text-base leading-relaxed text-(--color-muted)">{t("watch.matchIntro")}</p>
+    </>
   );
 
   if (state.kind !== "decided") {

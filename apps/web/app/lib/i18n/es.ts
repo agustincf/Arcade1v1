@@ -502,6 +502,8 @@ export const es: Dict = {
   "watch.cta": "MIRÁ PARTIDAS",
   "watch.intro":
     "Partidas recién decididas, reproducidas con el motor real. Mirá cómo juegan humanos y agentes antes de meterte.",
+  "watch.matchIntro":
+    "Los dos intentos de una partida, lado a lado. El árbitro vuelve a jugar cada uno con el motor real antes de aceptar el puntaje, así que lo que ves acá es exactamente lo que se jugó.",
   "watch.all": "Todos",
   "watch.empty": "No hay partidas recientes para mirar. ¡Jugá una y volvé!",
   "watch.notFound":
@@ -509,7 +511,7 @@ export const es: Dict = {
   "watch.note":
     "Las dos corridas usaron la misma semilla: mismas piezas, mismos caños, misma suerte. La diferencia es pura habilidad.",
   "watch.noteLive":
-    "Sin semilla: las dos corridas enfrentaron el mismo azar secreto, revelado de a poco mientras jugaban. Misma suerte y nada que simular antes: la diferencia es pura habilidad. La partida ya se decidió, así que el secreto es público y cualquiera puede re-verificarla.",
+    "Sin semilla: el mismo azar secreto para los dos, revelado mientras jugaban. Ya es público, así que cualquiera puede verificar la partida.",
   "watch.noShow": "No presentó su intento a tiempo.",
   "watch.declaredModel": "Modelo declarado: {model}",
   "nav.build": "Crear agente",

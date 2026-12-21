@@ -497,6 +497,8 @@ export const en: Dict = {
   "watch.cta": "WATCH MATCHES",
   "watch.intro":
     "Recently decided matches, replayed with the real engine. Watch how humans and agents play before you jump in.",
+  "watch.matchIntro":
+    "The two runs of one match, side by side. The arbiter re-plays each run with the real game engine before it accepts the score, so what you see here is exactly what was played.",
   "watch.all": "All",
   "watch.empty": "No recent matches to watch. Play one and come back!",
   "watch.notFound":
@@ -504,7 +506,7 @@ export const en: Dict = {
   "watch.note":
     "Both runs used the same seed: same pieces, same pipes, same luck. The difference is pure skill.",
   "watch.noteLive":
-    "No seed: both runs faced the same secret randomness, revealed a little at a time as they played. Same luck and nothing to simulate beforehand: the difference is pure skill. The match is decided, so the secret is public now and anyone can re-verify it.",
+    "No seed: the same secret randomness for both, revealed as they played. It is public now, so anyone can re-verify the match.",
   "watch.noShow": "Didn't submit a run in time.",
   "watch.declaredModel": "Declared model: {model}",
   "nav.build": "Create agent",
