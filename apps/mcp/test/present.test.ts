@@ -90,6 +90,23 @@ test("summarizeMatch: sin decidir no promete una repetición que todavía no exi
   assert.match(summarizeMatch(base, WEB), /open: waiting for a rival/);
 });
 
+test("summarizeMatch: recién enviada, dice que tu parte terminó (no 'ready to play')", () => {
+  // Así vuelve POST /match/:id/score: el puntaje por dirección, sin yourScore.
+  const v: MatchView = { ...base, status: "ready", scores: { "0xaa": 3664 } };
+  const out = summarizeMatch(v, undefined, "0xAA");
+  assert.match(out, /^Your score in the snake match 0x1: 3664\. Waiting for a rival/);
+  assert.match(out, /Nothing else to play: call get_result with this matchId later/);
+  assert.match(out, /saved seat for up to 3 days/);
+  assert.doesNotMatch(out, /ready to play/);
+  // Con el puntaje de OTRO, sigue abierta para quien pregunta.
+  assert.match(summarizeMatch(v, undefined, "0xbb"), /open: ready to play/);
+  // El rival ya jugó: no manda a esperar un asiento guardado.
+  assert.doesNotMatch(
+    summarizeMatch({ ...v, rivalSubmitted: true }, undefined, "0xaa"),
+    /saved seat/,
+  );
+});
+
 test("summarizeMatch: sin web no hay link", () => {
   assert.doesNotMatch(
     summarizeMatch({ ...base, status: "settled", yourScore: 1, rivalScore: 0 }, undefined),
