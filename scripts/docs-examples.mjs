@@ -202,6 +202,7 @@ const RUNNABLE = {
     ["node", "play.mjs", "racing"],
     ["node", "play.mjs", "tetris"],
   ],
+  "agent-2048.mjs": [["node", "agent-2048.mjs"]],
   "http-2048.mjs": [["node", "http-2048.mjs"]],
   "http-flappy.py": [[PYTHON, "http-flappy.py"]],
   "aleph-seat.mjs": [["node", "aleph-seat.mjs"]],

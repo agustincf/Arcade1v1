@@ -21,7 +21,10 @@ export function SiteFooter() {
         </p>
         {/* Un solo nivel de links, podado: "Tu primer agente" vive dentro de
             Construí/Agentes, no necesita entrada propia acá. */}
-        <nav className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm font-medium text-(--color-muted-2)">
+        <nav
+          aria-label={t("nav.footer")}
+          className="mt-2 flex flex-wrap items-center justify-center gap-x-1 text-sm font-medium text-(--color-muted-2) [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a]:px-2"
+        >
           <Link href="/build" className="transition hover:text-(--color-text)">
             {t("nav.build")}
           </Link>
@@ -109,9 +112,9 @@ function BtcTip() {
         onClick={copy}
         title={BTC_TIP_ADDRESS}
         aria-label={`${t("footer.tip")} — BTC ${BTC_TIP_ADDRESS}`}
-        className="group flex w-full items-center justify-center gap-2 rounded-lg border border-(--color-border) bg-(--color-ink)/40 px-3 py-2 transition hover:border-(--color-accent)/60"
+        className="group flex w-full items-center justify-center gap-2 rounded-lg border border-(--color-border) bg-(--color-ink)/40 px-3 py-2 min-h-11 transition hover:border-(--color-accent)/60"
       >
-        <span className="font-mono text-xs leading-relaxed break-all text-(--color-muted) group-hover:text-(--color-text)">
+        <span className="font-mono text-[11px] leading-relaxed break-all text-(--color-muted) group-hover:text-(--color-text) sm:text-xs">
           {BTC_TIP_ADDRESS}
         </span>
         <span className="shrink-0 text-xs font-medium text-(--color-accent)">

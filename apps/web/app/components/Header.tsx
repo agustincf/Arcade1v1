@@ -7,15 +7,17 @@ import { useAccount } from "wagmi";
 import { Logo } from "@/app/components/Logo";
 import { SoundToggle } from "@/app/components/SoundToggle";
 import { LanguageSelector } from "@/app/components/LanguageSelector";
+import { SECTIONS, SiteMenu, useCurrent } from "@/app/components/SiteMenu";
 import { useT } from "@/app/lib/i18n";
 import { walletButtonMode } from "@/app/lib/wallet-button";
 import { CHAIN } from "@/app/lib/wagmi";
 import { WrongNetworkDialog } from "@/app/components/WrongNetworkDialog";
 
-// Header minimalista: logo + controles. Ranking vive en el footer y la red
-// (testnet) se informa en el footer — acá no compite con la acción principal.
+// Cabecera: logo, secciones (en línea desde 1024 px, en el menú por debajo) y
+// controles. La red (testnet) se informa en el pie.
 export function Header() {
   const { t } = useT();
+  const current = useCurrent();
   // La ventana de "otra red" se cierra sola cuando la wallet ya está en la red
   // de la app (la cambió desde la ventana o a mano en el celular) o se
   // desconectó: así no reaparece abierta la próxima vez.
@@ -38,11 +40,15 @@ export function Header() {
   }, [status, wrongNet]);
   return (
     <header className="sticky top-0 z-40 border-b border-(--color-border) bg-(--color-ink)/95 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-1.5 sm:py-2">
         {/* En mobile el nombre va más chico y, por debajo de 350 px, se esconde
             (queda el ícono, que también lleva a la home): si no, el botón de la
             wallet se sale de la pantalla a 360 y a 320 px. */}
-        <Link href="/" aria-label="Arcade1v1" className="flex shrink-0 items-center gap-2">
+        <Link
+          href="/"
+          aria-label="Arcade1v1"
+          className="flex min-h-11 min-w-11 shrink-0 items-center gap-2"
+        >
           <Logo size={24} />
           {/* El logotipo es la única pixel en minúsculas del sitio (normal-case).
               8 px en celular (a 16 no entra junto a la wallet) y 16 en adelante. */}
@@ -51,21 +57,31 @@ export function Header() {
           </span>
         </Link>
 
-        {/* min-w-0 permite que la dirección de la wallet se recorte con "…" en
-            vez de desbordar la pantalla (en mobile generaba scroll lateral).
-            Es un <nav> y no un <div>: sin landmark, un lector de pantalla no
+        {/* Es un <nav> y no un <div>: sin landmark, un lector de pantalla no
             tiene forma de saltar directo a la navegación del sitio. */}
-        <nav aria-label="Principal" className="flex min-w-0 items-center gap-2 sm:gap-3">
-          {/* "Mis agentes" es de quien vuelve: vive acá y no en el hero. En
-              mobile el header no da el ancho; queda el acceso del footer. */}
-          <Link
-            href="/my-agents"
-            className="hidden text-sm font-medium text-(--color-muted-2) transition hover:text-(--color-text) sm:inline"
-          >
-            {t("nav.myagents")}
-          </Link>
-          <SoundToggle />
-          <LanguageSelector />
+        <nav aria-label={t("nav.main")} className="hidden lg:mr-auto lg:ml-6 lg:block">
+          <ul className="flex items-center gap-1">
+            {SECTIONS.map((s) => (
+              <li key={s.href}>
+                <Link
+                  href={s.href}
+                  aria-current={current(s.href)}
+                  className="flex min-h-11 items-center rounded-md px-2.5 text-sm font-medium text-(--color-muted-2) transition hover:text-(--color-text) aria-[current]:text-(--color-accent)"
+                >
+                  {t(s.key)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* min-w-0 permite que la dirección de la wallet se recorte con "…" en
+            vez de desbordar la pantalla (en mobile generaba scroll lateral). */}
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="hidden items-center sm:flex">
+            <SoundToggle />
+            <LanguageSelector />
+          </div>
 
           {/* Boton de conexion (MetaMask / WalletConnect) */}
           <ConnectButton.Custom>
@@ -118,7 +134,8 @@ export function Header() {
               );
             }}
           </ConnectButton.Custom>
-        </nav>
+          <SiteMenu />
+        </div>
       </div>
     </header>
   );

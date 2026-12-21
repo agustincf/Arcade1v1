@@ -12,6 +12,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import * as auth from "@arcade1v1/game-sdk/auth";
 import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import { wantsMarkdown } from "../proxy";
+import { AGENT_CODE } from "../app/lib/agent-examples";
 
 const pub = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
 const full = pub("llms-full.txt");
@@ -186,4 +187,26 @@ test("Accept: text/markdown en la portada y /agents recibe llms.txt; un navegado
   assert.equal(wantsMarkdown("/", "text/markdown;q=0"), false);
   assert.equal(wantsMarkdown("/", null), false);
   assert.equal(wantsMarkdown("/leaderboard", "text/markdown"), false);
+});
+
+test("el código que muestra la web es el mismo archivo que se baja y se corre", () => {
+  const file = pub("examples/agent-2048.mjs");
+  assert.equal(file.slice(file.indexOf("import { createAgent }")), AGENT_CODE);
+});
+
+test("/agents: la tabla de la API usa rutas que existen y los ejemplos, archivos que existen", () => {
+  const page = readFileSync(new URL("../app/agents/page.tsx", import.meta.url), "utf8");
+  const spec = JSON.parse(pub("openapi.json")) as { paths: Record<string, object> };
+  const rows = [...page.matchAll(/\["(GET|POST)", "([^"]+)", "\w+"\]/g)];
+  assert.ok(rows.length >= 10);
+  for (const [, method, path] of rows) {
+    const p = path.replace(/\?.*$/, "").replace(/:(\w+)/g, "{$1}");
+    assert.ok(
+      method.toLowerCase() in (spec.paths[p] ?? {}),
+      `${method} ${path} no está en openapi.json`,
+    );
+  }
+  const files = readdirSync(new URL("../public/examples/", import.meta.url));
+  const linked = [...page.matchAll(/\["([\w-]+\.(?:mjs|py))", "\w+"\]/g)].map((m) => m[1]);
+  assert.deepEqual([...linked].sort(), [...files].sort());
 });

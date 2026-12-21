@@ -29,7 +29,7 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
     return (
       <div className="mx-auto max-w-2xl text-center">
         <p className="py-8 text-base text-(--color-muted)">{t("watch.notFound")}</p>
-        <Link href="/watch" className="btn3d btn3d--cyan inline-block">
+        <Link href="/watch" className="btn3d btn3d--cyan">
           {t("back")}
         </Link>
       </div>
@@ -45,7 +45,7 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link href="/watch" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/watch" className="volver">
         {t("back")}
       </Link>
 

@@ -82,7 +82,7 @@ export function FaucetClient() {
 
   return (
     <div className="mx-auto max-w-2xl pb-12">
-      <Link href="/" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/" className="volver">
         {t("back")}
       </Link>
 

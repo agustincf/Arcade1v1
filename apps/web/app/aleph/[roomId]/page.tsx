@@ -154,7 +154,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
     return (
       <div className="mx-auto max-w-2xl text-center">
         <p className="py-8 text-base text-(--color-muted)">{t("aleph.room.notFound")}</p>
-        <Link href="/aleph" className="btn3d btn3d--cyan inline-block">
+        <Link href="/aleph" className="btn3d btn3d--cyan">
           {t("back")}
         </Link>
       </div>
@@ -191,7 +191,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/aleph" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/aleph" className="volver">
         {t("aleph.room.back")}
       </Link>
 
@@ -259,7 +259,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
                     href={txUrl(room.refundTx, room.chainId)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                    className="volver"
                   >
                     {t("aleph.room.refundTx")} ↗
                   </a>
@@ -408,7 +408,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
                     href={txUrl(room.settleTx, room.chainId)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                    className="volver"
                   >
                     {t("aleph.room.settleTx")} ↗
                   </a>
@@ -458,7 +458,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
                 href={`${ARBITER}/aleph/${room.roomId}/log`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                className="volver"
               >
                 {t("aleph.room.rawLog")} ↗
               </a>

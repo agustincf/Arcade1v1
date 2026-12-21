@@ -122,7 +122,7 @@ export default function AlephPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/" className="volver">
         {t("back")}
       </Link>
 

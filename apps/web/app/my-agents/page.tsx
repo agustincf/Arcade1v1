@@ -74,7 +74,7 @@ export default function MyAgentsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/" className="volver">
         {t("back")}
       </Link>
 
@@ -109,7 +109,7 @@ export default function MyAgentsPage() {
           ) : agents.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-base text-(--color-muted)">{t("myagents.empty")}</p>
-              <Link href="/build" className="btn3d btn3d--magenta mt-5 inline-block">
+              <Link href="/build" className="btn3d btn3d--magenta mt-5">
                 <PixelIcon name="agent" className="mr-2" />
                 {t("myagents.buildFirst")}
               </Link>
@@ -158,10 +158,7 @@ export default function MyAgentsPage() {
                   </div>
                 ))}
               </div>
-              <Link
-                href="/build"
-                className="btn3d btn3d--magenta mt-5 inline-block w-full text-center"
-              >
+              <Link href="/build" className="btn3d btn3d--magenta mt-5 w-full">
                 + {t("myagents.buildAnother")}
               </Link>
             </>

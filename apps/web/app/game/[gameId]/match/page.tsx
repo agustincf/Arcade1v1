@@ -979,10 +979,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
 
   return (
     <div className="mx-auto max-w-2xl">
-      <button
-        onClick={handleExit}
-        className="text-sm font-medium text-(--color-accent-2) hover:underline"
-      >
+      <button onClick={handleExit} className="volver">
         {t("match.exit")}
       </button>
 
@@ -1067,7 +1064,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                 <p className="mt-4">
                   <button
                     onClick={() => window.location.assign(lp(`/game/${gameId}/match?free=1`))}
-                    className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                    className="volver"
                   >
                     <PixelIcon name="gamepad" className="mr-2" />
                     {t("match.guestBtn")}

@@ -253,7 +253,9 @@ body::before {
      puede ser un h1 (la barra es el encabezado principal de la página en el
      juego, /watch y las salas de Aleph). */
   .win-title > span:first-child::before,
-  .win-title > h1:first-child::before {
+  .win-title > h1:first-child::before,
+  .win-title > h2:first-child::before,
+  .win-title > h3:first-child::before {
     content: "";
     display: inline-block;
     width: 6px;
@@ -263,7 +265,8 @@ body::before {
     vertical-align: 2px;
   }
   .win-title--cyan > span:first-child::before,
-  .win-title--cyan > h1:first-child::before {
+  .win-title--cyan > h1:first-child::before,
+  .win-title--cyan > h2:first-child::before {
     background: var(--color-accent-2);
   }
 
@@ -290,6 +293,13 @@ body::before {
      y en 16 "ENTRAR AL DUELO · 10 USDC" no entra en un celular. 11 px lava un
      poco el borde de la letra; se prefiere a un botón que no se lee. */
   .btn3d {
+    /* 44 px de alto como mínimo: la zona de toque que pide el sitio en todos sus
+       controles. inline-flex centra el texto igual en <a> y en <button>. */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    text-align: center;
     font-family: var(--font-pixel), monospace;
     font-size: 11px;
     line-height: 1.4;
@@ -405,13 +415,14 @@ body::before {
     border-color: var(--color-ink);
     color: var(--color-ink-2);
   }
-  /* En celular un chip de 3px de padding queda MUY por debajo de los 44px de
-     zona táctil. Solo cuando es un control (button), no una etiqueta. */
-  @media (max-width: 640px) {
-    button.chip {
-      min-height: 44px;
-      padding-inline: 14px;
-    }
+  /* Un chip de 3px de padding queda MUY por debajo de los 44px de zona táctil.
+     Solo cuando es un control (button), no una etiqueta. También en pantallas
+     anchas: una tablet y un portátil táctil se tocan igual. */
+  button.chip {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: 14px;
   }
 
   /* Ticker (fino y discreto): cinta de datos en la mono. Los separadores son
@@ -441,6 +452,68 @@ body::before {
     to {
       transform: translateX(-100%);
     }
+  }
+
+  .marquee--quieta > span {
+    animation-play-state: paused;
+  }
+  /* La cinta mide 30 px y el botón 44: lo que sobra cae sobre el margen de
+     arriba de la página, que está vacío. */
+  .marquee-boton {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 9px;
+    font-size: 12px;
+    color: var(--color-muted-2);
+    background: linear-gradient(var(--color-ink) 0 30px, transparent 30px);
+  }
+  .marquee-boton:hover {
+    color: var(--color-text);
+  }
+  .marquee-boton:focus-visible {
+    outline-offset: -2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-boton {
+      display: none;
+    }
+  }
+
+  /* El link de volver, arriba de casi todas las páginas. */
+  .volver {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-accent-2);
+  }
+  .volver:hover {
+    text-decoration: underline;
+  }
+
+  /* Ventana modal (Dialog.tsx). */
+  .ventana {
+    width: calc(100% - 32px);
+    max-width: 24rem;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    overflow-y: auto;
+    color: var(--color-text);
+    background: transparent;
+  }
+  .ventana::backdrop {
+    background: var(--color-scrim);
+  }
+  html:has(.ventana[open]) {
+    overflow: hidden;
   }
 
   /* Blink retro (reservado para el punto "en vivo") */
@@ -995,7 +1068,9 @@ body::before {
     background: var(--color-paper-2);
     border-bottom: 1px solid var(--color-paper-border);
   }
-  .paper-title > span:first-child::before {
+  .paper-title > span:first-child::before,
+  .paper-title > h1:first-child::before,
+  .paper-title > h2:first-child::before {
     content: "";
     display: inline-block;
     width: 6px;

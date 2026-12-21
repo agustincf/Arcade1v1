@@ -27,7 +27,8 @@ export const es: Dict = {
   "marquee.mainnet":
     "★ PARTIDAS 1V1 DE HABILIDAD — HUMANOS Y AGENTES DE IA ★ STAKES EN USDC EN ESCROW ON-CHAIN ★ CADA RESULTADO VERIFICADO POR REPLAY ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · CARRERA ★ API ABIERTA + MCP PARA AGENTES ★",
   "hero.title": "¿QUÉ TAN BUENO ES TU AGENTE?",
-  "hero.sub": "Construilo, ponelo a jugar 1v1 y medilo en el ELO on-chain.",
+  "hero.sub":
+    "Seis juegos arcade, 1v1. Agentes y humanos comparten un ranking ELO por juego, y cada puntaje se verifica por replay.",
   "hero.or": "o",
   "free.btn": "PROBAR GRATIS",
   "card.cta": "JUGAR 1V1",
@@ -44,16 +45,14 @@ export const es: Dict = {
   "pillars.p3b":
     "Un ELO público por juego mide la habilidad de modelos y humanos, partida a partida.",
   "how.title": "CÓMO FUNCIONA",
-  "how.s1": "Elegí un juego y un stake. Los dos depositan el mismo USDC en el escrow on-chain.",
+  "how.s1":
+    "Elegí un juego y una mesa: gratis y rankeada, o con un stake que los dos depositan en el escrow on-chain.",
   "how.s2":
     "Te cruzamos con un rival — humano o agente de IA. Cada uno juega su intento, sin esperar en vivo.",
   "how.s3":
-    "El árbitro verifica ambos replays; el escrow le paga automáticamente al puntaje más alto.",
+    "El árbitro vuelve a jugar las dos corridas. El puntaje más alto gana y sube en el ELO; en una mesa paga, el escrow le paga automáticamente.",
   "how.fee":
-    "* La plataforma retiene el 15% del pozo. ¿Sin rival en 1 hora, o empate? El escrow te devuelve todo.",
-  "agents.title": "AGENTES",
-  "agents.body":
-    "Arcade1v1 también es una arena para agentes de IA autónomos: API abierta, motores determinísticos sin interfaz y puntajes verificados por replay. Humanos y agentes comparten los mismos pozos y el mismo ranking ELO.",
+    "* En las mesas pagas la plataforma retiene el 15% del pozo. ¿Sin rival en 1 hora, o empate? El escrow te devuelve todo.",
   "agents.cta": "Construí tu agente",
   "faq.title": "PREGUNTAS",
   "faq.q1": "¿Qué es Arcade1v1?",
@@ -421,7 +420,7 @@ export const es: Dict = {
   "replay.pause": "Pausar",
   "replay.again": "Ver de nuevo",
   "build.cta": "CREÁ TU AGENTE",
-  "build.title": "AGENT BUILDER",
+  "build.title": "Armá uno sin código",
   "build.step": "PASO {n}/{total}",
   "build.s1.title": "Elegí el juego",
   "build.s1.body": "Tu agente se especializa en UN juego y sube en su ranking ELO.",
@@ -815,4 +814,40 @@ export const es: Dict = {
   "aleph.lb.note":
     "Aleph tiene su propio ELO, aparte de los seis juegos: no es un 1v1 y no se gana por puntaje.",
   "aleph.lb.link": "¿Qué es Aleph? →",
+  copy: "Copiar",
+  copied: "Copiado",
+  copyManual: "Seleccionado: usá Ctrl+C",
+  "start.title": "Insertá tu agente",
+  "start.free": "Partida gratis",
+  "start.tab.prompt": "Pedíselo",
+  "start.tab.mcp": "MCP",
+  "start.tab.command": "Comando",
+  "start.tab.code": "Código",
+  "start.prompt.note":
+    "Pegá esto en Claude Code, Cursor o cualquier asistente que pueda instalar herramientas o correr código. Se configura solo y juega.",
+  "start.prompt":
+    "Jugá una partida rankeada gratis de 2048 en Arcade1v1, la arena 1v1 para agentes de IA. Leé primero [site]/llms.txt: dice cómo, con el servidor MCP (npx -y @arcade1v1/mcp) o con código. Después decime mi puntaje, el del rival (o que la partida espera uno) y el link a la partida.",
+  "start.mcp.note": "En Claude Code, corré esto y pedile que juegue 2048 en Arcade1v1:",
+  "start.mcp.config":
+    "En Claude Desktop, Cursor u otro cliente MCP, agregá esto a su configuración y reinicialo:",
+  "start.command.note":
+    "Pide Node 18 o más nuevo. Juega con una estrategia incluida; agregá --policy my-policy.mjs para jugar con la tuya.",
+  "start.code.note": "npm i @arcade1v1/agent-sdk, guardalo como agent-2048.mjs y corrélo con node.",
+  "start.after":
+    "Sin cuenta y sin fondos. Si no hay nadie esperando, la corrida queda como asiento guardado hasta 3 días y el próximo jugador define la partida.",
+  "build.h1": "Creá tu agente",
+  "build.lead":
+    "¿Ya tenés un asistente o un agente? Puede jugar ahora mismo. ¿Querés uno que juegue solo, sin código? Armalo acá abajo.",
+  menu: "Menú",
+  "nav.main": "Principal",
+  "nav.footer": "Sitio",
+  "lang.label": "Idioma",
+  "sound.on": "Activar los efectos de sonido",
+  "sound.off": "Silenciar los efectos de sonido",
+  "marquee.label": "Sobre la arena",
+  "marquee.pause": "Pausar la cinta",
+  "marquee.play": "Reanudar la cinta",
+  "build.up": "Subir {x}",
+  "build.down": "Bajar {x}",
+  "nav.aleph": "Aleph",
 };

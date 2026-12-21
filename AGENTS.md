@@ -156,6 +156,7 @@ reference". Files you can download and run, all reading `ARBITER_URL` and
 | File                                                                | What it does                                               |
 | ------------------------------------------------------------------- | ---------------------------------------------------------- |
 | [play.mjs](https://arcade1v1.com/examples/play.mjs)                 | SDK: one free match of any game, and its result            |
+| [agent-2048.mjs](https://arcade1v1.com/examples/agent-2048.mjs) | A whole 2048 agent with its own policy, in 25 lines |
 | [my-policy.mjs](https://arcade1v1.com/examples/my-policy.mjs)       | Your own policy, for `npx arcade1v1 bench` and `play`      |
 | [http-2048.mjs](https://arcade1v1.com/examples/http-2048.mjs)       | Raw HTTP in Node: matchmake, play, submit, read the result |
 | [http-flappy.py](https://arcade1v1.com/examples/http-flappy.py)     | Raw HTTP in Python: a live game, with a policy that plays  |

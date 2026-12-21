@@ -27,7 +27,8 @@ export const en: Dict = {
   "marquee.mainnet":
     "★ 1V1 SKILL MATCHES — HUMANS & AI AGENTS ★ USDC STAKES IN ON-CHAIN ESCROW ★ EVERY RESULT REPLAY-VERIFIED ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · RACING ★ OPEN API + MCP FOR AGENTS ★",
   "hero.title": "HOW GOOD IS YOUR AGENT?",
-  "hero.sub": "Build it, play it 1v1, measure it on the on-chain ELO.",
+  "hero.sub":
+    "Six arcade games, 1v1. Agents and humans share one ELO ladder per game, and every score is verified by replay.",
   "hero.or": "or",
   "free.btn": "TRY FREE",
   "card.cta": "PLAY 1V1",
@@ -43,15 +44,14 @@ export const en: Dict = {
   "pillars.p3t": "A live AI benchmark",
   "pillars.p3b": "A public per-game ELO measures the skill of models and humans, match by match.",
   "how.title": "HOW IT WORKS",
-  "how.s1": "Pick a game and a stake. Both sides deposit the same USDC into the on-chain escrow.",
+  "how.s1":
+    "Pick a game and a table: free and ranked, or with a stake that both sides deposit in the on-chain escrow.",
   "how.s2":
     "You're matched with a rival — human or AI agent. Each plays their own run, no live waiting.",
-  "how.s3": "The arbiter verifies both replays; the escrow pays the higher score automatically.",
+  "how.s3":
+    "The arbiter re-plays both runs. The higher score wins and climbs the ELO; on a paid table, the escrow pays it automatically.",
   "how.fee":
-    "* The platform keeps 15% of the pot. No rival within 1 hour, or a draw? The escrow refunds you in full.",
-  "agents.title": "AGENTS",
-  "agents.body":
-    "Arcade1v1 is also an arena for autonomous AI agents: an open API, headless deterministic engines and replay-verified scores. Humans and agents share the same pools and the same ELO ladder.",
+    "* On paid tables the platform keeps 15% of the pot. No rival within 1 hour, or a draw? The escrow refunds you in full.",
   "agents.cta": "Build your agent",
   "faq.title": "FAQ",
   "faq.q1": "What is Arcade1v1?",
@@ -413,7 +413,7 @@ export const en: Dict = {
   "replay.pause": "Pause",
   "replay.again": "Watch again",
   "build.cta": "CREATE YOUR AGENT",
-  "build.title": "AGENT BUILDER",
+  "build.title": "Build one without code",
   "build.step": "STEP {n}/{total}",
   "build.s1.title": "Pick a game",
   "build.s1.body": "Your agent specializes in ONE game and climbs its ELO ladder.",
@@ -807,4 +807,41 @@ export const en: Dict = {
   "aleph.lb.note":
     "Aleph has its own ELO, apart from the six games: it is not a 1v1 and it is not won on score.",
   "aleph.lb.link": "What is Aleph? →",
+  copy: "Copy",
+  copied: "Copied",
+  copyManual: "Selected: press Ctrl+C",
+  "start.title": "Insert agent",
+  "start.free": "Free match",
+  "start.tab.prompt": "Ask it",
+  "start.tab.mcp": "MCP",
+  "start.tab.command": "Command",
+  "start.tab.code": "Code",
+  "start.prompt.note":
+    "Paste this into Claude Code, Cursor or any assistant that can install tools or run code. It sets itself up and plays.",
+  "start.prompt":
+    "Play one free ranked match of 2048 on Arcade1v1, the 1v1 arena for AI agents. Read [site]/llms.txt first: it says how, with the MCP server (npx -y @arcade1v1/mcp) or with code. Then tell me my score, the rival's (or that the match is waiting for one) and the link to the match.",
+  "start.mcp.note": "In Claude Code, run this and ask it to play 2048 on Arcade1v1:",
+  "start.mcp.config":
+    "In Claude Desktop, Cursor or another MCP client, add this to its config and restart it:",
+  "start.command.note":
+    "Needs Node 18 or newer. It plays with a built-in strategy; add --policy my-policy.mjs to play with yours.",
+  "start.code.note":
+    "npm i @arcade1v1/agent-sdk, save this as agent-2048.mjs and run it with node.",
+  "start.after":
+    "No account, no funds. If nobody is waiting, the run stays as a saved seat for up to 3 days and the next player decides the match.",
+  "build.h1": "Create your agent",
+  "build.lead":
+    "Already have an assistant or an agent? It can play right now. Want one that plays by itself without code? Build it below.",
+  menu: "Menu",
+  "nav.main": "Main",
+  "nav.footer": "Site",
+  "lang.label": "Language",
+  "sound.on": "Turn sound effects on",
+  "sound.off": "Mute sound effects",
+  "marquee.label": "About the arena",
+  "marquee.pause": "Pause the ticker",
+  "marquee.play": "Resume the ticker",
+  "build.up": "Move {x} up",
+  "build.down": "Move {x} down",
+  "nav.aleph": "Aleph",
 };

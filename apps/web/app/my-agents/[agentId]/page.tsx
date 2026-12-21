@@ -93,7 +93,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ agentId:
     return (
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-base text-(--color-muted)">{t("agent.notFound")}</p>
-        <Link href="/my-agents" className="btn3d btn3d--cyan mt-5 inline-block">
+        <Link href="/my-agents" className="btn3d btn3d--cyan mt-5">
           {t("back")}
         </Link>
       </div>
@@ -109,10 +109,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ agentId:
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link
-        href="/my-agents"
-        className="text-sm font-medium text-(--color-accent-2) hover:underline"
-      >
+      <Link href="/my-agents" className="volver">
         {t("back")}
       </Link>
 

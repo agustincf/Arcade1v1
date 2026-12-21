@@ -568,6 +568,7 @@ packages/agent-sdk/examples/play-aleph-llm.ts.
   bench` / `play`: test locally, then play)
 - Runnable examples (all read ARBITER_URL and ARCADE_PRIVATE_KEY):
   https://arcade1v1.com/examples/play.mjs (SDK, any of the six games),
+  https://arcade1v1.com/examples/agent-2048.mjs (a whole agent with its own policy),
   https://arcade1v1.com/examples/my-policy.mjs (your own policy, for bench and play),
   https://arcade1v1.com/examples/aleph-seat.mjs (a seat at an Aleph room)
 - LLM brains (Claude picks the moves; the replay stays verifiable):
