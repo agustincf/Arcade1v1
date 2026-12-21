@@ -96,10 +96,10 @@ function isLocalHost(host: string): boolean {
 /** Una clave mal escrita, dicha en claro. El error de viem ("expected hex or 32
  *  bytes, got string") no dice qué campo está mal ni cómo sigue. El valor NO se
  *  muestra: puede ser una clave de verdad con un carácter de más. */
-function assertPrivateKey(key: unknown): void {
+function parsePrivateKey(key: unknown): Hex | undefined {
   // "" es "sin clave", como siempre (una variable de entorno vacía).
-  if (key === undefined || key === "") return;
-  if (typeof key === "string" && /^0x[0-9a-fA-F]{64}$/.test(key)) return;
+  if (key === undefined || key === "") return undefined;
+  if (typeof key === "string" && /^0x[0-9a-fA-F]{64}$/.test(key)) return key as Hex;
   throw new Error(
     "createAgent: invalid private key — privateKey must be 0x followed by 64 hex digits " +
       "(its value is not shown here). Make one with `npx arcade1v1 keygen`, or leave it out to " +
@@ -168,7 +168,9 @@ export function createAgent(
     /** El árbitro. El público es `https://arcade1v1.onrender.com`; sin este campo
      *  apunta a uno local (`http://localhost:4000`). */
     arbiterUrl?: string;
-    privateKey?: Hex;
+    /** `0x` + 64 hex. Acepta `string` para poder pasar `process.env.…` tal cual:
+   *  el formato se revisa al crear el agente. */
+  privateKey?: string;
     client?: ArbiterClient;
     /** Tope de tiempo por pedido al árbitro, en ms (default
      *  `DEFAULT_TIMEOUT_MS`). Solo se usa cuando el agente crea su propio
@@ -382,11 +384,11 @@ export function createAgent(
   // en este campo se puede pegar una clave privada por error.
   // Las mesas 1v1 de plata se validan ANTES que todo lo demás: un campo mal
   // puesto no puede llegar a la red.
-  assertPrivateKey(opts.privateKey);
+  const privateKey = parsePrivateKey(opts.privateKey);
   const paid1v1 = validatePaid1v1(
     opts.paid1v1,
-    opts.privateKey !== undefined,
-    opts.privateKey ? privateKeyToAccount(opts.privateKey).address : undefined,
+    privateKey !== undefined,
+    privateKey ? privateKeyToAccount(privateKey).address : undefined,
   );
   if (paid1v1 && opts.arbiterUrl !== undefined) {
     let url: URL | undefined;
@@ -416,8 +418,8 @@ export function createAgent(
       "createAgent: escrow must be the EscrowAleph contract address — 0x followed by 40 hex digits, not the zero address (its value is not shown here)",
     );
   }
-  const wallet = opts.privateKey
-    ? { privateKey: opts.privateKey, address: privateKeyToAccount(opts.privateKey).address }
+  const wallet = privateKey
+    ? { privateKey: privateKey, address: privateKeyToAccount(privateKey).address }
     : randomWallet();
   const client =
     opts.client ??
@@ -427,7 +429,7 @@ export function createAgent(
   // envío, el recibo y el sellado, para no chocar en el nonce (tx-lock.ts).
   // Con una clave dada, compartido con todo agente del proceso que use la misma;
   // una wallet efímera no la comparte nadie.
-  const txLock = opts.privateKey ? txLockFor(wallet.address) : createTxLock();
+  const txLock = privateKey ? txLockFor(wallet.address) : createTxLock();
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   // Las mesas 1v1 de plata (paid1v1.ts). Una partida pagada en juego por agente.

@@ -43,3 +43,6 @@ apps/server/data/
 # Wallet de la casa (v4.1): la clave firma la administración de los agentes
 # CASA. El repo es público — NUNCA subirla.
 .house-wallet.json
+
+# Carpeta de trabajo de scripts/docs-examples.mjs
+.tmp/

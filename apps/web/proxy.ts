@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// Portero (Next 16 "proxy" = middleware). Dos responsabilidades, en orden:
+// Portero (Next 16 "proxy" = middleware). Tres responsabilidades, en orden:
 //  1) Geobloqueo configurable (BLOCKED_COUNTRIES) — para cuando se opere con
 //     dinero real; si está vacío, no bloquea nada.
-//  2) Ruteo por idioma: español/francés viven en /es|/fr; inglés en /
+//  2) Markdown para agentes: con `Accept: text/markdown`, la portada y /agents
+//     devuelven llms.txt.
+//  3) Ruteo por idioma: español/francés viven en /es|/fr; inglés en /
 //     (x-default). Los prefijos se reescriben a la ruta real seteando x-lang y
 //     x-bare-path (los lee getLang y el <head> del layout); las rutas sin
 //     prefijo redirigen al idioma preferido (cookie → Accept-Language) o sirven
@@ -49,6 +51,29 @@ function detectLang(req: NextRequest): "en" | Prefixed {
   return pickLang(req.cookies.get("arcade.lang")?.value, req.headers.get("accept-language"));
 }
 
+/** ¿Quien pide quiere Markdown y no HTML? Un agente que manda
+ *  `Accept: text/markdown` en la portada o en la página de agentes recibe
+ *  llms.txt en vez de una página de React. Un navegador nunca lo manda, así que
+ *  las personas no notan nada. Con los dos en el header, gana el de mayor `q`
+ *  (a igual `q`, el que está primero). Pura, para testearla. */
+const MARKDOWN_PATHS = ["/", "/agents", "/agents/start"];
+export function wantsMarkdown(pathname: string, accept: string | null): boolean {
+  if (!accept || !MARKDOWN_PATHS.includes(pathname)) return false;
+  const q = (type: string) => {
+    for (const part of accept.toLowerCase().split(",")) {
+      const [name, ...params] = part.split(";").map((x) => x.trim());
+      if (name !== type) continue;
+      const value = params.find((p) => p.startsWith("q="));
+      return value ? Number(value.slice(2)) || 0 : 1;
+    }
+    return 0;
+  };
+  const md = q("text/markdown");
+  if (md <= 0) return false;
+  const html = q("text/html");
+  return md > html || (md === html && accept.indexOf("markdown") < accept.indexOf("html"));
+}
+
 /** Reescribe a la ruta real (sin prefijo) seteando los headers que ve el render. */
 function serve(req: NextRequest, lang: string, barePath: string) {
   const headers = new Headers(req.headers);
@@ -74,8 +99,18 @@ export function proxy(req: NextRequest) {
     }
   }
 
-  // 2) Ruteo por idioma.
+  // 2) Markdown para agentes (antes del idioma: llms.txt es uno solo).
   const { pathname } = req.nextUrl;
+  if (wantsMarkdown(pathname, req.headers.get("accept"))) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/llms.txt";
+    const res = NextResponse.rewrite(url);
+    res.headers.set("Content-Type", "text/markdown; charset=utf-8");
+    res.headers.set("Vary", "Accept");
+    return res;
+  }
+
+  // 3) Ruteo por idioma.
   const retired = retiredLocaleTarget(pathname);
   if (retired !== null) {
     const url = req.nextUrl.clone();

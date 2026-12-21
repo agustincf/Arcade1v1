@@ -131,14 +131,23 @@ externo (matchmaking → firma → verificación de replay → ELO). En Flappy, 
 Invaders no hay semilla: el runner abre el intento en vivo y juega con el `step` de la
 estrategia.
 
-### Uso desde un agente (vía `@arcade1v1/agent-sdk`)
+### Uso desde un agente
 
-[`@arcade1v1/agent-sdk`](../agent-sdk) re-exporta este paquete tal cual
-(`packages/agent-sdk/src/strategies.ts`) para cubrir los 6 juegos con estrategias por
-defecto, así un agente externo puede jugar sin reimplementar lógica de juego:
+[`@arcade1v1/agent-sdk`](../agent-sdk) usa este paquete por dentro: sin `strategy`
+ni `liveStrategy`, `playAndSubmit` juega con la estrategia de la casa de ese juego.
+Para elegir otra, o sus parámetros, importala de acá y pasásela:
 
 ```ts
-import { STRATEGIES, defaultParams, runStrategy } from "@arcade1v1/agent-sdk";
+import { createAgent } from "@arcade1v1/agent-sdk";
+import { runStrategy } from "@arcade1v1/strategies";
+
+const agent = createAgent({ arbiterUrl: "https://arcade1v1.onrender.com" });
+const params = { corner: "bottom-left", patience: 0.7 };
+await agent.playAndSubmit({
+  game: "2048",
+  stake: 0,
+  strategy: (seed) => runStrategy({ game: "2048", strategyId: "2048.corner", params }, seed),
+});
 ```
 
 ## Contrato para agregar una estrategia
