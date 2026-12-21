@@ -12,6 +12,7 @@ import { StartScreen, GameOverScreen } from "@/app/games/_shared/ui";
 import { sfx, ensureAudio } from "@/app/lib/sound";
 import { GameIcon } from "@/app/components/GameIcon";
 import { useT } from "@/app/lib/i18n";
+import { prefersReducedMotion } from "@/app/lib/reducedMotion";
 import { dtCap } from "@/app/games/_shared/strict";
 import { liveErrorReason, type LiveController } from "@/app/lib/live";
 
@@ -523,7 +524,7 @@ export function FlappyGame({
         // Explosion de plumas y un respiro antes del cartel de fin
         if (deathWait < 0) {
           burst(BIRD_X, eng.birdY, ["#ffd23d", "#ffae00", "#ffffff"], 26);
-          flash = 8;
+          if (!prefersReducedMotion()) flash = 8;
           deathWait = 45;
           sfx.crash();
         }

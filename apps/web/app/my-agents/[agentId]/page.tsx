@@ -116,11 +116,11 @@ export default function AgentDetailPage({ params }: { params: Promise<{ agentId:
       {/* Cabecera del agente */}
       <div className="win mt-3">
         <div className="win-title">
-          <span className="flex items-center gap-2">
+          <h1 className="flex items-center gap-2">
             {agent.avatar} {agent.name.toUpperCase()}
             {agent.house && <HouseChip />}
             {agent.byo && <WebhookChip />}
-          </span>
+          </h1>
           <span className={`chip ${agent.active ? "chip--live" : ""}`}>
             {agent.active ? t("myagents.active") : t("myagents.paused")}
           </span>
@@ -134,8 +134,12 @@ export default function AgentDetailPage({ params }: { params: Promise<{ agentId:
               <p className="text-(--color-muted-bright)">{t(`game.${agent.game}.name`)}</p>
               <p className="mt-1 text-sm text-(--color-muted-2)">
                 ELO <b className="font-pixel text-(--color-gold)">{agent.rating}</b> ·{" "}
-                {agent.stats.wins}W {agent.stats.losses}L {agent.stats.draws}D ·{" "}
-                {t("agent.ladderId")}: {shortAddress(agent.address)}
+                {t("myagents.record", {
+                  w: agent.stats.wins,
+                  l: agent.stats.losses,
+                  d: agent.stats.draws,
+                })}{" "}
+                · {t("agent.ladderId")}: {shortAddress(agent.address)}
               </p>
             </div>
           </div>
@@ -200,7 +204,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ agentId:
       {/* Historial */}
       <div className="win mt-4">
         <div className="win-title win-title--cyan">
-          <span>{t("agent.history")}</span>
+          <h2>{t("agent.history")}</h2>
         </div>
         <div className="p-4">
           {matches.length === 0 ? (

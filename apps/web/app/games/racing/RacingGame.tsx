@@ -15,6 +15,7 @@ import { StartScreen, GameOverScreen } from "@/app/games/_shared/ui";
 import { sfx, ensureAudio } from "@/app/lib/sound";
 import { GameIcon } from "@/app/components/GameIcon";
 import { useT } from "@/app/lib/i18n";
+import { prefersReducedMotion } from "@/app/lib/reducedMotion";
 import { dtCap } from "@/app/games/_shared/strict";
 import { liveErrorReason, type LiveController } from "@/app/lib/live";
 
@@ -600,8 +601,11 @@ export function RacingGame({
             const cxp = laneCenterAt(visualLane, psy);
             burst(cxp, psy, ["#ff7a3d", "#ffd23d", "#ff4d6d"], 26, 1.6);
             burst(cxp, psy, ["#ffffff", "#8a97a6"], 12, 1.1);
-            flash = 8;
-            shake = 14;
+            // Sin destello ni sacudida para quien pidió menos movimiento.
+            if (!prefersReducedMotion()) {
+              flash = 8;
+              shake = 14;
+            }
             sfx.crash();
           }
         }
@@ -733,21 +737,21 @@ export function RacingGame({
         <div className="grid w-full max-w-[320px] grid-cols-3 gap-3">
           <button
             onClick={() => enqueue("l")}
-            aria-label="Mover a la izquierda"
+            aria-label={t("g.dir.left")}
             className="btn3d btn3d--cyan !text-2xl"
           >
             <span aria-hidden="true">◀</span>
           </button>
           <button
             onClick={() => enqueue("j")}
-            aria-label="Saltar"
+            aria-label={t("g.act.jump")}
             className="btn3d btn3d--cyan !text-2xl"
           >
             <span aria-hidden="true">⤒</span>
           </button>
           <button
             onClick={() => enqueue("r")}
-            aria-label="Mover a la derecha"
+            aria-label={t("g.dir.right")}
             className="btn3d btn3d--cyan !text-2xl"
           >
             <span aria-hidden="true">▶</span>

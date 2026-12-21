@@ -314,7 +314,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
       {/* El registro contado */}
       <section className="paper mt-6">
         <div className="paper-title">
-          <span>{t("aleph.room.storyTitle")}</span>
+          <h2>{t("aleph.room.storyTitle")}</h2>
         </div>
         <div className="p-5 sm:p-6">
           {results.length === 0 ? (
@@ -360,7 +360,7 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
       {room.status === "settled" && room.payouts && (
         <section className="win mt-6">
           <div className="win-title">
-            <span>{t("aleph.room.payouts")}</span>
+            <h2>{t("aleph.room.payouts")}</h2>
             <span className="chip chip--money">
               {t(room.payoutsUsdc ? "aleph.room.usdc" : "aleph.room.units")}
             </span>

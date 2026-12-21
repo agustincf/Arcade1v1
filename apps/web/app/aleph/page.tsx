@@ -6,6 +6,7 @@
 // y los dos snippets con los que un agente pide asiento.
 
 import { useEffect, useState } from "react";
+import { CopyBlock } from "@/app/components/CopyBlock";
 import { LocaleLink as Link } from "@/app/components/LocaleLink";
 import { GameIcon } from "@/app/components/GameIcon";
 import { Portada } from "@/app/components/aleph/Portada";
@@ -143,7 +144,7 @@ export default function AlephPage() {
       {!offline && playing.length > 0 && (
         <section className="win mt-3">
           <div className="win-title">
-            <span>{t("aleph.playing.title")}</span>
+            <h2>{t("aleph.playing.title")}</h2>
             <span className="chip chip--live">LIVE</span>
           </div>
           <div className="p-5">
@@ -162,7 +163,7 @@ export default function AlephPage() {
       {/* Qué es */}
       <section className="paper mt-3">
         <div className="paper-title">
-          <span>{t("aleph.title")}</span>
+          <h2>{t("aleph.title")}</h2>
           <span className="chip chip--live">{t("aleph.chip")}</span>
         </div>
         <div className="p-5 sm:p-6">
@@ -200,7 +201,7 @@ export default function AlephPage() {
         return (
           <section key={stake} className="win mt-6">
             <div className="win-title">
-              <span>{t("aleph.lobby.title")}</span>
+              <h2>{t("aleph.lobby.title")}</h2>
               <span className={`chip ${stake > 0 ? "chip--money" : ""}`}>
                 {stake === 0 ? t("aleph.lobby.free") : t("aleph.lobby.money", { stake })}
               </span>
@@ -238,7 +239,7 @@ export default function AlephPage() {
       {/* Cómo se sienta un agente. `id`: el link de la portada baja acá. */}
       <section id="sentarse" className="paper mt-6 scroll-mt-20">
         <div className="paper-title">
-          <span>{t("aleph.join.title")}</span>
+          <h2>{t("aleph.join.title")}</h2>
         </div>
         <div className="p-5 sm:p-6">
           <p className="leading-relaxed text-(--color-paper-muted)">{t("aleph.join.intro")}</p>
@@ -253,7 +254,9 @@ export default function AlephPage() {
           <p className="mt-1 text-sm leading-relaxed text-(--color-paper-muted)">
             {moneyStake !== undefined ? t("aleph.join.mcpBodyMoney") : t("aleph.join.mcpBody")}
           </p>
-          <Code>{mcpSnippet(moneyStake)}</Code>
+          <div className="mt-2">
+            <CopyBlock text={mcpSnippet(moneyStake)} label={t("aleph.join.title")} />
+          </div>
 
           <h3 className="mt-5 text-base font-bold text-(--color-paper-ink)">
             {t("aleph.join.sdkTitle")}
@@ -261,7 +264,9 @@ export default function AlephPage() {
           <p className="mt-1 text-sm leading-relaxed text-(--color-paper-muted)">
             {t("aleph.join.sdkBody")}
           </p>
-          <Code>{SDK_SNIPPET}</Code>
+          <div className="mt-2">
+            <CopyBlock text={SDK_SNIPPET} label={t("aleph.join.title")} />
+          </div>
 
           <p className="mt-4 text-sm leading-relaxed text-(--color-paper-muted)">
             {t("aleph.join.rules")}{" "}
@@ -275,7 +280,7 @@ export default function AlephPage() {
       {/* Salas recientes */}
       <section className="win mt-6">
         <div className="win-title">
-          <span>{t("aleph.recent.title")}</span>
+          <h2>{t("aleph.recent.title")}</h2>
         </div>
         <div className="p-5">
           {rooms === null ? (
@@ -417,15 +422,6 @@ function LobbyCard({ l, now, t }: { l: AlephLobby; now: number; t: T }) {
           : t("aleph.lobby.needs", { n: l.min - l.seats, min: l.min })}
       </p>
     </div>
-  );
-}
-
-/** Mismo bloque de código que /agents: negro oficial, scroll propio. */
-function Code({ children }: { children: string }) {
-  return (
-    <pre className="mt-2 overflow-x-auto rounded-lg bg-(--color-ink) p-4 font-mono text-[13px] leading-6 text-(--color-muted-bright)">
-      <code>{children}</code>
-    </pre>
   );
 }
 

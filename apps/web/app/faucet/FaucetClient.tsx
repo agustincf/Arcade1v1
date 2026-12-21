@@ -94,14 +94,14 @@ export function FaucetClient() {
       {unavailable ? (
         <div className="win mt-6">
           <div className="win-title">
-            <span>{t("faucet.title")}</span>
+            <h2>{t("faucet.title")}</h2>
           </div>
           <p className="p-5 text-center text-base text-(--color-muted)">{t("faucet.mainnet")}</p>
         </div>
       ) : !connected ? (
         <div className="win mt-6">
           <div className="win-title">
-            <span>{t("faucet.title")}</span>
+            <h2>{t("faucet.title")}</h2>
           </div>
           <div className="p-6 text-center">
             <p className="text-base text-(--color-muted)">{t("faucet.connectPrompt")}</p>
@@ -115,7 +115,7 @@ export function FaucetClient() {
           {/* Paso 1: gas. Sin un poco de ETH de prueba el mint no se puede firmar. */}
           <div className="win mt-6">
             <div className="win-title win-title--cyan">
-              <span>{t("faucet.gasTitle")}</span>
+              <h2>{t("faucet.gasTitle")}</h2>
             </div>
             <div className="p-5">
               <p className="text-base leading-relaxed text-(--color-muted)">
@@ -135,7 +135,7 @@ export function FaucetClient() {
           {/* Paso 2: acuñar USDC de prueba. */}
           <div className="win mt-4">
             <div className="win-title">
-              <span>{t("faucet.mintTitle")}</span>
+              <h2>{t("faucet.mintTitle")}</h2>
               <span className="chip chip--money">
                 {balance === null ? "…" : `${fmtUsdc(balance)} USDC`}
               </span>

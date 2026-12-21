@@ -108,9 +108,10 @@ export function Header() {
                     className={`btn3d min-w-0 whitespace-nowrap !px-3 !py-2 ${mode === "account" ? "btn3d--cyan" : "btn3d--magenta"}`}
                   >
                     {mode === "chain" ? (
-                      <span className="block max-w-[7.5rem] truncate sm:max-w-none">
-                        {t("wallet.wrongNetwork")}
-                      </span>
+                      <>
+                        <span className="sm:hidden">⚠ {t("wallet.wrongNetworkShort")}</span>
+                        <span className="hidden sm:inline">{t("wallet.wrongNetwork")}</span>
+                      </>
                     ) : connected ? (
                       // normal-case: el botón va en mayúsculas, pero "0x…" no se
                       // escribe "0X…" (y un nombre ENS tampoco se grita).

@@ -391,11 +391,7 @@ export default function BuildPage() {
               ) : (
                 <>
                   <div className="flex justify-center">
-                    <ReplayPlayer
-                      game={game}
-                      replay={sandbox.replay}
-                      label={`${avatar} ${name.trim() || t("build.yourAgent")}`}
-                    />
+                    <ReplayPlayer game={game} replay={sandbox.replay} />
                   </div>
                   <button onClick={runSandbox} className="btn3d btn3d--cyan mt-4 w-full">
                     <PixelIcon name="rewind" className="mr-2" />
@@ -501,7 +497,8 @@ export default function BuildPage() {
               <button
                 onClick={() => goTo(step + 1)}
                 disabled={!canNext}
-                className="btn3d btn3d--magenta flex-1 disabled:opacity-50"
+                // Mientras no probó, lo principal del paso 4 es "Probar".
+                className={`btn3d flex-1 disabled:opacity-50 ${step === 4 && !sandbox ? "btn3d--cyan" : "btn3d--magenta"}`}
               >
                 {t("build.next")}
                 <PixelIcon name="play" className="ml-2" />

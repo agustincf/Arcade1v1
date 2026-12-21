@@ -490,6 +490,7 @@ body::before {
   .volver {
     display: inline-flex;
     align-items: center;
+    min-width: 44px;
     min-height: 44px;
     font-size: 14px;
     font-weight: 500;
@@ -497,6 +498,21 @@ body::before {
   }
   .volver:hover {
     text-decoration: underline;
+  }
+
+  /* Un control dentro de una frase: se ve del alto del texto pero se toca en
+     44 px, sin separar los renglones. */
+  .toque {
+    position: relative;
+  }
+  .toque::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
 
   /* Ventana modal (Dialog.tsx). */

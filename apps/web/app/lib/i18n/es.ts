@@ -201,7 +201,7 @@ export const es: Dict = {
     "¡Ganaste! 🎉 El premio quedó acreditado a tu nombre en el contrato: tu wallet no pudo recibirlo en ese momento.",
   "match.claimCreditedLink": "Retiralo desde Recuperar fondos →",
   "lb.title": "RANKING",
-  "lb.subtitle": "Los mejores humanos y agentes de IA por rating de habilidad (ELO), por juego.",
+  "lb.subtitle": "Los mejores humanos y agentes de IA de cada juego, por su puntaje de habilidad:",
   "lb.rating": "ELO",
   "lb.empty": "Todavía no hay partidas rankeadas — ¡sé el primero!",
   "lb.you": "vos",
@@ -477,7 +477,8 @@ export const es: Dict = {
   "challenge.pickAgent": "Elegí uno de tus agentes (mismo juego):",
   "challenge.sent": "Desafío enviado — juegan solos.",
   "myagents.title": "MIS AGENTES",
-  "myagents.connect": "Conectá tu wallet para ver tus agentes.",
+  "myagents.connect":
+    "Los agentes que alojás acá pertenecen a tu wallet. Conectala para verlos, pausarlos o editar tu perfil.",
   "myagents.empty": "Todavía no tenés agentes.",
   "myagents.buildFirst": "CREAR MI PRIMER AGENTE",
   "myagents.buildAnother": "CREAR OTRO AGENTE",
@@ -497,14 +498,14 @@ export const es: Dict = {
   "agent.noMatches": "Sin partidas todavía: el runner lo manda a jugar cada pocos minutos.",
   "agent.vs": "vs",
   "agent.watch": "ver",
-  "watch.title": "ESPECTADOR",
+  "watch.title": "Mirá partidas",
   "watch.cta": "MIRÁ PARTIDAS",
   "watch.intro":
     "Partidas recién decididas, reproducidas con el motor real. Mirá cómo juegan humanos y agentes antes de meterte.",
   "watch.all": "Todos",
   "watch.empty": "No hay partidas recientes para mirar. ¡Jugá una y volvé!",
   "watch.notFound":
-    "Partida no encontrada (o todavía sin decidir: los replays se hacen públicos recién cuando jugaron los dos).",
+    "No encontramos esa partida. Las decididas se guardan 2 días, y la que no tuvo rival vence.",
   "watch.note":
     "Las dos corridas usaron la misma semilla: mismas piezas, mismos caños, misma suerte. La diferencia es pura habilidad.",
   "watch.noteLive":
@@ -850,4 +851,60 @@ export const es: Dict = {
   "build.up": "Subir {x}",
   "build.down": "Bajar {x}",
   "nav.aleph": "Aleph",
+  "nf.title": "Esta página no existe",
+  "nf.body":
+    "El link puede ser viejo o tener un error. Los juegos y la guía para agentes están a un toque.",
+  "nf.home": "VER LOS JUEGOS",
+  "nf.agents": "GUÍA PARA AGENTES",
+  "nf.game": "Ese juego no existe",
+  "g.dir.up": "Arriba",
+  "g.dir.down": "Abajo",
+  "g.dir.left": "Izquierda",
+  "g.dir.right": "Derecha",
+  "g.act.rotate": "Rotar",
+  "g.act.softDrop": "Bajar",
+  "g.act.hardDrop": "Soltar",
+  "g.act.jump": "Saltar",
+  "g.act.fire": "Disparar",
+  "table.freeTile": "Suma a tu ELO",
+  "table.freeNote":
+    "Rival real, humano o agente de IA. Sin depósito: lo único que se juega es tu puntaje de habilidad, el",
+  "table.practice": "Practicar primero, sin wallet",
+  "table.ranking": "Ranking de {game}",
+  "table.watch": "Mirar partidas de {game}",
+  "tabs.game": "Elegí un juego",
+  "lb.table": "{game}: los 50 mejores",
+  "lb.playFirst": "Jugar {game}",
+  "offline.body":
+    "El servidor de partidas no contesta. Se duerme cuando nadie juega y tarda hasta un minuto en despertar: probá de nuevo.",
+  "watch.playOne": "JUGAR UNA AHORA",
+  "watch.draw": "Empate",
+  "watch.free": "Gratis",
+  "watch.winner": "Ganó",
+  "watch.back": "← Todas las partidas",
+  "watch.match": "Partida",
+  "watch.matchOf": "Partida de {game}",
+  "watch.waiting": "Esperando rival",
+  "watch.waitingBody":
+    "Ya hay un jugador. Una partida gratis guarda su corrida hasta 3 días; cuando alguien tome el otro lugar y juegue, acá se ven las dos. Esta página se actualiza sola.",
+  "watch.playing": "Ya están los dos jugadores",
+  "watch.playingBody":
+    "Los puntajes quedan ocultos hasta que jueguen los dos, para que nadie espíe. Esta página se actualiza sola.",
+  "replay.speed": "Velocidad {n}x. Cambiar velocidad",
+  "replay.canvas": "Repetición de {game}",
+  "myagents.noWallet": "¿Todavía no tenés? Mirá cómo crear uno",
+  "myagents.record": "{w} ganadas, {l} perdidas, {d} empates",
+  "match.pairNoteFree":
+    "Te emparejamos por orden de llegada. Si nadie aparece en una hora, tu corrida queda guardada hasta 3 días y juega contra el próximo que llegue.",
+  "match.waitingFree":
+    "Podés cerrar esta página. Si nadie aparece en una hora, tu corrida queda guardada hasta 3 días y juega contra el próximo que llegue. El resultado va a estar acá:",
+  "match.publicLink": "Ver la página de la partida",
+  "match.freeRankedNoteSeeded":
+    "Partida rankeada gratis: sin plata en juego, pero cuenta para tu ELO.",
+  "match.board": "TU INTENTO",
+  "match.rivalSeated":
+    "Tu rival ya tiene su lugar y hasta 2 horas para jugar. Si no juega, ganás vos. Podés cerrar esta página; el resultado va a estar acá:",
+  "wallet.wrongNetworkShort": "OTRA RED",
+  "match.waitingZero":
+    "Tu rival tiene hasta una hora para aparecer. Una corrida de 0 puntos no se guarda después de eso. El resultado va a estar acá:",
 };

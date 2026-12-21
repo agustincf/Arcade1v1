@@ -12,6 +12,7 @@ import { StartScreen, GameOverScreen, GameOverlay, Arrow } from "@/app/games/_sh
 import { sfx, ensureAudio } from "@/app/lib/sound";
 import { GameIcon } from "@/app/components/GameIcon";
 import { useT } from "@/app/lib/i18n";
+import { prefersReducedMotion } from "@/app/lib/reducedMotion";
 import { dtCap } from "@/app/games/_shared/strict";
 import { PixelIcon } from "@/app/components/PixelIcon";
 
@@ -117,7 +118,7 @@ export function TetrisGame({
               t0: now,
             };
             fx.current.shakeT0 = now;
-            fx.current.shakeMag = cleared === 4 ? 5 : 2;
+            fx.current.shakeMag = prefersReducedMotion() ? 0 : cleared === 4 ? 5 : 2;
             if (cleared === 4) sfx.tetris();
             else sfx.clear();
           }
@@ -298,7 +299,7 @@ export function TetrisGame({
         {/* Pantalla: pausa */}
         {started && paused && !over && (
           <GameOverlay>
-            <h3 className="font-pixel text-px16 uppercase text-(--color-gold)">{t("g.pause")}</h3>
+            <h2 className="font-pixel text-px16 uppercase text-(--color-gold)">{t("g.pause")}</h2>
             <button onClick={() => setPaused(false)} className="btn3d btn3d--magenta mt-4">
               {t("g.resume")}
               <PixelIcon name="play" className="ml-2" />
@@ -412,18 +413,19 @@ function NextPreview({
 }
 
 const TETRIS_LABEL: Record<string, string> = {
-  "◀": "Mover a la izquierda",
-  "▶": "Mover a la derecha",
-  "↻": "Rotar",
-  "▼": "Bajar",
-  "⤓": "Soltar",
+  "◀": "g.dir.left",
+  "▶": "g.dir.right",
+  "↻": "g.act.rotate",
+  "▼": "g.act.softDrop",
+  "⤓": "g.act.hardDrop",
 };
 
 function TouchBtn({ onClick, label }: { onClick: () => void; label: string }) {
+  const { t } = useT();
   return (
     <button
       onClick={onClick}
-      aria-label={TETRIS_LABEL[label] ?? label}
+      aria-label={t(TETRIS_LABEL[label])}
       className="select-none rounded-xl border border-(--color-border) bg-(--color-surface) py-4 text-xl font-bold active:bg-(--color-surface-2)"
     >
       <Arrow glyph={label} />

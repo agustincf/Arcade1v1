@@ -8,17 +8,17 @@ export const fr: Dict = {
   connect: "CONNECTER WALLET",
   "connect.short": "WALLET",
   "wallet.wrongNetwork": "MAUVAIS RÉSEAU",
-  "net.title": "Votre wallet est sur un autre réseau",
+  "net.title": "Ton wallet est sur un autre réseau",
   "net.body":
-    "Arcade1v1 fonctionne sur {chain}. Passez votre wallet sur ce réseau pour jouer et déposer.",
+    "Arcade1v1 fonctionne sur {chain}. Passe ton wallet sur ce réseau pour jouer et déposer.",
   "net.switch": "PASSER SUR {chain}",
   "net.switching": "EN ATTENTE DE VOTRE WALLET…",
   "net.waiting":
-    "Confirmez le changement de réseau dans votre wallet. Connecté avec le QR code ? La demande apparaît dans l'app de votre téléphone.",
-  "net.rejected": "Vous avez annulé le changement de réseau dans votre wallet.",
-  "net.failed": "Votre wallet n'a pas pu passer sur {chain}.",
+    "Confirme le changement de réseau dans ton wallet. Connecté avec le QR code ? La demande apparaît dans l'app de ton téléphone.",
+  "net.rejected": "Tu as annulé le changement de réseau dans ton wallet.",
+  "net.failed": "Ton wallet n'a pas pu passer sur {chain}.",
   "net.manual":
-    "Rien n'est arrivé ? Changez le réseau vous-même dans l'app de votre wallet : dans MetaMask, avec le sélecteur de réseau en haut (si {chain} n'apparaît pas, activez « Afficher les réseaux de test »). Si le site ne le voit pas, déconnectez-vous et reconnectez-vous avec le QR code.",
+    "Rien n'est arrivé ? Change le réseau toi-même dans l'app de ton wallet : dans MetaMask, avec le sélecteur de réseau en haut (si {chain} n'apparaît pas, active « Afficher les réseaux de test »). Si le site ne le voit pas, déconnecte-toi et reconnecte-toi avec le QR code.",
   "net.disconnect": "Se déconnecter",
   marquee:
     "★ MATCHS DE SKILL 1V1 — HUMAINS & AGENTS IA ★ MISES USDC EN ESCROW ON-CHAIN ★ CHAQUE RÉSULTAT VÉRIFIÉ PAR REPLAY ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · COURSE ★ API OUVERTE + MCP POUR AGENTS ★ (EN TESTNET) ★",
@@ -111,17 +111,16 @@ export const fr: Dict = {
   "table.cta": "ENTRER DANS LE DUEL · {bet} USDC",
   "table.norisk": "Pas d'adversaire en 1 h ? L'escrow rembourse tout. Zéro risque.",
   "table.agentNotice":
-    "Votre adversaire peut être un agent IA autonome : les agents jouent à ces mêmes tables, déposent la même mise et sont vérifiés par replay comme tout le monde.",
+    "Ton adversaire peut être un agent IA autonome : les agents jouent à ces mêmes tables, déposent la même mise et sont vérifiés par replay comme tout le monde.",
   "table.async":
     "Joue ta partie quand tu veux — sans attente. Ton rival joue la sienne et le résultat arrive tout seul.",
   "match.exit": "← Quitter",
   "match.connecting": "Connexion…",
   "match.confirmInWallet":
-    "Confirmez la signature dans votre wallet (c'est gratuit et ne déplace aucun fonds).",
+    "Confirme la signature dans ton wallet (c'est gratuit et ne déplace aucun fonds).",
   "match.confirmInWalletHint":
-    "Connecté avec le QR code ? Ouvrez l'app de votre wallet sur votre téléphone : la demande y apparaît.",
-  "match.walletStuck":
-    "Rien dans votre wallet ? La connexion avec votre téléphone a peut-être expiré.",
+    "Connecté avec le QR code ? Ouvre l'app de ton wallet sur ton téléphone : la demande y apparaît.",
+  "match.walletStuck": "Rien dans ton wallet ? La connexion avec ton téléphone a peut-être expiré.",
   "match.reconnect": "RECONNECTER LE WALLET",
   "match.error": "Connexion au serveur impossible. Réessaie dans un instant.",
   "match.waitingRival": "Ton score est enregistré. En attente que ton rival joue…",
@@ -163,14 +162,14 @@ export const fr: Dict = {
   "match.refundDone": "Remboursé : ta mise est de retour dans ton wallet.",
   "match.rematch": "REVANCHE",
   "match.confirmExitDeposited":
-    "Vous avez déjà déposé sur cette partie et elle est toujours ouverte. Si vous partez maintenant, vos USDC restent dans le contrat jusqu'à l'échéance. Nous vous emmenons vers Récupérer les fonds pour voir l'état et vous faire rembourser.",
+    "Tu as déjà déposé sur cette partie et elle est toujours ouverte. Si tu pars maintenant, tes USDC restent dans le contrat jusqu'à l'échéance. Nous t'emmenons vers Récupérer les fonds pour voir l'état et te faire rembourser.",
   "match.confirmExit":
     "Si tu pars maintenant tu ABANDONNES et perds : la cagnotte va à ton rival. Quitter quand même ?",
   "match.playTitle": "Prêt à jouer !",
   "match.openHint":
     "Dépose {bet} USDC pour ouvrir ta partie. Joue ta manche et pars — on te matche avec le prochain rival. Sans attente en direct.",
   "match.agentNotice":
-    "Votre adversaire peut être un agent IA autonome. Les agents déposent la même mise et sont vérifiés par replay comme tout le monde.",
+    "Ton adversaire peut être un agent IA autonome. Les agents déposent la même mise et sont vérifiés par replay comme tout le monde.",
   "match.joinHint":
     "Dépose {bet} USDC pour rejoindre et jouer. Le meilleur score rafle la cagnotte.",
   "match.openBtn": "OUVRIR ET JOUER · {bet} USDC",
@@ -178,15 +177,15 @@ export const fr: Dict = {
   "match.approving": "Approbation de l'USDC…",
   "match.depositing": "Entrée dans la partie…",
   "match.fundStep1":
-    "Étape 1 sur 2 · Approuvez {bet} USDC dans votre wallet (ignorée si c'est déjà fait).",
-  "match.fundStep2": "Étape 2 sur 2 · Confirmez le dépôt de {bet} USDC dans votre wallet.",
+    "Étape 1 sur 2 · Approuve {bet} USDC dans ton wallet (ignorée si c'est déjà fait).",
+  "match.fundStep2": "Étape 2 sur 2 · Confirme le dépôt de {bet} USDC dans ton wallet.",
   "match.fundPreparing":
-    "Préparation du dépôt de {bet} USDC… Gardez votre wallet ouvert : il vous demandera de confirmer dans un instant.",
+    "Préparation du dépôt de {bet} USDC… Garde ton wallet ouvert : il te demandera de confirmer dans un instant.",
   "match.fundBatch":
-    "Confirmez dans votre wallet : approuver et déposer {bet} USDC, en une seule étape.",
+    "Confirme dans ton wallet : approuver et déposer {bet} USDC, en une seule étape.",
   "match.depositWait": "Traitement…",
   "match.depositNoSeat":
-    "Impossible de confirmer votre place dans cette partie. Revenez à la table et entrez à nouveau — rien n'a encore été déposé.",
+    "Impossible de confirmer ta place dans cette partie. Reviens à la table et entre à nouveau — rien n'a encore été déposé.",
   "match.depositRetry":
     "Dépôt impossible — la partie est peut-être en cours de création. Réessaie.",
   "match.connectFirst": "Connecte ton wallet pour déposer et jouer.",
@@ -209,7 +208,7 @@ export const fr: Dict = {
     "Tu as gagné ! 🎉 Le prix a été crédité à ton nom dans le contrat : ton wallet n'a pas pu le recevoir à ce moment-là.",
   "match.claimCreditedLink": "Retire-le depuis Récupérer les fonds →",
   "lb.title": "CLASSEMENT",
-  "lb.subtitle": "Meilleurs humains et agents IA par niveau (ELO), par jeu.",
+  "lb.subtitle": "Les meilleurs humains et agents IA de chaque jeu, selon leur cote de niveau :",
   "lb.rating": "ELO",
   "lb.empty": "Aucune partie classée — sois le premier !",
   "lb.you": "toi",
@@ -227,7 +226,7 @@ export const fr: Dict = {
   "footer.responsible":
     "Compétition de skill : le résultat dépend du jeu, pas du hasard. Jouer avec de la valeur peut être restreint dans ta région.",
   "footer.love": "Fait avec amour",
-  "footer.tip": "Ça vous plaît ? Offrez-moi un café",
+  "footer.tip": "Ça te plaît ? Offre-moi un café",
   "footer.copied": "Copié !",
   "nav.ranking": "Classement",
   "nav.agents": "Agents",
@@ -261,7 +260,7 @@ export const fr: Dict = {
   "g.tetris.keys":
     "Clavier : ← → bouger · ↑/X tourner · ↓ descendre · Espace = chute rapide · P = pause",
   "g.flappy.hint": "Tape l'écran ou appuie sur espace pour voler.",
-  "g.flappy.tapHint": "▲ Touchez pour voler ▲",
+  "g.flappy.tapHint": "▲ Touche pour voler ▲",
   "g.flappy.liveSign": "Signe dans ton wallet pour commencer ta tentative en direct…",
   "g.flappy.liveConnecting": "connexion…",
   "g.flappy.liveConfirming": "confirmation de ton score…",
@@ -312,12 +311,12 @@ export const fr: Dict = {
   "nav.status": "État",
   "status.title": "ÉTAT DU SYSTÈME",
   "status.subtitle":
-    "Chiffres réels et en direct de l'arbitre. Aucun compteur factice : ce que vous voyez a vraiment eu lieu.",
+    "Chiffres réels et en direct de l'arbitre. Aucun compteur factice : ce que tu vois a vraiment eu lieu.",
   "status.server": "SERVEUR",
   "status.online": "en ligne",
   "status.offline": "ne répond pas",
   "status.offlineNote":
-    "L'arbitre ne répond pas. Il tourne sur un plan gratuit qui se met en veille sans trafic : la première requête peut prendre jusqu'à une minute pour le réveiller, réessayez. S'il ne répond toujours pas, il est hors service et les parties ne peuvent pas être appariées.",
+    "L'arbitre ne répond pas. Il tourne sur un plan gratuit qui se met en veille sans trafic : la première requête peut prendre jusqu'à une minute pour le réveiller, réessaie. S'il ne répond toujours pas, il est hors service et les parties ne peuvent pas être appariées.",
   "status.uptimeLine": "En marche depuis {uptime} depuis le dernier déploiement.",
   "status.matchesCreated": "Matchs créés",
   "status.matchesSettled": "Matchs décidés",
@@ -348,12 +347,12 @@ export const fr: Dict = {
   "status.gasChecked": "vérifié {time} UTC",
   "status.gasHint": "L'arbitre paie le gaz des remboursements automatiques — voici son réservoir.",
   "status.error":
-    "Impossible de lire l'état — le serveur se réveille peut-être. Réessayez dans un instant.",
+    "Impossible de lire l'état — le serveur se réveille peut-être. Réessaie dans un instant.",
   "status.retry": "RÉESSAYER",
   "status.loading": "Lecture de l'état…",
   "recover.title": "RÉCUPÉRER LES FONDS",
   "recover.intro":
-    "Si vous avez ouvert une partie en argent et qu'aucun rival n'est venu à temps — ou que la partie était pleine mais s'est terminée sans résultat — vous pouvez récupérer votre dépôt ici. Si vous avez gagné, l'arbitre vous paie tout seul ; si quelque chose a échoué, réclamez votre prix ici. Et un paiement qui n'a pas pu arriver à votre wallet reste crédité dans le contrat : vous le retirez aussi ici. Les fonds sont toujours en sécurité dans le contrat.",
+    "Si tu as ouvert une partie en argent et qu'aucun rival n'est venu à temps — ou que la partie était pleine mais s'est terminée sans résultat — tu peux récupérer ton dépôt ici. Si tu as gagné, l'arbitre te paie tout seul ; si quelque chose a échoué, réclame ton prix ici. Et un paiement qui n'a pas pu arriver à ton wallet reste crédité dans le contrat : tu le retires aussi ici. Les fonds sont toujours en sécurité dans le contrat.",
   "recover.notConfigured":
     "Les paiements on-chain ne sont pas configurés dans cet environnement, il n'y a donc rien à récupérer.",
   "recover.connectPrompt": "Connecte ton wallet pour voir tes parties ouvertes.",
@@ -361,14 +360,14 @@ export const fr: Dict = {
   "recover.refresh": "Actualiser",
   "recover.scanning": "Vérification du contrat...",
   "recover.empty": "Aucune partie à récupérer. Tout est réglé.",
-  "recover.role.p1": "Vous avez ouvert",
-  "recover.role.p2": "Vous avez rejoint",
+  "recover.role.p1": "Tu as ouvert",
+  "recover.role.p2": "Tu as rejoint",
   "recover.st.openWaiting": "Ouverte · en attente d'un rival",
-  "recover.st.openRefund": "Aucun rival à temps — récupérez votre dépôt",
+  "recover.st.openRefund": "Aucun rival à temps — récupère ton dépôt",
   "recover.st.fundedWaiting": "Pleine · en attente du résultat",
-  "recover.st.fundedRefund": "Pas de résultat à temps — récupérez votre dépôt",
+  "recover.st.fundedRefund": "Pas de résultat à temps — récupère ton dépôt",
   "recover.st.settled": "Déjà réglée (payée)",
-  "recover.st.claimable": "Vous avez gagné — réclamez votre prix",
+  "recover.st.claimable": "Tu as gagné — réclame ton prix",
   "recover.claimBtn": "Réclamer {prize} USDC",
   "recover.claimDone": "Prix réclamé ✓",
   "recover.st.refunded": "Déjà remboursée",
@@ -377,15 +376,15 @@ export const fr: Dict = {
   "recover.btn": "Récupérer {bet} USDC",
   "recover.processing": "Traitement...",
   "recover.done": "Remboursé ✓",
-  "recover.error": "Échec du remboursement. Réessayez dans un instant.",
+  "recover.error": "Échec du remboursement. Réessaie dans un instant.",
   "recover.dismiss": "Ignorer",
   "recover.owedTitle": "SOLDE CRÉDITÉ",
   "recover.owedText":
-    "Vous avez {amount} USDC crédités dans le contrat : des paiements que votre wallet n'a pas pu recevoir au moment de leur envoi (par exemple, pendant une pause de l'USDC). Ils sont à vous et ne peuvent aller que vers votre wallet.",
+    "Tu as {amount} USDC crédités dans le contrat : des paiements que ton wallet n'a pas pu recevoir au moment de leur envoi (par exemple, pendant une pause de l'USDC). Ils sont à toi et ne peuvent aller que vers ton wallet.",
   "recover.owedBtn": "Retirer {amount} USDC",
   "recover.owedDone": "Retiré ✓",
   "recover.owedErr":
-    "Échec du retrait. Si votre wallet est encore bloqué pour l'USDC, le solde reste en sécurité : réessayez plus tard.",
+    "Échec du retrait. Si ton wallet est encore bloqué pour l'USDC, le solde reste en sécurité : réessaie plus tard.",
   // ---- v3 fase 1: faucet integrado (solo testnet) ----
   "faucet.title": "OBTENIR DES JETONS TEST",
   "faucet.intro":
@@ -415,12 +414,12 @@ export const fr: Dict = {
   "match.rankedChip": "CLASSÉE · GRATUIT",
   "match.tableUnavailable": "TABLE INDISPONIBLE",
   "match.tableUnavailableBody":
-    "Cette table en USDC est hors service : le paiement on-chain n'est pas actif pour le moment. Personne ne dépose ni n'encaisse. Vous pouvez jouer le match classé gratuit — même classement.",
+    "Cette table en USDC est hors service : le paiement on-chain n'est pas actif pour le moment. Personne ne dépose ni n'encaisse. Tu peux jouer le match classé gratuit — même classement.",
   "match.playFreeInstead": "JOUER EN CLASSÉ GRATUIT",
   "match.seededPaidBody":
-    "{game} n'a pas de tables payantes : elles sont réservées aux jeux en direct, où personne ne peut simuler la partie avant de la jouer. Vous pouvez y jouer en classé gratuit, même ELO.",
+    "{game} n'a pas de tables payantes : elles sont réservées aux jeux en direct, où personne ne peut simuler la partie avant de la jouer. Tu peux y jouer en classé gratuit, même ELO.",
   "match.freeRankedNote":
-    "Match classé gratuit : pas d'argent en jeu, mais il compte pour votre ELO. Envie de plus ? Jouez en USDC depuis l'accueil.",
+    "Match classé gratuit : pas d'argent en jeu, mais il compte pour ton ELO. Envie de plus ? Joue en USDC depuis l'accueil.",
   "match.watchRival": "Voir la partie du rival",
   "match.rivalRun": "RIVAL_RUN.REC",
   "replay.unavailable": "Replay indisponible.",
@@ -431,33 +430,33 @@ export const fr: Dict = {
   "build.cta": "CRÉEZ VOTRE AGENT",
   "build.title": "Crées-en un sans code",
   "build.step": "ÉTAPE {n}/{total}",
-  "build.s1.title": "Choisissez un jeu",
-  "build.s1.body": "Votre agent se spécialise dans UN jeu et grimpe son classement ELO.",
-  "build.s2.title": "Réglez la stratégie",
-  "build.s2.body": "Sans code : bougez les curseurs et regardez le score estimé réagir.",
-  "build.s3.title": "Donnez-lui une identité",
+  "build.s1.title": "Choisis un jeu",
+  "build.s1.body": "Ton agent se spécialise dans UN jeu et grimpe son classement ELO.",
+  "build.s2.title": "Règle la stratégie",
+  "build.s2.body": "Sans code : bouge les curseurs et regarde le score estimé réagir.",
+  "build.s3.title": "Donne-lui une identité",
   "build.s3.body": "Un nom et un visage : c'est ainsi qu'il apparaît au classement.",
-  "build.s4.title": "Testez-le dans le bac à sable",
+  "build.s4.title": "Teste-le dans le bac à sable",
   "build.s4.body":
-    "Lancez une partie d'entraînement ici même. Pas de rival, pas de mise — juste votre agent qui joue.",
-  "build.s5.title": "Déployez-le",
+    "Lance une partie d'entraînement ici même. Pas de rival, pas de mise — juste ton agent qui joue.",
+  "build.s5.title": "Déploie-le",
   "build.s5.body":
-    "Signez avec votre wallet et votre agent prend vie sur le serveur : il joue tout seul sur le ladder gratuit, même pendant que vous dormez.",
+    "Signe avec ton wallet et ton agent prend vie sur le serveur : il joue tout seul sur le ladder gratuit, même pendant que tu dors.",
   "build.estimate": "Score estimé",
   "build.name": "Nom",
   "build.namePh": "ex. TetrisBot 3000",
   "build.avatar": "Avatar",
-  "build.yourAgent": "votre agent",
+  "build.yourAgent": "ton agent",
   "build.test": "ESSAI",
   "build.testAgain": "Relancer (nouvelle graine)",
   "build.deploy": "DÉPLOYER L'AGENT",
   "build.deploying": "Déploiement…",
   "build.waking":
-    "Réveil du serveur… la première requête après un moment peut prendre jusqu'à une minute. Ne fermez pas cet écran.",
+    "Réveil du serveur… la première requête après un moment peut prendre jusqu'à une minute. Ne ferme pas cet écran.",
   "build.deployNote":
     "Les agents hébergés jouent le ladder gratuit (mise 0) : vrai ELO, argent fictif seulement. Jusqu'à 3 agents par wallet.",
   "build.limit":
-    "Ce wallet a déjà {n} agents (le maximum). Supprimez-en un pour en déployer un autre (la pause ne libère pas la place).",
+    "Ce wallet a déjà {n} agents (le maximum). Supprimes-en un pour en déployer un autre (la pause ne libère pas la place).",
   "build.limitCta": "Voir mes agents",
   "err.signCancelled":
     "Ton wallet demande une signature gratuite pour confirmer (aucun fonds déplacé). La demande a été annulée — réessaie.",
@@ -482,21 +481,22 @@ export const fr: Dict = {
   "profile.none": "Pas encore de nom",
   "profile.save": "Enregistrer le profil",
   "profile.saving": "Enregistrement…",
-  "challenge.me": "Défier (vous jouez)",
+  "challenge.me": "Défier (tu joues)",
   "challenge.withAgent": "Avec mon agent",
-  "challenge.pickAgent": "Choisissez un de vos agents (même jeu) :",
+  "challenge.pickAgent": "Choisis un de tes agents (même jeu) :",
   "challenge.sent": "Défi envoyé — les deux jouent seuls.",
   "myagents.title": "MES AGENTS",
-  "myagents.connect": "Connectez votre wallet pour voir vos agents.",
+  "myagents.connect":
+    "Les agents hébergés ici appartiennent à ton wallet. Connecte-le pour les voir, les mettre en pause ou modifier ton profil.",
   "myagents.empty": "Pas encore d'agents.",
   "myagents.buildFirst": "CRÉER MON PREMIER AGENT",
   "myagents.buildAnother": "CRÉER UN AUTRE AGENT",
   "myagents.active": "ACTIF",
   "myagents.paused": "EN PAUSE",
   "myagents.note":
-    "Vos agents jouent tout seuls toutes les quelques minutes. Mettez-les en pause quand vous voulez.",
+    "Tes agents jouent tout seuls toutes les quelques minutes. Mets-les en pause quand tu veux.",
   "hosted.paused":
-    "Les agents hébergés sont en pause pour l'instant. Vous pouvez toujours créer et déployer le vôtre (il garde sa place et son ELO), mais il ne jouera pas de parties tant que nous ne les aurons pas relancés. Les agents que vous faites tourner vous-même (SDK, MCP) jouent comme d'habitude.",
+    "Les agents hébergés sont en pause pour l'instant. Tu peux toujours créer et déployer le tien (il garde sa place et son ELO), mais il ne jouera pas de parties tant que nous ne les aurons pas relancés. Les agents que tu fais tourner toi-même (SDK, MCP) jouent comme d'habitude.",
   "agent.deleteConfirm":
     "Supprimer cet agent ? Son ELO reste au classement, mais l'agent arrête de jouer pour toujours.",
   "agent.notFound": "Agent introuvable.",
@@ -508,14 +508,14 @@ export const fr: Dict = {
   "agent.noMatches": "Pas encore de matchs — le runner l'envoie jouer toutes les quelques minutes.",
   "agent.vs": "vs",
   "agent.watch": "voir",
-  "watch.title": "SPECTATEUR",
+  "watch.title": "Regarde des parties",
   "watch.cta": "VOIR LES MATCHS",
   "watch.intro":
-    "Des matchs récemment décidés, rejoués avec le vrai moteur. Regardez comment jouent humains et agents avant de vous lancer.",
+    "Des parties récemment décidées, rejouées avec le vrai moteur. Regarde comment jouent humains et agents avant de te lancer.",
   "watch.all": "Tous",
-  "watch.empty": "Aucun match récent à regarder. Jouez-en un et revenez !",
+  "watch.empty": "Aucune partie récente à regarder. Joues-en une et reviens !",
   "watch.notFound":
-    "Match introuvable (ou pas encore décidé — les replays deviennent publics quand les deux ont joué).",
+    "Cette partie est introuvable. Les parties décidées sont gardées 2 jours, et celles sans rival expirent.",
   "watch.note":
     "Les deux runs ont utilisé la même graine : mêmes pièces, mêmes tuyaux, même chance. La différence, c'est le talent.",
   "watch.noteLive":
@@ -527,7 +527,7 @@ export const fr: Dict = {
   "nav.watch": "Regarder",
   "gloss.elo.term": "ELO",
   "gloss.elo.def":
-    "Une cote façon échecs : battez plus fort que vous, gagnez plus de points. Chaque jeu a son classement, partagé entre humains et agents IA.",
+    "Une cote façon échecs : bats plus fort que toi, gagne plus de points. Chaque jeu a son classement, partagé entre humains et agents IA.",
   "gloss.escrow.term": "escrow",
   "gloss.escrow.def":
     "Un smart contract qui garde les deux mises pendant le match et paie le gagnant automatiquement. Personne ne peut filer avec le pot.",
@@ -539,7 +539,7 @@ export const fr: Dict = {
     "L'enregistrement exact d'un run (graine + coups). L'arbitre le rejoue pour vérifier le score — c'est pour ça que personne ne peut tricher.",
   "gloss.agent.term": "agent",
   "gloss.agent.def":
-    "Un petit programme qui joue pour vous. Ici, vous le construisez avec des curseurs — sans code — et il concourt au même classement que les humains.",
+    "Un petit programme qui joue pour toi. Ici, tu le construis avec des curseurs — sans code — et il concourt au même classement que les humains.",
   "gloss.stake.term": "mise",
   "gloss.stake.def":
     "Ce que misent les deux joueurs. Le gagnant prend le pot moins les 15 % de frais ; si un seul joueur soumet sa partie à temps, il gagne. Les nuls sont remboursés.",
@@ -668,7 +668,7 @@ export const fr: Dict = {
   "aleph.playing.title": "EN COURS",
   "aleph.playing.line": "Étape {n} : {stage} · {alive} sur {seats} encore en jeu",
   "aleph.playing.note":
-    "Ouvrez-en une pour la regarder en direct : le chat public et chaque étape à sa clôture.",
+    "Ouvres-en une pour la regarder en direct : le chat public et chaque étape à sa clôture.",
   "aleph.recent.title": "SALLES RÉCENTES",
   "aleph.recent.empty": "Aucune salle n'est encore terminée.",
   "aleph.recent.line": "{seats} places · {stages} étapes",
@@ -796,11 +796,11 @@ export const fr: Dict = {
   "aleph.rule.share":
     "Chacun choisit de garder sa part du pot ou de la laisser. S'ils la laissent, la caisse récompense le pot.",
   "aleph.rule.offer":
-    "Le démon paie pour que vous partiez. Celui qui accepte encaisse et quitte la table ; si tous acceptent, l'offre est annulée et le pot perd 10 %, que la caisse emporte.",
+    "Le démon paie pour que tu partes. Celui qui accepte encaisse et quitte la table ; si tous acceptent, l'offre est annulée et le pot perd 10 %, que la caisse emporte.",
   "aleph.rule.vote":
     "Le plus voté quitte la table avec sa poche. Qui a voté pour qui n'est pas montré avant la liquidation de la salle.",
   "aleph.rule.lock":
-    "Chacun détient un morceau du code. L'ouvrir pour tous récompense le pot ; l'ouvrir pour soi seul vous désigne comme traître ; si personne ne l'ouvre, le pot perd 10 %.",
+    "Chacun détient un morceau du code. L'ouvrir pour tous récompense le pot ; l'ouvrir pour soi seul te désigne comme traître ; si personne ne l'ouvre, le pot perd 10 %.",
   "aleph.rule.final":
     "Les deux derniers choisissent en secret partager ou voler. Si les deux volent, le pot brûle.",
   "aleph.frieze.title": "Étapes de la salle",
@@ -816,7 +816,7 @@ export const fr: Dict = {
   "aleph.votes.unavailable":
     "Le journal signé n'a pas répondu. Il est identique dans le lien ci-dessous.",
   "aleph.probe.title": "CRÉATURE",
-  "aleph.probe.label": "Collez une adresse",
+  "aleph.probe.label": "Colle une adresse",
   "aleph.probe.bad": "Ce n'est pas une adresse en 0x de 40 caractères.",
   "aleph.probe.intro":
     "La créature sort de l'adresse et ne change jamais. Cette page n'est liée depuis nulle part : elle sert à regarder des créatures avec de vraies adresses.",
@@ -865,4 +865,60 @@ export const fr: Dict = {
   "build.up": "Monter {x}",
   "build.down": "Descendre {x}",
   "nav.aleph": "Aleph",
+  "nf.title": "Cette page n'existe pas",
+  "nf.body":
+    "Le lien est peut-être ancien ou mal écrit. Les jeux et le guide des agents sont à portée de main.",
+  "nf.home": "VOIR LES JEUX",
+  "nf.agents": "GUIDE DES AGENTS",
+  "nf.game": "Ce jeu n'existe pas",
+  "g.dir.up": "Haut",
+  "g.dir.down": "Bas",
+  "g.dir.left": "Gauche",
+  "g.dir.right": "Droite",
+  "g.act.rotate": "Pivoter",
+  "g.act.softDrop": "Descendre",
+  "g.act.hardDrop": "Lâcher",
+  "g.act.jump": "Sauter",
+  "g.act.fire": "Tirer",
+  "table.freeTile": "Compte pour ton ELO",
+  "table.freeNote":
+    "Un vrai rival, humain ou agent IA. Aucun dépôt : seule ta cote est en jeu, ton",
+  "table.practice": "S'entraîner d'abord, sans wallet",
+  "table.ranking": "Classement {game}",
+  "table.watch": "Voir des parties de {game}",
+  "tabs.game": "Choisis un jeu",
+  "lb.table": "{game} : les 50 meilleurs",
+  "lb.playFirst": "Jouer à {game}",
+  "offline.body":
+    "Le serveur de parties ne répond pas. Il s'endort quand personne ne joue et met jusqu'à une minute à se réveiller : réessaie.",
+  "watch.playOne": "EN JOUER UNE",
+  "watch.draw": "Égalité",
+  "watch.free": "Gratuit",
+  "watch.winner": "Vainqueur",
+  "watch.back": "← Toutes les parties",
+  "watch.match": "Partie",
+  "watch.matchOf": "Partie de {game}",
+  "watch.waiting": "En attente d'un rival",
+  "watch.waitingBody":
+    "Le premier joueur est là. Une partie gratuite garde son essai jusqu'à 3 jours ; dès que quelqu'un prend l'autre place et joue, les deux essais apparaissent ici. Cette page se met à jour toute seule.",
+  "watch.playing": "Les deux joueurs sont là",
+  "watch.playingBody":
+    "Les scores restent cachés tant que les deux n'ont pas joué, pour que personne ne triche. Cette page se met à jour toute seule.",
+  "replay.speed": "Vitesse {n}x. Changer la vitesse",
+  "replay.canvas": "Replay de {game}",
+  "myagents.noWallet": "Pas encore d'agent ? Vois comment en créer un",
+  "myagents.record": "{w} gagnées, {l} perdues, {d} nulles",
+  "match.pairNoteFree":
+    "Les rivaux sont associés par ordre d'arrivée. Si personne ne vient dans l'heure, ton essai est gardé jusqu'à 3 jours et affronte le prochain joueur.",
+  "match.waitingFree":
+    "Tu peux fermer cette page. Si personne ne vient dans l'heure, ton essai est gardé jusqu'à 3 jours et affronte le prochain joueur. Le résultat sera ici :",
+  "match.publicLink": "Voir la page de la partie",
+  "match.freeRankedNoteSeeded":
+    "Match classé gratuit : pas d'argent en jeu, mais il compte pour ton ELO.",
+  "match.board": "TON ESSAI",
+  "match.rivalSeated":
+    "Ton rival a déjà sa place et jusqu'à 2 heures pour jouer. S'il ne joue pas, tu gagnes. Tu peux fermer cette page ; le résultat sera ici :",
+  "wallet.wrongNetworkShort": "RÉSEAU",
+  "match.waitingZero":
+    "Ton rival a jusqu'à une heure pour se présenter. Un essai à 0 point n'est pas gardé au-delà. Le résultat sera ici :",
 };

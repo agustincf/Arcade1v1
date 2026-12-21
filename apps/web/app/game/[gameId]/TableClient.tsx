@@ -1,20 +1,13 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { LocaleLink as Link, useLocalePath } from "@/app/components/LocaleLink";
+import { useSearchParams } from "next/navigation";
+import { LocaleLink as Link } from "@/app/components/LocaleLink";
 import { getGame, hasPaidTables, PAID_GAMES } from "@/app/lib/games";
 import { warmUpArbiter } from "@/app/lib/arbiter";
 import { GameIcon } from "@/app/components/GameIcon";
 import { useT } from "@/app/lib/i18n";
-import {
-  BET_AMOUNTS,
-  getPayout,
-  PLATFORM_FEE,
-  DEFAULT_BET,
-  VIP_BET,
-  IS_MAINNET,
-} from "@/app/lib/config";
+import { BET_AMOUNTS, getPayout, PLATFORM_FEE, VIP_BET, IS_MAINNET } from "@/app/lib/config";
 import { onchainEnabled } from "@/app/lib/escrow";
 import { HelpTip } from "@/app/components/onboarding/HelpTip";
 import { PixelIcon } from "@/app/components/PixelIcon";
@@ -22,16 +15,15 @@ import { PixelIcon } from "@/app/components/PixelIcon";
 export function TableClient({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = use(params);
   const game = getGame(gameId);
-  const router = useRouter();
-  const lp = useLocalePath();
   const search = useSearchParams();
   const { t } = useT();
 
+  // Arranca en la mesa gratis (0): entrar a mirar un juego no tiene que dejar
+  // una apuesta elegida. Con ?bet=5 en el link, arranca en esa.
   const betParam = Number(search.get("bet"));
-  const initial = BET_AMOUNTS.includes(betParam as (typeof BET_AMOUNTS)[number])
-    ? betParam
-    : DEFAULT_BET;
-  const [selected, setSelected] = useState<number>(initial);
+  const [selected, setSelected] = useState<number>(
+    BET_AMOUNTS.includes(betParam as (typeof BET_AMOUNTS)[number]) ? betParam : 0,
+  );
 
   // El hosting del árbitro duerme cuando nadie juega: lo despertamos mientras
   // el jugador elige la mesa, para que "buscar rival" no lo encuentre frío.
@@ -41,24 +33,22 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
 
   if (!game || game.status !== "live") {
     return (
-      <div className="text-center">
-        <Link
-          href="/"
-          className="mt-4 inline-block text-sm font-medium text-(--color-accent-2) hover:underline"
-        >
-          {t("back")}
+      <div className="mx-auto max-w-md text-center">
+        <h1 className="font-pixel mt-6 text-px16 leading-relaxed text-(--color-text-strong)">
+          {t("nf.game")}
+        </h1>
+        <Link href="/" className="btn3d btn3d--magenta mt-6">
+          {t("nf.home")}
         </Link>
       </div>
     );
   }
 
-  function buscarRival() {
-    router.push(lp(`/game/${gameId}/match?bet=${selected}`));
-  }
-
   // 2048, Tetris y Snake no tienen mesas de plata (solo los juegos en vivo:
   // `hasPaidTables`). Su página ofrece la ladder gratis y lleva a los que sí.
   const paid = hasPaidTables(game.id);
+  const bet = paid ? selected : 0;
+  const name = t(`game.${game.id}.name`);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -72,143 +62,184 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
             pantalla). El preflight de Tailwind deja al h1 sin estilo propio. */}
         <div className="win-title">
           <h1>
-            {t(`game.${game.id}.name`).toUpperCase()} ·{" "}
-            {paid ? t("table.choose") : t("match.rankedChip")}
+            {name.toUpperCase()} · {paid ? t("table.choose") : t("match.rankedChip")}
           </h1>
         </div>
 
         <div className="p-5">
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-5 flex items-start gap-4">
             <span className="pantalla h-14 w-14 shrink-0 rounded-sm">
               <GameIcon id={game.id} size={48} />
             </span>
-            <p className="text-base font-medium text-(--color-muted-bright)">
-              {paid ? t("table.q") : t("table.seededBody", { game: t(`game.${game.id}.name`) })}
+            <p className="text-base leading-relaxed text-(--color-muted-bright)">
+              {t(`g.${game.id}.instr`)}
             </p>
           </div>
 
-          {!paid && (
-            <>
-              <button
-                onClick={() => router.push(lp(`/game/${gameId}/match?bet=0`))}
-                className="btn3d btn3d--magenta w-full"
+          {/* Mesas: la gratis primero, y las de USDC donde las hay. */}
+          {paid && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <Mesa
+                active={bet === 0}
+                onClick={() => setSelected(0)}
+                className="col-span-2 sm:col-span-1"
               >
-                <PixelIcon name="play" className="mr-2" />
-                {t("match.playFreeInstead")}
-              </button>
-              <p className="mt-5 text-center text-sm text-(--color-muted-2)">
-                {t("table.seededPaidLink")}{" "}
-                {PAID_GAMES.map((g, i) => (
-                  <span key={g.id}>
-                    {i > 0 && " · "}
-                    <Link
-                      href={`/game/${g.id}`}
-                      className="text-(--color-accent-2) hover:underline"
-                    >
-                      {t(`game.${g.id}.name`)}
-                    </Link>
+                <span className="font-pixel block text-base text-(--color-win)">
+                  {t("match.gratis")}
+                </span>
+                <span className="mt-1 block text-sm font-semibold text-(--color-muted-bright)">
+                  {t("table.freeTile")}
+                </span>
+              </Mesa>
+              {BET_AMOUNTS.map((b) => (
+                <Mesa key={b} active={bet === b} onClick={() => setSelected(b)}>
+                  <span className="font-pixel block text-base text-(--color-gold)">{b}</span>
+                  <span className="block text-xs font-medium uppercase tracking-wide text-(--color-muted-2)">
+                    USDC
                   </span>
-                ))}
-              </p>
-            </>
+                  {b === VIP_BET && (
+                    <span className="mt-0.5 block text-xs font-bold uppercase tracking-wide text-(--color-accent)">
+                      {t("table.vip")}
+                    </span>
+                  )}
+                  <span className="mt-0.5 block text-sm font-semibold text-(--color-win)">
+                    {t("table.win", { n: getPayout(b).prize })}
+                  </span>
+                </Mesa>
+              ))}
+            </div>
           )}
 
-          {paid && (
-            <>
-              {/* Mesas */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {BET_AMOUNTS.map((bet) => {
-                  const { prize } = getPayout(bet);
-                  const active = selected === bet;
-                  return (
-                    <button
-                      key={bet}
-                      onClick={() => setSelected(bet)}
-                      aria-pressed={active}
-                      className={`win relative p-3 pb-4 text-center transition ${
-                        active
-                          ? "-translate-y-1 !border-(--color-accent) shadow-[0_0_0_1px_var(--color-accent)]"
-                          : "hover:-translate-y-0.5 hover:border-(--color-muted-3)"
-                      }`}
-                    >
-                      {active && (
-                        <span className="absolute bottom-1.5 right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-(--color-accent) text-xs font-extrabold text-(--color-ink-2)">
-                          ✓
-                        </span>
-                      )}
-                      <div className="font-pixel text-base text-(--color-gold)">{bet}</div>
-                      <div className="text-xs font-medium uppercase tracking-wide text-(--color-muted-2)">
-                        USDC
-                      </div>
-                      {bet === VIP_BET && (
-                        <div className="mt-0.5 text-xs font-bold uppercase tracking-wide text-(--color-accent)">
-                          {t("table.vip")}
-                        </div>
-                      )}
-                      <div className="mt-0.5 text-sm font-semibold text-(--color-win)">
-                        {t("table.win", { n: prize })}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* La verdad del modelo: asincrónico, sin espera en vivo */}
-              <p className="mt-5 text-center text-sm leading-relaxed text-(--color-muted-2)">
-                {t("table.async")}
-              </p>
-
-              {/* Personas y agentes juegan en las mismas mesas de plata: se avisa
-              antes de entrar (y otra vez antes de depositar). */}
+          <div className={paid ? "mt-5" : ""}>
+            <Link
+              href={`/game/${gameId}/match?bet=${bet}`}
+              className="btn3d btn3d--magenta w-full text-center"
+            >
+              <PixelIcon name="play" className="mr-2" />
+              {bet === 0 ? t("match.playFreeInstead") : t("table.cta", { bet })}
+            </Link>
+            {bet === 0 ? (
               <p className="mt-3 text-center text-sm leading-relaxed text-(--color-muted-2)">
-                {t("table.agentNotice")} <HelpTip k="agent" />
+                {t("table.freeNote")} <HelpTip k="elo" />
               </p>
+            ) : (
+              <p className="mt-3 text-center text-sm leading-relaxed text-(--color-muted-2)">
+                {t("table.q")} {t("table.norisk")} <HelpTip k="escrow" />
+              </p>
+            )}
+            {/* Para depositar hacen falta fichas de prueba (testnet): atajo al faucet. */}
+            {bet > 0 && onchainEnabled && !IS_MAINNET && (
+              <p className="text-center">
+                <Link href="/faucet" className="volver">
+                  {t("table.faucet")}
+                </Link>
+              </p>
+            )}
+            {bet === 0 && (
+              <p className="text-center">
+                <Link href={`/game/${gameId}/match?free=1`} className="volver">
+                  {t("table.practice")}
+                </Link>
+              </p>
+            )}
+          </div>
 
-              {/* CTA */}
-              <div className="mt-5">
-                <button onClick={buscarRival} className="btn3d btn3d--magenta w-full">
-                  <PixelIcon name="play" className="mr-2" />
-                  {t("table.cta", { bet: selected })}
-                </button>
-                <p className="mt-2 text-center text-sm text-(--color-muted-2)">
-                  {t("table.norisk")} <HelpTip k="escrow" />
-                </p>
-                {/* Para depositar hacen falta fichas de prueba (testnet): atajo al faucet. */}
-                {onchainEnabled && !IS_MAINNET && (
-                  <p className="mt-2 text-center text-sm">
-                    <Link href="/faucet" className="text-(--color-accent-2) hover:underline">
-                      {t("table.faucet")}
-                    </Link>
-                  </p>
-                )}
-              </div>
+          <p className="mt-3 border-t border-(--color-border) pt-4 text-sm leading-relaxed text-(--color-muted-2)">
+            {t("table.async")}
+          </p>
 
-              {/* Desglose del pozo */}
-              <div className="win mt-5">
-                <div className="win-title win-title--cyan">
-                  <span>{t("table.pot")}</span>
-                </div>
-                <div className="p-4 text-base">
-                  <Row label={t("table.yourBet")} value={`${selected} USDC`} />
-                  <Row label={t("table.rivalBet")} value={`${selected} USDC`} />
-                  <Row label={t("table.totalPot")} value={`${getPayout(selected).pot} USDC`} />
-                  <Row
-                    label={t("table.fee", { pct: PLATFORM_FEE * 100 })}
-                    value={`- ${getPayout(selected).fee} USDC`}
-                  />
-                  <div className="my-2 border-t border-(--color-border)" />
-                  <Row
-                    label={t("table.prize")}
-                    value={`${getPayout(selected).prize} USDC`}
-                    highlight
-                  />
-                </div>
+          {/* Personas y agentes juegan en las mismas mesas de plata: se avisa
+              antes de entrar (y otra vez antes de depositar). */}
+          {bet > 0 && (
+            <p className="mt-3 text-sm leading-relaxed text-(--color-muted-2)">
+              {t("table.agentNotice")} <HelpTip k="agent" />
+            </p>
+          )}
+
+          {!paid && (
+            <p className="mt-3 text-sm leading-relaxed text-(--color-muted-2)">
+              {t("table.seededBody", { game: name })} {t("table.seededPaidLink")}{" "}
+              {PAID_GAMES.map((g, i) => (
+                <span key={g.id}>
+                  {i > 0 && ", "}
+                  <Link
+                    href={`/game/${g.id}`}
+                    className="toque text-(--color-accent-2) underline underline-offset-2"
+                  >
+                    {t(`game.${g.id}.name`)}
+                  </Link>
+                </span>
+              ))}
+              .
+            </p>
+          )}
+
+          {/* Desglose del pozo */}
+          {bet > 0 && (
+            <div className="win mt-5">
+              <div className="win-title win-title--cyan">
+                <h2>{t("table.pot")}</h2>
               </div>
-            </>
+              <div className="p-4 text-base">
+                <Row label={t("table.yourBet")} value={`${bet} USDC`} />
+                <Row label={t("table.rivalBet")} value={`${bet} USDC`} />
+                <Row label={t("table.totalPot")} value={`${getPayout(bet).pot} USDC`} />
+                <Row
+                  label={t("table.fee", { pct: PLATFORM_FEE * 100 })}
+                  value={`- ${getPayout(bet).fee} USDC`}
+                />
+                <div className="my-2 border-t border-(--color-border)" />
+                <Row label={t("table.prize")} value={`${getPayout(bet).prize} USDC`} highlight />
+              </div>
+            </div>
           )}
         </div>
       </div>
+
+      <div className="mt-3 flex flex-wrap justify-center gap-x-6">
+        <Link href={`/leaderboard?game=${game.id}`} className="volver">
+          {t("table.ranking", { game: name })}
+        </Link>
+        <Link href={`/watch?game=${game.id}`} className="volver">
+          {t("table.watch", { game: name })}
+        </Link>
+      </div>
     </div>
+  );
+}
+
+function Mesa({
+  active,
+  onClick,
+  className = "",
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`win relative p-3 pb-4 text-center transition ${className} ${
+        active
+          ? "-translate-y-1 !border-(--color-accent) shadow-[0_0_0_1px_var(--color-accent)]"
+          : "hover:-translate-y-0.5 hover:border-(--color-muted-3)"
+      }`}
+    >
+      {active && (
+        <span
+          aria-hidden
+          className="absolute right-1.5 bottom-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-(--color-accent) text-xs font-extrabold text-(--color-ink-2)"
+        >
+          ✓
+        </span>
+      )}
+      {children}
+    </button>
   );
 }
 
