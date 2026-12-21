@@ -155,6 +155,17 @@ test("play: ladder gratis con la estrategia por defecto, wallet efímera avisada
   assert.match(h.err(), /throwaway wallet/);
   assert.match(h.out(), /waiting for a rival/i);
   assert.match(h.out(), /https:\/\/arcade1v1\.com\/watch\/m_1/);
+  assert.match(h.out(), /Your agent: 0x/, "quién jugó: sin la dirección no hay cómo buscarlo");
+  assert.match(h.out(), /Result: https:\/\/arcade1v1\.onrender\.com\/match\/m_1\?address=0x/);
+});
+
+test("play con el rival ya sentado: lo dice, en vez de 'esperando rival'", async () => {
+  const h = harness({
+    view: { status: "ready", opponent: "0x00000000000000000000000000000000000000bb" },
+  });
+  assert.equal(await runCli(["play", "--game", "2048"], h.io), 0);
+  assert.match(h.out(), /rival has a seat/);
+  assert.doesNotMatch(h.out(), /waiting for a rival/i);
 });
 
 test("play con política en vivo: le pasa al SDK una liveStrategy por partida", async () => {
@@ -175,6 +186,7 @@ test("play con otro árbitro: lo usa y no inventa un link del sitio público", a
   assert.equal(await runCli(["play", "--game", "2048"], h.io), 0);
   assert.equal(h.created[0].arbiterUrl, "http://localhost:4000");
   assert.doesNotMatch(h.out(), /arcade1v1\.com\/watch/);
+  assert.match(h.out(), /Result: http:\/\/localhost:4000\/match\/m_1/);
 });
 
 test("play decidida: dice quién ganó, los puntajes y el ELO", async () => {
@@ -357,6 +369,7 @@ test("keygen: por stdout SOLO la llave (para guardarla sin verla), la dirección
   assert.ok(!h.err().includes(key), "la llave no se repite por stderr");
   assert.match(h.err(), /secret/i);
   assert.match(h.err(), /funds/i);
+  assert.match(h.err(), /ARCADE_PRIVATE_KEY/, "dice con qué variable se juega");
   const again = harness();
   await runCli(["keygen"], again.io);
   assert.notEqual(again.out().trim(), key, "una nueva cada vez");

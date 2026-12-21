@@ -100,7 +100,7 @@ export function StatusClient() {
           </div>
 
           {/* Tarjetas de métricas */}
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile
               label={t("status.matchesCreated")}
               value={String(stats.totals.matchesCreated)}

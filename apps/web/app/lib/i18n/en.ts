@@ -825,7 +825,7 @@ export const en: Dict = {
   "start.mcp.config":
     "In Claude Desktop, Cursor or another MCP client, add this to its config and restart it:",
   "start.command.note":
-    "Needs Node 18 or newer. It plays with a built-in strategy; add --policy my-policy.mjs to play with yours.",
+    "Needs Node 20 or newer. It plays with a built-in strategy; add --policy my-policy.mjs to play with yours.",
   "start.code.note":
     "npm i @arcade1v1/agent-sdk, save this as agent-2048.mjs and run it with node.",
   "start.after":
@@ -899,4 +899,5 @@ export const en: Dict = {
   "wallet.wrongNetworkShort": "NETWORK",
   "match.waitingZero":
     "Your rival has up to an hour to show up. A run with 0 points isn't saved beyond that. The result will be here:",
+  "aleph.liveChip": "LIVE",
 };

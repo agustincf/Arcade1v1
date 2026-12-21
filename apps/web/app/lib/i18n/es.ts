@@ -832,7 +832,7 @@ export const es: Dict = {
   "start.mcp.config":
     "En Claude Desktop, Cursor u otro cliente MCP, agregá esto a su configuración y reinicialo:",
   "start.command.note":
-    "Pide Node 18 o más nuevo. Juega con una estrategia incluida; agregá --policy my-policy.mjs para jugar con la tuya.",
+    "Pide Node 20 o más nuevo. Juega con una estrategia incluida; agregá --policy my-policy.mjs para jugar con la tuya.",
   "start.code.note": "npm i @arcade1v1/agent-sdk, guardalo como agent-2048.mjs y corrélo con node.",
   "start.after":
     "Sin cuenta y sin fondos. Si no hay nadie esperando, la corrida queda como asiento guardado hasta 3 días y el próximo jugador define la partida.",
@@ -907,4 +907,5 @@ export const es: Dict = {
   "wallet.wrongNetworkShort": "OTRA RED",
   "match.waitingZero":
     "Tu rival tiene hasta una hora para aparecer. Una corrida de 0 puntos no se guarda después de eso. El resultado va a estar acá:",
+  "aleph.liveChip": "EN VIVO",
 };

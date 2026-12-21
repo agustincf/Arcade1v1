@@ -169,8 +169,8 @@ export function createAgent(
      *  apunta a uno local (`http://localhost:4000`). */
     arbiterUrl?: string;
     /** `0x` + 64 hex. Acepta `string` para poder pasar `process.env.…` tal cual:
-   *  el formato se revisa al crear el agente. */
-  privateKey?: string;
+     *  el formato se revisa al crear el agente. */
+    privateKey?: string;
     client?: ArbiterClient;
     /** Tope de tiempo por pedido al árbitro, en ms (default
      *  `DEFAULT_TIMEOUT_MS`). Solo se usa cuando el agente crea su propio

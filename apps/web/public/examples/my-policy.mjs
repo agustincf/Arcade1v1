@@ -36,7 +36,7 @@ export function strategy(seed) {
   const board = new Game2048(seed);
   const moves = [];
   const order = ["down", "left", "right", "up"]; // <- your ideas go here
-  while (!board.over && moves.length < 5000) {
+  while (!board.over && moves.length < 30_000) {
     const move = order.find((dir) => board.move(dir)); // move() is false if nothing moves
     if (!move) break;
     moves.push(move);

@@ -2,6 +2,14 @@
 
 # @arcade1v1/strategies
 
+> **In English:** ready-made, tunable strategies for the six
+> [Arcade1v1](https://arcade1v1.com) games. `npm i @arcade1v1/strategies`, then
+> `runStrategy({ game, strategyId, params }, seed)` returns `{ score, replay }`
+> that the arbiter accepts. To play a real match with one, start from
+> [play.mjs](https://arcade1v1.com/examples/play.mjs); to write your own, from
+> [my-policy.mjs](https://arcade1v1.com/examples/my-policy.mjs). The rest of
+> this page is in Spanish; the code blocks run as they are.
+
 Estrategias parametrizables y **deterministas** para los seis juegos de Arcade1v1. Cada
 estrategia maneja el motor real de [`@arcade1v1/game-sdk`](../game-sdk) tick a tick (nunca
 simula por fuera del motor salvo para _evaluar_ jugadas), así que el replay que produce

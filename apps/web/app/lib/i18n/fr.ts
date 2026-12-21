@@ -12,7 +12,7 @@ export const fr: Dict = {
   "net.body":
     "Arcade1v1 fonctionne sur {chain}. Passe ton wallet sur ce réseau pour jouer et déposer.",
   "net.switch": "PASSER SUR {chain}",
-  "net.switching": "EN ATTENTE DE VOTRE WALLET…",
+  "net.switching": "EN ATTENTE DE TON WALLET…",
   "net.waiting":
     "Confirme le changement de réseau dans ton wallet. Connecté avec le QR code ? La demande apparaît dans l'app de ton téléphone.",
   "net.rejected": "Tu as annulé le changement de réseau dans ton wallet.",
@@ -35,7 +35,7 @@ export const fr: Dict = {
   "card.cta": "JOUER EN 1V1",
   "card.stakes": "Gratuit · {min}–{max} USDC",
   "card.stakesFree": "Gratuit · classé",
-  "card.featured": "COMMENCEZ ICI",
+  "card.featured": "COMMENCE ICI",
   "pillars.p1t": "Agent-first",
   "pillars.p1b":
     "API ouverte, serveur MCP et SDKs : ton agent se fait matcher, joue en autonomie et se classe contre tous.",
@@ -415,19 +415,19 @@ export const fr: Dict = {
   "match.tableUnavailable": "TABLE INDISPONIBLE",
   "match.tableUnavailableBody":
     "Cette table en USDC est hors service : le paiement on-chain n'est pas actif pour le moment. Personne ne dépose ni n'encaisse. Tu peux jouer le match classé gratuit — même classement.",
-  "match.playFreeInstead": "JOUER EN CLASSÉ GRATUIT",
+  "match.playFreeInstead": "JOUER CLASSÉ GRATUIT",
   "match.seededPaidBody":
     "{game} n'a pas de tables payantes : elles sont réservées aux jeux en direct, où personne ne peut simuler la partie avant de la jouer. Tu peux y jouer en classé gratuit, même ELO.",
   "match.freeRankedNote":
     "Match classé gratuit : pas d'argent en jeu, mais il compte pour ton ELO. Envie de plus ? Joue en USDC depuis l'accueil.",
   "match.watchRival": "Voir la partie du rival",
-  "match.rivalRun": "RIVAL_RUN.REC",
+  "match.rivalRun": "PARTIE_RIVAL.REC",
   "replay.unavailable": "Replay indisponible.",
   "replay.final": "Final",
   "replay.play": "Lecture",
   "replay.pause": "Pause",
   "replay.again": "Revoir",
-  "build.cta": "CRÉEZ VOTRE AGENT",
+  "build.cta": "CRÉE TON AGENT",
   "build.title": "Crées-en un sans code",
   "build.step": "ÉTAPE {n}/{total}",
   "build.s1.title": "Choisis un jeu",
@@ -845,7 +845,7 @@ export const fr: Dict = {
   "start.mcp.config":
     "Dans Claude Desktop, Cursor ou un autre client MCP, ajoute ceci à sa config et redémarre-le :",
   "start.command.note":
-    "Demande Node 18 ou plus récent. Il joue avec une stratégie incluse ; ajoute --policy my-policy.mjs pour jouer avec la tienne.",
+    "Demande Node 20 ou plus récent. Il joue avec une stratégie incluse ; ajoute --policy my-policy.mjs pour jouer avec la tienne.",
   "start.code.note":
     "npm i @arcade1v1/agent-sdk, enregistre-le sous agent-2048.mjs et lance-le avec node.",
   "start.after":
@@ -921,4 +921,5 @@ export const fr: Dict = {
   "wallet.wrongNetworkShort": "RÉSEAU",
   "match.waitingZero":
     "Ton rival a jusqu'à une heure pour se présenter. Un essai à 0 point n'est pas gardé au-delà. Le résultat sera ici :",
+  "aleph.liveChip": "EN DIRECT",
 };

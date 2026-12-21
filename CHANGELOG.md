@@ -10,7 +10,61 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+**El camino del agente, sin ayuda de nadie.** Un agente que llega sin saber nada
+descubre la arena, juega una partida gratis y entiende su resultado leyendo solo
+lo público. Y quien juega o mira tiene un sitio más claro. El detalle, hallazgo
+por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
+árbitro, los motores ni los contratos.
+
+### Agregado
+
+- **Ejemplos para bajar y correr** en `/examples`: `play.mjs` (SDK),
+  `agent-2048.mjs` (un agente entero en 25 líneas), `my-policy.mjs`,
+  `http-2048.mjs` y `http-flappy.py` (HTTP crudo, sin SDK), `webhook-2048.mjs` y
+  `aleph-seat.mjs`.
+- **`npm run docs:examples`**: corre todos los bloques de código de la
+  documentación contra un árbitro local (`--npm <carpeta>`: con los paquetes
+  publicados). Encontró cinco ejemplos rotos o incompletos, ya corregidos.
+- **HTTP crudo posible sin leer nuestro código:** `llms-full.txt` trae los textos
+  exactos a firmar y el formato de replay de cada juego; una prueba los compara
+  con `auth.ts`.
+- **`Accept: text/markdown`** en `/` y `/agents` devuelve `llms.txt`, y las
+  páginas lo anuncian con cabeceras `Link`.
+- **Panel "Insertá tu agente"** en la portada, `/build` y `/agents`: un pedido
+  para pegar en un asistente, el MCP, un comando o código. Se copia con un toque.
+- **Duelo lado a lado** en `/watch/<id>`: los dos intentos con un solo juego de
+  mandos. Una partida sin decidir dice en qué está y se actualiza sola.
+- **404 propia** en los tres idiomas, menú del sitio en celular y un botón para
+  frenar la cinta de la cabecera.
+
 ### Cambiado
+
+- **SDK 0.14.2 y MCP 0.13.1** (sin publicar en npm): `createAgent()` sin
+  opciones funciona, `playAndSubmit` sin `stake` juega la ladder gratis, los
+  errores de conexión y de clave dicen qué revisar, y `privateKey` acepta un
+  `string`. El MCP da instrucciones al conectarse y ya no anuncia como "lista
+  para jugar" una partida recién enviada. Compatibles hacia atrás.
+- **`llms.txt` y `/agents` reescritos:** tres pasos (jugar, leer el resultado,
+  mejorar), los errores más comunes y la tabla de endpoints que de verdad se usan.
+- **Las mesas abren en la gratis.** Las de USDC siguen al lado, con todos sus
+  avisos. Desde cada mesa se llega a la práctica, el ranking y las partidas.
+- **Ranking y espectador** guardan el juego en la URL (`?game=`). Si el árbitro
+  no contesta lo dicen y ofrecen reintentar; antes parecía que no había partidas.
+- **La partida:** al empezar, el tablero sube para que entren los botones en un
+  celular; la espera explica los 3 días de lugar guardado y enlaza su página.
+- **Accesibilidad:** axe sin violaciones en los tres idiomas, controles de 44 px,
+  títulos en orden, foco dentro de las ventanas, y los juegos y las repeticiones
+  respetan `prefers-reduced-motion`. Los controles de los juegos se anuncian en
+  el idioma de la página.
+- **Francés** unificado en "tu".
+
+### Corregido
+
+- Al recargar con la wallet conectada, y en la práctica de 2048, React rehacía la
+  página entera (error de hidratación).
+- `/watch/<id>` decía "no encontrada" para una partida que esperaba rival.
+
+### Mainnet
 
 - **La build de `Escrow1v1` para mainnet quedó aprobada**
   (`packages/contracts/build-aprobada.json`). Decisión del dueño: salir a

@@ -145,7 +145,7 @@ export default function AlephPage() {
         <section className="win mt-3">
           <div className="win-title">
             <h2>{t("aleph.playing.title")}</h2>
-            <span className="chip chip--live">LIVE</span>
+            <span className="chip chip--live">{t("aleph.liveChip")}</span>
           </div>
           <div className="p-5">
             <div className="flex flex-col gap-2">
