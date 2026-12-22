@@ -1,8 +1,8 @@
 // ALEPH CON PLATA, LISTO PARA MAINNET: lo que el 1v1 ya tenía y las mesas de
 // plata de Aleph no. El tope de USDC en juego a la vez
 // (ALEPH_MAX_AT_STAKE_USDC), el chequeo del contrato contra la cadena antes de
-// sentar a nadie, y el cambio de red sin salas colgadas. /health lo dice todo
-// en `aleph`.
+// sentar a nadie, el saldo de quien pide asiento, y el cambio de red sin salas
+// colgadas. /health lo dice todo en `aleph`.
 //
 // Corre en su propio proceso: escrow "activo", cadena falsa, reloj inyectado.
 // Correr: node --import tsx --test apps/server/test/aleph-tope-plata.test.ts
@@ -29,9 +29,15 @@ let next = 1;
 const addr = () => ("0x" + (next++).toString(16).padStart(40, "a")) as Hex;
 const FULL = /Error: paid tables are full/;
 const CLOSED = /paid tables? disabled/;
+const POOR = /^Error: insufficient USDC for a/;
 
 // ---- Cadena falsa ------------------------------------------------------------
 const onchain = new Map<string, { status: number; depositors: string[] }>();
+/** USDC de cada wallet (micro-USDC); las que no figuran tienen de sobra. */
+const balances = new Map<string, bigint>();
+let balanceReads = 0;
+/** Corre mientras viaja la lectura del saldo (y puede hacerla fallar). */
+let onBalance: (() => void | Promise<void>) | undefined;
 C.setAlephChainForTest({
   async readRoom(id) {
     const r = onchain.get(id);
@@ -44,6 +50,11 @@ C.setAlephChainForTest({
   },
   async usdcAddress() {
     return ("0x" + "0".repeat(39) + "1") as Hex;
+  },
+  async usdcBalance(who) {
+    balanceReads++;
+    await onBalance?.();
+    return balances.get(who.toLowerCase()) ?? 1_000_000_000n;
   },
   async cancelRoom(id) {
     onchain.get(id)!.status = ST.Refunded;
@@ -70,6 +81,9 @@ beforeEach(async () => {
   V.__resetAlephForTest();
   NS.alephNetworkSwitch.reset();
   onchain.clear();
+  balances.clear();
+  balanceReads = 0;
+  onBalance = undefined;
   await alephEscrowVerified();
 });
 
@@ -194,6 +208,94 @@ test("un lobby de plata que vence con el contrato cruzado se disuelve en vez de 
   const v = (await V.getAlephRoom(roomId, undefined, T0 + V.ALEPH_LOBBY_MS))!;
   assert.equal(v.status, "dissolved");
   assert.equal(v.fundingDeadline, undefined, "nadie llegó a tener un pase");
+});
+
+// ---- El saldo: sin el USDC de la mesa no se sienta nadie ---------------------------
+// Sentarse solo cuesta una firma, y la sala arranca si depositan TODOS: una
+// wallet vacía hacía caer la mesa entera (se reembolsa, pero nadie juega).
+
+test("una wallet sin el USDC de la mesa no abre un lobby ni se sienta en uno; con el stake justo, sí", async () => {
+  const poor = addr();
+  balances.set(poor, 1_999_999n);
+  await assert.rejects(sit(2, T0, poor), POOR);
+  assert.equal(V.alephAtStake(), 0, "no quedó un lobby abierto");
+
+  const v = await sit(2);
+  await assert.rejects(sit(2, T0, poor), POOR);
+  assert.equal((await V.getAlephRoom(v.roomId, undefined, T0))!.seats.length, 1);
+
+  balances.set(poor, 2_000_000n);
+  const w = await sit(2, T0, poor);
+  assert.equal(w.roomId, v.roomId);
+  assert.equal(w.seats.length, 2);
+});
+
+test("el rechazo lleva el código del 1v1 y nombra la red de ALEPH, no la del 1v1", async () => {
+  const poor = addr();
+  balances.set(poor, 5n);
+  process.env.ALEPH_CHAIN_ID = "31337";
+  try {
+    const e = (await sit(2, T0, poor).catch((x: Error) => x)) as Error;
+    assert.ok(e instanceof V.AlephError, "sale como 400, no como 500");
+    assert.equal(
+      e.message,
+      "insufficient USDC for a 2 USDC table: this wallet has 5 micro-USDC on chain 31337, needs 2000000",
+    );
+    const d = describeError(400, e.message);
+    assert.equal(d.code, "INSUFFICIENT_USDC");
+    assert.match(d.hint, /aleph\.network/);
+  } finally {
+    delete process.env.ALEPH_CHAIN_ID;
+  }
+});
+
+test("quien ya tiene asiento lo recupera aunque se haya quedado sin USDC, sin mirar el saldo", async () => {
+  const me = addr();
+  const v = await sit(2, T0, me);
+  balances.set(me, 0n);
+  const reads = balanceReads;
+  assert.equal((await sit(2, T0, me)).roomId, v.roomId, "en el lobby");
+  for (let i = 0; i < 3; i++) await sit(2);
+  const again = await sit(2, T0, me);
+  assert.equal(again.status, "funding");
+  assert.ok(again.deposit?.seatSig, "ya depositó o va a depositar: su pase vuelve a salir");
+  assert.equal(balanceReads, reads + 3, "solo se miró a los tres que llegaron después");
+});
+
+test("si la cadena no contesta el saldo, se sienta igual (como en el 1v1)", async () => {
+  onBalance = () => {
+    throw new Error("rpc down");
+  };
+  assert.equal((await sit(2)).status, "lobby");
+});
+
+test("la mesa gratis no mira saldos", async () => {
+  const poor = addr();
+  balances.set(poor, 0n);
+  assert.equal((await sit(0, T0, poor)).status, "lobby");
+  assert.equal(balanceReads, 0);
+});
+
+test("la misma wallet que pide dos veces a la vez queda en un solo asiento", async () => {
+  const me = addr();
+  const [a, b] = await Promise.all([sit(2, T0, me), sit(2, T0, me)]);
+  assert.equal(a.roomId, b.roomId);
+  assert.equal((await V.getAlephRoom(a.roomId, undefined, T0))!.seats.length, 1);
+});
+
+test("lo que cambia mientras se lee el saldo cuenta: el tope y el contrato se miran después", async () => {
+  process.env.ALEPH_MAX_AT_STAKE_USDC = "20";
+  // Dos mesas distintas a la vez: juntas pasan el tope, entra una sola.
+  const both = await Promise.allSettled([sit(5), sit(2)]);
+  assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
+  assert.ok(V.alephAtStake() <= 20, `quedaron ${V.alephAtStake()} USDC en juego`);
+
+  // El contrato dejó de coincidir con la lectura en el aire.
+  const [open] = both.map((r, i) => (r.status === "fulfilled" ? [5, 2][i] : 0)).filter(Boolean);
+  onBalance = async () => {
+    await V.alephEscrowCheck.verify(V.alephEscrowExpect(), facts({ hasCode: false }));
+  };
+  await assert.rejects(sit(open), CLOSED);
 });
 
 // ---- El cambio de red ---------------------------------------------------------------

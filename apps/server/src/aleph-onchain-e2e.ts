@@ -55,7 +55,7 @@ import {
   toHex,
   type Hex,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { base, foundry } from "viem/chains";
 import {
   escrowAlephAbi,
@@ -407,6 +407,30 @@ async function setFee(bps: number) {
   await sendAs(safe, ESCROW, ownerAbi, "setFeeBps", [bps]);
 }
 
+/** Una wallet sin el USDC de la mesa no se sienta: el saldo se lee del USDC que
+ *  nombra el escrow, en la red de Aleph. Con un micro-USDC de menos tampoco, y
+ *  con el stake justo se sientan los cuatro del escenario que sigue. */
+async function emptyWalletIsRefused() {
+  const poor = createAgent({
+    arbiterUrl: BASE,
+    privateKey: generatePrivateKey(),
+    rpcUrl: RPC,
+    escrow: ESCROW,
+  });
+  for (const have of [0n, STAKE - 1n]) {
+    if (have > 0n) await fund(poor.address as Hex, have);
+    const e = await poor.alephJoin(2).then(
+      () => fail(`se sentó una wallet con ${usd(have)} USDC en la mesa de 2`),
+      (x: Error) => x,
+    );
+    if (!e.message.includes(`insufficient USDC for a 2 USDC table: this wallet has ${have} micro`))
+      fail(`se negó por otra cosa: ${e.message}`);
+  }
+  console.log(
+    "✓ una wallet sin el USDC de la mesa no se sienta (tampoco si le falta un micro-USDC)",
+  );
+}
+
 /** Sin comprobar el contrato, el árbitro no sienta a nadie en una mesa de plata;
  *  con la mesa sin habilitar en el contrato, tampoco. */
 async function escrowCheckOpensTables() {
@@ -530,10 +554,10 @@ async function unfundedScenario() {
     "\n--- 2) Fondeo incompleto: vence, el árbitro cancela, cada uno recupera lo suyo ---",
   );
   // Los mismos 4 asientos (ya liberados). Solo dos depositan. El `approve` de
-  // la ronda anterior lo consumió el escrow: acá el SDK vuelve a aprobar.
-  for (const s of seats.slice(0, 2)) {
-    await fund(s.address, STAKE);
-  }
+  // la ronda anterior lo consumió el escrow: acá el SDK vuelve a aprobar. El
+  // USDC lo tienen los cuatro (sin él no los sentaría nadie, ver
+  // `emptyWalletIsRefused`): los otros dos se arrepienten.
+  for (const s of seats) await fund(s.address, STAKE);
   const before = await Promise.all(seats.map((s) => bal(s.address)));
   let seated;
   for (const a of agents) seated = await a.alephJoin(2);
@@ -820,6 +844,7 @@ async function main() {
   await limitsCheck();
   await escrowCheckOpensTables();
   await prepare();
+  await emptyWalletIsRefused();
   await happyPath();
   await unfundedScenario();
   await frontRunScenario();

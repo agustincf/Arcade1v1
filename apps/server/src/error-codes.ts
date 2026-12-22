@@ -81,7 +81,7 @@ const ERROR_CATALOG: Row[] = [
   {
     code: "INSUFFICIENT_USDC",
     match: /^insufficient USDC for a/i,
-    hint: "A paid table seats only a wallet that holds its stake in USDC on the arbiter's network (GET /health, `network`). Fund the wallet, or play at stake 0.",
+    hint: "A paid table seats only a wallet that holds its stake in USDC on that table's network (GET /health: `network` in 1v1, `aleph.network` in Aleph). Fund the wallet, or play at stake 0.",
   },
   {
     code: "PAID_TABLES_FULL",

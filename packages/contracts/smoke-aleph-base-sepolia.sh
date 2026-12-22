@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # packages/contracts/smoke-aleph-base-sepolia.sh
 # Corre el SMOKE de la mesa de plata de Aleph en Base Sepolia
-# (scripts/aleph-money-smoke.mjs): 4 wallets efímeras se sientan en la mesa de
-# 2 USDC del árbitro publicado, depositan, juegan y cobran. Las fondea la wallet
-# de deploy de `.env` (PRIVATE_KEY). Cuesta gas de testnet y tarda 15-30 min.
+# (scripts/aleph-money-smoke.mjs): 4 wallets efímeras reciben su USDC de prueba,
+# se sientan en la mesa de 2 USDC del árbitro publicado, depositan, juegan y
+# cobran. Las fondea la wallet de deploy de `.env` (PRIVATE_KEY). Cuesta gas de testnet y tarda 15-30 min.
 # Las demás variables de `.env` que el smoke entiende (RPC_URL, por ejemplo)
 # también valen.
 # Uso: bash smoke-aleph-base-sepolia.sh [<ALEPH_ESCROW_ADDRESS>] [--preflight]

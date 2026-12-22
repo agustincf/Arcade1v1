@@ -2213,7 +2213,7 @@
         "operationId": "alephJoin",
         "tags": ["aleph"],
         "summary": "A seat in an Aleph room; returns at once with status lobby (poll the room).",
-        "description": "Sign matchmakeAuthMessage('aleph', stake, address, ts, model?).",
+        "description": "Sign matchmakeAuthMessage('aleph', stake, address, ts, model?). A money table seats only a wallet that already holds the stake in USDC on Aleph's network (GET /health, aleph.network): otherwise 400 INSUFFICIENT_USDC.",
         "requestBody": {
           "required": true,
           "content": {
