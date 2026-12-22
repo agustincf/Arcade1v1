@@ -1,0 +1,4 @@
+{
+  "$comment": "La build de EscrowAleph que se puede desplegar a Base mainnet (la del 1v1 está en build-aprobada.json, con la misma forma). Vacía a propósito: la revisión interna (docs/auditorias/2026-12-21-revision-escrow-aleph.md) recomienda cambiar el contrato antes de mainnet, y eso lo decide el dueño. Mientras esté en null, deploy-base-mainnet-aleph.sh se niega a desplegar. Para aprobar una: `npx tsx packages/contracts/deploy-mainnet.ts --aleph hash` con las librerías y el forge exactos de CI, sobre el commit que se aprueba, y su salida va en \"aprobada\" con basis diciendo qué la aprobó, en un PR.",
+  "aprobada": null
+}
