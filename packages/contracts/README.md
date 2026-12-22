@@ -204,7 +204,8 @@ Estado actual: 187 pruebas pasando — 50 de `Escrow1v1.t.sol`, 29 de
 `Escrow1v1.preauditoria.t.sol`, 5 de `Escrow1v1.presupuesto.t.sol`, 63 de
 `EscrowAleph.t.sol`, 26 de `EscrowAleph.revision.t.sol`, 5 de
 `EscrowAleph.presupuesto.t.sol`, y 7 invariantes con sus dos canarios — más 18
-contra el USDC real con `BASE_RPC_URL`.
+contra el USDC real con `BASE_RPC_URL`. Forge muestra 182, porque cuenta como una
+las invariantes de cada archivo.
 
 ## Desplegar en Base Sepolia (testnet)
 
