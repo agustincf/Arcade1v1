@@ -496,6 +496,30 @@ async function verifySeatAuth(
   );
 }
 
+/** El que no puede pagar la mesa no se sienta, igual que en el 1v1 (ver
+ *  `assertCanFundSeat` en matchmaking.ts). Acá pega más fuerte: la sala arranca
+ *  solo si depositan TODOS, así que una wallet vacía, que se sienta con una
+ *  firma, hacía caer la mesa entera (se reembolsa, pero nadie juega). Si la
+ *  cadena no contesta, no se frena a nadie: el plazo de fondeo sigue cubriendo. */
+async function assertCanFundSeat(address: string, stake: number): Promise<void> {
+  const chain = alephChain();
+  if (!chain.usdcBalance) return;
+  let have: bigint;
+  try {
+    have = await chain.usdcBalance(address as Hex);
+  } catch (e) {
+    console.error(`[aleph] no se pudo leer el USDC de ${address}:`, (e as Error).message);
+    return;
+  }
+  const need = stakeToUnits(stake);
+  if (have < need) {
+    throw new AlephError(
+      `insufficient USDC for a ${stake} USDC table: this wallet has ${have} micro-USDC ` +
+        `on chain ${alephChainId()}, needs ${need}`,
+    );
+  }
+}
+
 /** Pedir asiento. Idempotente: si ya estás en una sala viva, la devuelve.
  *  `model`: el modelo de IA que el agente declara (va firmado; se normaliza con
  *  `normalizeModel` y queda en el asiento de ESTA sala). */
@@ -518,6 +542,13 @@ export async function joinAleph(
   const declared = normalizeModel(model);
   await verifySeatAuth(stake, address, auth, now, declared);
   settleDue(now);
+  // El saldo se lee ANTES de decidir nada, y solo para un asiento nuevo que se
+  // pueda dar. De acá para abajo no hay otra espera hasta sentar: mientras se
+  // leía la cadena pudo cambiar todo (esta misma wallet pidiendo dos veces, el
+  // lobby que se llenó, el tope, el contrato), y se mira después.
+  if (stake > 0 && !liveRoomOf(address) && !alephTableClosed(stake)) {
+    await assertCanFundSeat(address, stake);
+  }
   const mine = liveRoomOf(address);
   if (mine) return withDeposit(mine, roomView(mine, address), address);
   // Recién acá: quien ya tiene asiento lo recupera siempre, y uno nuevo solo se

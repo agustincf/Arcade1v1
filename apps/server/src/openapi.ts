@@ -658,7 +658,8 @@ export function openapiSpec(): Schema {
           id: "alephJoin",
           tag: "aleph",
           summary: "A seat in an Aleph room; returns at once with status lobby (poll the room).",
-          description: "Sign matchmakeAuthMessage('aleph', stake, address, ts, model?).",
+          description:
+            "Sign matchmakeAuthMessage('aleph', stake, address, ts, model?). A money table seats only a wallet that already holds the stake in USDC on Aleph's network (GET /health, aleph.network): otherwise 400 INSUFFICIENT_USDC.",
           body: obj(
             {
               stake: num("0 or a money stake from GET /aleph/lobbies."),

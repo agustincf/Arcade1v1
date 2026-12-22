@@ -117,6 +117,17 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
   (red, árbitro, comisión y mesa), como ya hacía con el 1v1, y si cambia de red
   con salas de la anterior abiertas, espera a que terminen. `/health` lo muestra
   en `aleph { escrow, paidOpen, networkSwitch?, network, paidCap? }`.
+- **Aleph no sienta en una mesa de plata a quien no tiene los USDC.** Sentarse
+  cuesta solo una firma y la sala arranca si depositan todos, así que una wallet
+  vacía hacía caer la mesa entera (se reembolsaba, pero nadie jugaba). Ahora
+  `POST /aleph/join` lee el saldo en la red de Aleph y contesta
+  `400 INSUFFICIENT_USDC`, como el 1v1. Quien ya tiene asiento lo recupera
+  siempre, la mesa gratis no mira saldos y, si la cadena no contesta, se sienta
+  igual. El smoke de testnet reparte el USDC de prueba antes de sentar a sus
+  wallets.
+- **El vigía también mira las mesas de plata de Aleph** (`aleph.escrow` de
+  `/health`), con su propio aviso: que se cierren unas no abre ni cierra el de
+  las otras. Para probarlo, `simular` = `aleph`.
 - **El árbitro ya puede arrancar con Aleph en Base mainnet**, si pasa los
   chequeos que reemplazan al bloqueo: un contrato distinto del 1v1, el tope
   puesto, y plazos que alcancen para una sala entera y no pasen de 2 días.

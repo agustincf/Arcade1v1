@@ -2,7 +2,7 @@
 // .github/workflows/keep-alive.yml cada ~10 minutos, y de paso despierta al
 // árbitro (el Render gratuito duerme sin tráfico).
 //
-// Mira cuatro cosas y, si algo anda mal, abre un issue en GitHub (al dueño del
+// Mira cinco cosas y, si algo anda mal, abre un issue en GitHub (al dueño del
 // repo le llega por mail). Cuando se normaliza, comenta y lo cierra solo. Un
 // problema que sigue abierto no vuelve a avisar: un issue por problema.
 //
@@ -11,11 +11,14 @@
 //                coincide con el contrato (`escrow: "blocked"`), o no lo pudo
 //                verificar en minuto y medio (`"unverified"`, que es normal
 //                solo justo después de arrancar). La ladder gratis sigue.
-//   3. usdc    — el proxy del USDC de Circle en Base mainnet apunta a otra
+//   3. aleph   — lo mismo para las mesas de plata de Aleph, que son otro
+//                contrato con su propio veredicto (`aleph.escrow` de `/health`).
+//                Que se cierren unas no cierra las otras: cada una, su issue.
+//   4. usdc    — el proxy del USDC de Circle en Base mainnet apunta a otra
 //                implementación que la de las pruebas contra el USDC real
 //                (packages/contracts/test/fork/, AUDIT.md A6): hay que volver a
 //                correrlas sobre un bloque nuevo.
-//   4. gas     — la wallet del árbitro tiene menos ETH que su propio umbral
+//   5. gas     — la wallet del árbitro tiene menos ETH que su propio umbral
 //                (`gas.low` de `/stats`, el monitor de gas del árbitro): sin gas
 //                no paga a los ganadores ni reembolsa. El monitor del árbitro
 //                avisa a un webhook solo si `GAS_ALERT_WEBHOOK_URL` está puesta;
@@ -24,7 +27,7 @@
 // Sin dependencias (Node 18+ y la CLI `gh`, que ya está en los runners de
 // GitHub). Uso local, sin tocar issues:
 //   node scripts/vigia.mjs --dry-run
-// Variables: ARBITER_URL, BASE_RPC_URL, VIGIA_SIMULAR=<arbitro|escrow|usdc|gas>
+// Variables: ARBITER_URL, BASE_RPC_URL, VIGIA_SIMULAR=<arbitro|escrow|aleph|usdc|gas>
 // (fuerza ese problema, para probar el aviso de punta a punta).
 
 /** El USDC de Circle en Base mainnet (`FiatTokenProxy`). */
@@ -43,6 +46,8 @@ export const ETIQUETA = "vigia";
 const TITULOS = {
   arbitro: "[vigía] El árbitro no responde",
   escrow: "[vigía] Las mesas de plata están cerradas: el árbitro no coincide con el contrato",
+  aleph:
+    "[vigía] Las mesas de plata de Aleph están cerradas: el árbitro no coincide con su contrato",
   usdc: "[vigía] El USDC de Base cambió de versión: hay que volver a correr las pruebas",
   gas: "[vigía] El árbitro se está quedando sin gas",
 };
@@ -62,6 +67,20 @@ const QUE_HACER = {
     "habitual es una variable que no coincide con el contrato después de un",
     "redeploy o de rotar la llave: `ESCROW_ADDRESS`, la llave del árbitro, la",
     "comisión o las mesas habilitadas.",
+  ],
+  aleph: [
+    "El árbitro no sienta a nadie en las mesas de plata de Aleph (responde `paid",
+    "tables disabled`). La mesa gratis de Aleph y las mesas 1v1 siguen andando, y",
+    "las salas que ya estaban en juego terminan.",
+    "",
+    "Qué hacer: el log del árbitro dice el motivo (buscar `aleph-escrow-check` o",
+    "`escrow NO coincide`). Lo habitual es una variable que no coincide con el",
+    "contrato: `ALEPH_ESCROW_ADDRESS`, la red de Aleph (`ALEPH_CHAIN_ID` y",
+    "`ALEPH_RPC_URL`), la llave del árbitro o la comisión.",
+    "",
+    "Si arriba dice que quedan salas de la red anterior, no hay nada que arreglar:",
+    "el árbitro cambió de red y las mesas abren solas cuando esas salas terminen",
+    "(unas 4 horas como mucho).",
   ],
   usdc: [
     "Circle actualizó el contrato del USDC en Base. El escrow sigue andando (un",
@@ -143,14 +162,63 @@ export function evaluarArbitro(lectura, url) {
   return { tipo: "arbitro", problema: null, detalle: `commit ${lectura.health.commit ?? "?"}` };
 }
 
-/** El escrow: sin el campo, el árbitro no tiene mesas de plata y no hay nada que
- *  mirar. "unverified" pide una segunda mirada (es normal recién arrancado). */
-export function evaluarEscrow(health) {
-  if (!health || !("escrow" in health))
-    return { tipo: "escrow", problema: null, detalle: "sin mesas de plata" };
-  if (health.escrow === "ok") return { tipo: "escrow", problema: null, detalle: "ok" };
-  if (health.escrow === "unverified") return { tipo: "escrow", problema: null, reintentar: true };
-  return { tipo: "escrow", problema: `/health dice escrow: ${JSON.stringify(health.escrow)}` };
+/** El veredicto del árbitro sobre UNO de sus contratos. Sin veredicto, el
+ *  árbitro no tiene esas mesas de plata y no hay nada que mirar. "unverified"
+ *  pide una segunda mirada (es normal recién arrancado). */
+function evaluarContrato(tipo, campo, estado) {
+  const { escrow, networkSwitch } = estado ?? {};
+  if (escrow === undefined) return { tipo, problema: null, detalle: "sin mesas de plata" };
+  if (escrow === "ok") return { tipo, problema: null, detalle: "ok" };
+  if (escrow === "unverified") return { tipo, problema: null, reintentar: true };
+  const porque = networkSwitch
+    ? ` (cambió de red: quedan ${networkSwitch.open} sala(s) de la red anterior sin cerrar)`
+    : "";
+  return { tipo, problema: `/health dice ${campo}: ${JSON.stringify(escrow)}${porque}` };
+}
+
+/** Las mesas de plata del 1v1 (`escrow` de `/health`). */
+export const evaluarEscrow = (health) => evaluarContrato("escrow", "escrow", health);
+
+/** Las mesas de plata de Aleph (`aleph.escrow` de `/health`): otro contrato. */
+export const evaluarAleph = (health) => evaluarContrato("aleph", "aleph.escrow", health?.aleph);
+
+/** Los dos contratos. Si alguno está sin verificar, espera UNA vez (90 s, lo que
+ *  tarda de sobra el primer chequeo del árbitro) y vuelve a leer: el que siga
+ *  igual es un problema. Sin `health` (el árbitro no respondió) no hay veredicto. */
+export async function mirarContratos({
+  health,
+  releer,
+  esperar = (ms) => new Promise((r) => setTimeout(r, ms)),
+}) {
+  const miradas = [
+    { tipo: "escrow", campo: "escrow", evaluar: evaluarEscrow },
+    { tipo: "aleph", campo: "aleph.escrow", evaluar: evaluarAleph },
+  ];
+  const sinDatos = (tipo) => ({
+    tipo,
+    problema: null,
+    sinDatos: true,
+    detalle: "el árbitro no respondió",
+  });
+  if (!health) return miradas.map((m) => sinDatos(m.tipo));
+  const primera = miradas.map((m) => m.evaluar(health));
+  const pendientes = primera.filter((r) => r.reintentar).map((r) => r.tipo);
+  if (pendientes.length === 0) return primera;
+  console.log(
+    `${pendientes.join(" y ")} sin verificar: miro de nuevo en 90 s (normal recién arrancado)`,
+  );
+  await esperar(90_000);
+  const segunda = (await releer()).health;
+  return miradas.map((m, i) => {
+    if (!primera[i].reintentar) return primera[i];
+    if (!segunda) return sinDatos(m.tipo);
+    const r = m.evaluar(segunda);
+    if (!r.reintentar) return r;
+    return {
+      tipo: m.tipo,
+      problema: `/health sigue diciendo ${m.campo}: "unverified" después de 90 s`,
+    };
+  });
 }
 
 /** El gas del árbitro, de su propio monitor (`/stats` → `gas`). Sin `/stats` o
@@ -263,30 +331,18 @@ async function main() {
   const simular = process.env.VIGIA_SIMULAR || "";
   if (simular && !TITULOS[simular]) throw new Error(`VIGIA_SIMULAR inválido: ${simular}`);
 
-  let lectura = await leerHealth({ url });
+  const lectura = await leerHealth({ url });
   const arbitro = evaluarArbitro(lectura, url);
-  let escrow = arbitro.problema
-    ? { tipo: "escrow", problema: null, sinDatos: true, detalle: "el árbitro no respondió" }
-    : evaluarEscrow(lectura.health);
-  if (escrow.reintentar) {
-    console.log("escrow sin verificar: miro de nuevo en 90 s (normal recién arrancado)");
-    await new Promise((r) => setTimeout(r, 90_000));
-    lectura = await leerHealth({ url });
-    escrow = lectura.health
-      ? evaluarEscrow(lectura.health)
-      : { tipo: "escrow", problema: null, sinDatos: true };
-    if (escrow.reintentar)
-      escrow = {
-        tipo: "escrow",
-        problema: '/health sigue diciendo escrow: "unverified" después de 90 s',
-      };
-  }
+  const contratos = await mirarContratos({
+    health: arbitro.problema ? undefined : lectura.health,
+    releer: () => leerHealth({ url }),
+  });
   const usdc = await evaluarUsdc({ rpcUrl });
   const gas = arbitro.problema
     ? { tipo: "gas", problema: null, sinDatos: true, detalle: "el árbitro no respondió" }
     : evaluarGas(await leerGas({ url }));
 
-  const resultados = [arbitro, escrow, usdc, gas].map((r) =>
+  const resultados = [arbitro, ...contratos, usdc, gas].map((r) =>
     r.tipo === simular
       ? { tipo: r.tipo, problema: `SIMULADO (VIGIA_SIMULAR=${simular}): es una prueba del aviso.` }
       : r,

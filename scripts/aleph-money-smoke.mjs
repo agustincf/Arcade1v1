@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // SMOKE de la mesa de plata de Aleph contra el árbitro PUBLICADO en Base
-// Sepolia: cuatro wallets efímeras del agent-sdk se sientan en la mesa de 2
-// USDC, esperan a que cierre el lobby (hasta ALEPH_LOBBY_MS, 10 min), reciben
-// gas y USDC de prueba de la wallet que fondea, depositan, juegan con una
-// política guionada que solo manda acciones legales y, al final, comprueban que
-// el contrato le pagó a cada asiento lo que da la tabla recalculada con la
-// comisión que se lee del propio contrato. Tarda 15-30 minutos: el lobby y el
-// fondeo tienen plazos reales.
+// Sepolia: cuatro wallets efímeras del agent-sdk reciben el USDC de prueba de la
+// mesa (el árbitro no sienta a quien no lo tiene), se sientan en la de 2 USDC,
+// esperan a que cierre el lobby (hasta ALEPH_LOBBY_MS, 10 min), reciben gas de la
+// wallet que fondea, depositan, juegan con una política guionada que solo manda
+// acciones legales y, al final, comprueban que el contrato le pagó a cada asiento
+// lo que da la tabla recalculada con la comisión que se lee del propio contrato.
+// Tarda 15-30 minutos: el lobby y el fondeo tienen plazos reales.
 //
 // Antes de gastar nada corre un CHEQUEO PREVIO de solo lectura: la red, el
 // escrow, el árbitro, el saldo de la wallet que fondea y el mint del USDC de
@@ -512,12 +512,12 @@ async function preflight(cfg, pub, arbiter) {
   return { ok: failures === 0, usdc: token, arbiter: arbiterOnchain };
 }
 
-/** Antes de mandar una sola transacción, el bloque `deposit` de la vista privada
- *  de CADA asiento se cruza con lo que eligió el smoke (el pin, la red, el stake
+/** Antes de mandar gas o depositar, el bloque `deposit` de la vista privada de
+ *  CADA asiento se cruza con lo que eligió el smoke (el pin, la red, el stake
  *  y sus 4 wallets) y con la cadena (el token que nombra el escrow), y el pase
  *  tiene que recuperar a `arbiter()` con el mismo digest que verifica el
- *  contrato. El SDK repite el pin y el stake al depositar, pero para entonces el
- *  fondeo ya gastó gas y USDC en las cuatro wallets. */
+ *  contrato. El SDK repite el pin y el stake al depositar, pero para entonces las
+ *  cuatro wallets ya tienen su gas, que no vuelve. */
 async function checkPasses(pub, cfg, pre, agents) {
   const ours = agents
     .map((a) => lower(a.address))
@@ -599,34 +599,21 @@ async function expectSuccess(pub, hash, label) {
   return receipt;
 }
 
-/** Gas y USDC de prueba para las 4 wallets. El saldo se vuelve a comprobar con
- *  el precio de gas de ESTE momento: el chequeo previo corrió antes del lobby,
- *  hasta 10 minutos atrás. El nonce se lleva a mano: el RPC público reparte entre
- *  nodos, y uno que va un bloque atrás devolvería un nonce ya usado justo después
- *  de un recibo. */
-async function fundWallets(pub, funder, cfg, pre, agents) {
-  const [gasPrice, balance] = await Promise.all([
-    retry("leer el precio de gas", () => pub.getGasPrice()),
-    retry("leer el saldo de la wallet que fondea", () => pub.getBalance({ address: cfg.funder })),
-  ]);
-  const b = gasBudget(gasPrice, cfg.gasOverride);
-  if (balance < b.total) {
-    fail(
-      `la wallet que fondea (${cfg.funder}) tiene ${eth(balance)} y hacen falta ${eth(b.total)}: ` +
-        `faltan ${eth(b.total - balance)} (${budgetLine(b, cfg.gasOverride)})`,
-    );
-  }
-  console.log(`\nFondeo desde ${cfg.funder}: ${budgetLine(b, cfg.gasOverride)}`);
-  let nonce = await retry("leer el nonce de la wallet que fondea", () =>
+/** El nonce de la wallet que fondea, para llevarlo a mano durante una tanda: el
+ *  RPC público reparte entre nodos, y uno que va un bloque atrás devolvería un
+ *  nonce ya usado justo después de un recibo. */
+const funderNonce = (pub, cfg) =>
+  retry("leer el nonce de la wallet que fondea", () =>
     pub.getTransactionCount({ address: cfg.funder, blockTag: "pending" }),
   );
+
+/** El USDC de prueba de la mesa, a las 4 wallets y ANTES de sentarse: el árbitro
+ *  mira el saldo en la cadena y no sienta a quien no lo tiene. Es lo único que
+ *  sale antes de cruzar los pases, y ese USDC no vale nada. */
+async function mintStakes(pub, funder, cfg, pre, agents) {
+  console.log(`\nUSDC de prueba desde ${cfg.funder}:`);
+  let nonce = await funderNonce(pub, cfg);
   for (const a of agents) {
-    const gasTx = await funder.sendTransaction({
-      to: a.address,
-      value: b.perWallet,
-      nonce: nonce++,
-    });
-    await expectSuccess(pub, gasTx, `el envío de gas a ${a.address}`);
     const { request } = await retry("simular el mint", () =>
       pub.simulateContract({
         address: pre.usdc,
@@ -638,9 +625,35 @@ async function fundWallets(pub, funder, cfg, pre, agents) {
     );
     const mintTx = await funder.writeContract({ ...request, nonce: nonce++ });
     await expectSuccess(pub, mintTx, `el mint a ${a.address}`);
-    console.log(
-      `  ✔ ${a.address}: ${eth(b.perWallet)} (${gasTx}) y ${usdc(STAKE_UNITS)} (${mintTx})`,
+    console.log(`  ✔ ${a.address}: ${usdc(STAKE_UNITS)} (${mintTx})`);
+  }
+}
+
+/** Gas para las 4 wallets. El saldo se vuelve a comprobar con el precio de gas de
+ *  ESTE momento: el chequeo previo corrió antes del lobby, hasta 10 minutos
+ *  atrás. */
+async function sendGas(pub, funder, cfg, agents) {
+  const [gasPrice, balance] = await Promise.all([
+    retry("leer el precio de gas", () => pub.getGasPrice()),
+    retry("leer el saldo de la wallet que fondea", () => pub.getBalance({ address: cfg.funder })),
+  ]);
+  const b = gasBudget(gasPrice, cfg.gasOverride);
+  if (balance < b.total) {
+    fail(
+      `la wallet que fondea (${cfg.funder}) tiene ${eth(balance)} y hacen falta ${eth(b.total)}: ` +
+        `faltan ${eth(b.total - balance)} (${budgetLine(b, cfg.gasOverride)})`,
     );
+  }
+  console.log(`\nGas desde ${cfg.funder}: ${budgetLine(b, cfg.gasOverride)}`);
+  let nonce = await funderNonce(pub, cfg);
+  for (const a of agents) {
+    const gasTx = await funder.sendTransaction({
+      to: a.address,
+      value: b.perWallet,
+      nonce: nonce++,
+    });
+    await expectSuccess(pub, gasTx, `el envío de gas a ${a.address}`);
+    console.log(`  ✔ ${a.address}: ${eth(b.perWallet)} (${gasTx})`);
   }
 }
 
@@ -782,8 +795,8 @@ async function verifyPayouts(pub, cfg, pre, v, seats, blockNumber) {
   return ok;
 }
 
-/** La corrida que gasta: sentarse, esperar el lobby, cruzar los pases, fondear,
- *  depositar, jugar, esperar la liquidación y comprobar los saldos. */
+/** La corrida que gasta: el USDC de prueba, sentarse, esperar el lobby, cruzar los
+ *  pases, el gas, depositar, jugar, esperar la liquidación y comprobar los saldos. */
 async function run(cfg, pub, arbiter, pre) {
   const funder = createWalletClient({
     account: cfg.funderAccount,
@@ -803,9 +816,9 @@ async function run(cfg, pub, arbiter, pre) {
   console.log("\nWallets efímeras (sus claves no salen de este proceso):");
   for (const a of agents) console.log(`  ${a.address}`);
 
-  // 1) Sentarse. La sala tiene que quedar SOLO con estas 4 wallets: un asiento
-  //    ajeno no deposita por el smoke (la sala se disolvería en el fondeo) y su
-  //    saldo de USDC no se puede predecir.
+  // 1) El USDC de prueba y sentarse. La sala tiene que quedar SOLO con estas 4
+  //    wallets: un asiento ajeno no deposita por el smoke (la sala se disolvería
+  //    en el fondeo) y su saldo de USDC no se puede predecir.
   const { lobbies } = await retry("leer los lobbies", () => arbiter.alephLobbiesInfo());
   const busy = lobbies.find((l) => l.stake === STAKE_USDC && l.status === "lobby" && l.seats > 0);
   if (busy) {
@@ -815,6 +828,7 @@ async function run(cfg, pub, arbiter, pre) {
         `volvé a correr el smoke.`,
     );
   }
+  await mintStakes(pub, funder, cfg, pre, agents);
   console.log(`\nSentando las ${SEATS} wallets en la mesa de ${STAKE_USDC} USDC…`);
   const joined = [];
   for (const a of agents) {
@@ -844,11 +858,11 @@ async function run(cfg, pub, arbiter, pre) {
   }
   console.log(`  fondeo: vence a las ${clock(v.fundingDeadline)}`);
 
-  // 3) Nada sale a la cadena sin cruzar antes los pases.
+  // 3) Ni gas ni depósitos sin cruzar antes los pases.
   const pass = await checkPasses(pub, cfg, pre, agents);
 
-  // 4) Gas y USDC de prueba para las 4.
-  await fundWallets(pub, funder, cfg, pre, agents);
+  // 4) Gas para las 4.
+  await sendGas(pub, funder, cfg, agents);
 
   // 5) Depositar, en fila. A la vez, los cuatro leerían la sala sin abrir y
   //    podrían salir varios `open`: los que llegan tarde revierten on-chain,

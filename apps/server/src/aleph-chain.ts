@@ -15,6 +15,7 @@ import {
   ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
+  erc20Abi,
   http,
   type Hex,
 } from "viem";
@@ -81,6 +82,9 @@ export interface AlephChain {
   readRoom(roomId: Hex): Promise<AlephOnchainRoom>;
   feeBps(): Promise<number>;
   usdcAddress(): Promise<Hex>;
+  /** El saldo de USDC de una wallet (micro-USDC) en la red de Aleph. Opcional
+   *  para las cadenas falsas de los tests: sin ella, el árbitro no lo mira. */
+  usdcBalance?(player: Hex): Promise<bigint>;
   /** Cancela (reembolsa a los que depositaron). Devuelve el hash. */
   cancelRoom(roomId: Hex): Promise<Hex>;
   /** Presenta la tabla firmada, con su vencimiento (segundos). Devuelve el hash. */
@@ -166,6 +170,15 @@ function realAlephChain(): AlephChain {
       return sendAlephWrite(pub, wallet, functionName, args);
     });
 
+  const usdcAddress = async (): Promise<Hex> => {
+    usdc ??= (await alephReadClient().readContract({
+      address: ESCROW,
+      abi: escrowAlephAbi,
+      functionName: "usdc",
+    })) as Hex;
+    return usdc;
+  };
+
   return {
     async readRoom(roomId) {
       const p = alephReadClient();
@@ -198,13 +211,14 @@ function realAlephChain(): AlephChain {
         }),
       );
     },
-    async usdcAddress() {
-      usdc ??= (await alephReadClient().readContract({
-        address: ESCROW,
-        abi: escrowAlephAbi,
-        functionName: "usdc",
-      })) as Hex;
-      return usdc;
+    usdcAddress,
+    async usdcBalance(player) {
+      return await alephReadClient().readContract({
+        address: await usdcAddress(),
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [player],
+      });
     },
     cancelRoom: (roomId) => write("cancelRoom", [roomId]),
     settle: (roomId, seats, amounts, deadline, signature) =>

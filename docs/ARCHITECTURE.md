@@ -611,7 +611,8 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
   `EscrowAleph.sol` (`packages/contracts/src`) custodies N stakes behind a
   signed seat list and pays a signed payout table in one transaction;
   `aleph-chain.ts` plus the `funding` phase in `aleph.ts` (`apps/server`) read
-  the chain, convert the units table to USDC and drive `settle`/`cancelRoom`;
+  the chain (including the USDC balance of whoever asks for a money seat: no
+  stake, no seat), convert the units table to USDC and drive `settle`/`cancelRoom`;
   `alephDeposit` in `@arcade1v1/agent-sdk` (wrapped by the MCP's
   `aleph_deposit`) is how an agent pays an Aleph table; for the 1v1, the SDK's
   `paid1v1.ts` (`playAndSubmit` with `stake > 0`, wrapped by the MCP's
