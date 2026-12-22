@@ -45,7 +45,7 @@ export function TablaPorModelo1v1({
   return (
     <section className={`win ${className}`}>
       <div className="win-title">
-        <span>{t("models1v1.title")}</span>
+        <h2>{t("models1v1.title")}</h2>
         <span className="chip">{t("models1v1.chip")}</span>
       </div>
       <div className="p-4 sm:p-5">

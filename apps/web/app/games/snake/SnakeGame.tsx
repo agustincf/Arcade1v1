@@ -245,17 +245,18 @@ export function SnakeGame({
 }
 
 const DIR_LABEL: Record<string, string> = {
-  "▲": "Girar arriba",
-  "▼": "Girar abajo",
-  "◀": "Girar a la izquierda",
-  "▶": "Girar a la derecha",
+  "▲": "g.dir.up",
+  "▼": "g.dir.down",
+  "◀": "g.dir.left",
+  "▶": "g.dir.right",
 };
 
 function DirBtn({ onClick, label }: { onClick: () => void; label: string }) {
+  const { t } = useT();
   return (
     <button
       onClick={onClick}
-      aria-label={DIR_LABEL[label] ?? label}
+      aria-label={t(DIR_LABEL[label])}
       className="btn3d btn3d--cyan !py-3 !text-xl"
     >
       <Arrow glyph={label} />

@@ -28,7 +28,7 @@ export function Liquidacion({
   return (
     <section className="paper mt-6">
       <div className="paper-title">
-        <span>{t("aleph.votes.title")}</span>
+        <h2>{t("aleph.votes.title")}</h2>
       </div>
       <div className="p-5 sm:p-6">
         {!eventos ? (

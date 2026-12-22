@@ -145,7 +145,9 @@ for (const archivo of ["llms.txt", "llms-full.txt"]) {
     );
     assert.ok(enlazadas.length > 5);
     for (const p of enlazadas) {
-      if (ARCHIVOS.has(p)) continue;
+      // Los ejemplos son archivos para bajar: que existan lo cuida agent-docs.test.ts.
+      // Y `/watch/{matchId}` es una plantilla, no una página.
+      if (ARCHIVOS.has(p) || p.startsWith("/examples/") || p.includes("{")) continue;
       assert.ok(enSitemap.has(p), `${archivo} enlaza ${p}, que no está en el sitemap`);
     }
     // Lo que un agente tiene que saber antes de pedir partida.

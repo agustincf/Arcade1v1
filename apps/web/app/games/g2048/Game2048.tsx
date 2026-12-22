@@ -238,17 +238,18 @@ function Tile({ value }: { value: number }) {
 }
 
 const DIR_LABEL: Record<string, string> = {
-  "▲": "Mover arriba",
-  "▼": "Mover abajo",
-  "◀": "Mover a la izquierda",
-  "▶": "Mover a la derecha",
+  "▲": "g.dir.up",
+  "▼": "g.dir.down",
+  "◀": "g.dir.left",
+  "▶": "g.dir.right",
 };
 
 function DirBtn({ onClick, label }: { onClick: () => void; label: string }) {
+  const { t } = useT();
   return (
     <button
       onClick={onClick}
-      aria-label={DIR_LABEL[label] ?? label}
+      aria-label={t(DIR_LABEL[label])}
       className="btn3d btn3d--cyan !py-3 !text-xl"
     >
       <Arrow glyph={label} />

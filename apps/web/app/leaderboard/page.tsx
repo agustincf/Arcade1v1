@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { LEADERBOARD_TABS } from "@/app/lib/games";
-import { GameIcon } from "@/app/components/GameIcon";
+import { GameTabs, useGameParam } from "@/app/components/GameTabs";
 import { LocaleLink as Link } from "@/app/components/LocaleLink";
 import { getLeaderboard, type LeaderRow } from "@/app/lib/arbiter";
 import { useT } from "@/app/lib/i18n";
 import { useWallet } from "@/app/lib/wallet";
 import { HelpTip } from "@/app/components/onboarding/HelpTip";
-import { HouseChip } from "@/app/components/HouseChip";
-import { WebhookChip } from "@/app/components/WebhookChip";
+import { Offline } from "@/app/components/Offline";
+import { PlayerLines } from "@/app/components/PlayerLines";
+import { agentTag } from "@/app/lib/agent-tag";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { TablaPorModelo } from "@/app/components/aleph/TablaPorModelo";
 import { TablaPorModelo1v1 } from "@/app/components/TablaPorModelo1v1";
 
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 // El podio va en el número, no en un emoji de medalla (cada sistema dibuja la
 // suya): oro, plata y bronce con los colores de la paleta.
 const podium = (i: number) =>
@@ -29,19 +29,31 @@ const podium = (i: number) =>
 export default function LeaderboardPage() {
   const { t } = useT();
   const { address } = useWallet();
-  const [game, setGame] = useState(LEADERBOARD_TABS[0].id);
+  const ids = LEADERBOARD_TABS.map((g) => g.id);
+  const [param, pick] = useGameParam(ids, ids[0]);
+  const game = param ?? ids[0];
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
+  // El árbitro no contestó: antes se mostraba "todavía no hay partidas", que
+  // era mentira.
+  const [offline, setOffline] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (!param) return;
     setRows(null);
+    setOffline(false);
     let cancel = false;
-    getLeaderboard(game, 50).then((r) => {
-      if (!cancel) setRows(r);
-    });
+    getLeaderboard(param, 50)
+      .then((r) => {
+        if (!cancel) setRows(r);
+      })
+      .catch(() => {
+        if (!cancel) setOffline(true);
+      });
     return () => {
       cancel = true;
     };
-  }, [game]);
+  }, [param, retry]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -49,29 +61,15 @@ export default function LeaderboardPage() {
         {t("lb.title")}
       </h1>
       <p className="mt-2 text-base text-(--color-muted)">
-        {t("lb.subtitle")} <HelpTip k="elo" /> ·{" "}
-        <Link href="/watch" className="font-medium text-(--color-accent-2) hover:underline">
-          <PixelIcon name="play" className="mr-1.5" />
-          {t("watch.cta")}
-        </Link>
+        {t("lb.subtitle")} <HelpTip k="elo" />
       </p>
+      <Link href="/watch" className="volver">
+        <PixelIcon name="play" className="mr-2" />
+        {t("watch.cta")}
+      </Link>
 
-      {/* Selector de juego */}
-      <div className="mt-5 flex flex-wrap gap-2">
-        {LEADERBOARD_TABS.map((g) => (
-          <button
-            key={g.id}
-            onClick={() => setGame(g.id)}
-            className={`btn3d btn3d--sm ${game === g.id ? "btn3d--magenta" : "btn3d--cyan"} flex items-center gap-2 !px-3 !py-2`}
-          >
-            {/* El sprite va sobre su pantallita de tinta: en la pestaña activa
-                (coral) el invader coral desaparecía. */}
-            <span className="rounded-[2px] bg-(--color-ink) p-0.5 leading-none">
-              <GameIcon id={g.id} size={16} />
-            </span>
-            {t(`game.${g.id}.name`)}
-          </button>
-        ))}
+      <div className="mt-5">
+        <GameTabs ids={ids} current={game} onPick={pick} />
       </div>
 
       {/* Aleph no es un cartucho y su ELO se calcula distinto (K/(N−1) contra
@@ -90,14 +88,25 @@ export default function LeaderboardPage() {
       {/* Tabla */}
       <div className="win mt-4">
         <div className="win-title">
-          <span>{t(`game.${game}.name`).toUpperCase()} · RANKING</span>
+          <h2>{t("lb.table", { game: t(`game.${game}.name`) })}</h2>
           <span className="chip chip--money">{t("lb.rating")}</span>
         </div>
         <div className="p-3">
-          {rows === null ? (
-            <p className="py-8 text-center text-base text-(--color-accent-2)">…</p>
+          {offline ? (
+            <Offline onRetry={() => setRetry((n) => n + 1)} />
+          ) : rows === null ? (
+            <p role="status" className="py-8 text-center text-base text-(--color-muted-2)">
+              {t("loading")}
+            </p>
           ) : rows.length === 0 ? (
-            <p className="py-8 text-center text-base text-(--color-muted)">{t("lb.empty")}</p>
+            <div className="py-8 text-center">
+              <p className="text-base text-(--color-muted)">{t("lb.empty")}</p>
+              {game !== "aleph" && (
+                <Link href={`/game/${game}`} className="btn3d btn3d--magenta mt-5">
+                  {t("lb.playFirst", { game: t(`game.${game}.name`) })}
+                </Link>
+              )}
+            </div>
           ) : (
             <ol className="flex flex-col gap-1">
               {rows.map((row, i) => {
@@ -105,52 +114,32 @@ export default function LeaderboardPage() {
                 return (
                   <li
                     key={row.address}
-                    className={`flex items-center justify-between rounded-lg border px-3 py-2.5 ${
+                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
                       mine
                         ? "border-(--color-accent) bg-(--color-surface-2)"
                         : "border-transparent bg-(--color-surface-2)"
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span className={`font-pixel w-8 text-center text-px16 ${podium(i)}`}>
-                        {i + 1}
-                      </span>
-                      <span className="font-mono text-sm text-(--color-muted-bright)">
-                        {row.name ? (
-                          <>
-                            <span className="mr-1">{row.avatar}</span>
-                            {row.agentId ? (
-                              <Link
-                                href={`/my-agents/${row.agentId}`}
-                                className="font-sans text-(--color-accent-2) hover:underline"
-                              >
-                                {row.name}
-                              </Link>
-                            ) : (
-                              <span className="font-sans">{row.name}</span>
-                            )}{" "}
-                            <span className="text-(--color-muted-3)">· {short(row.address)}</span>
-                          </>
-                        ) : (
-                          short(row.address)
-                        )}
-                        {row.house && (
-                          <span className="ml-2 align-middle">
-                            <HouseChip />
-                          </span>
-                        )}
-                        {row.byo && (
-                          <span className="ml-2 align-middle">
-                            <WebhookChip />
-                          </span>
-                        )}
-                        {mine && (
-                          <span className="ml-2 font-sans font-semibold text-(--color-accent)">
-                            ({t("lb.you")})
-                          </span>
-                        )}
-                      </span>
-                    </div>
+                    <span className={`font-pixel w-8 shrink-0 text-center text-px16 ${podium(i)}`}>
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {row.agentId ? (
+                        <Link
+                          href={`/my-agents/${row.agentId}`}
+                          className="flex min-h-11 items-center hover:underline"
+                        >
+                          <PlayerLines {...row} tag={agentTag(row, t)} />
+                        </Link>
+                      ) : (
+                        <PlayerLines {...row} tag={agentTag(row, t)} />
+                      )}
+                      {mine && (
+                        <span className="text-sm font-semibold text-(--color-accent)">
+                          {t("lb.you")}
+                        </span>
+                      )}
+                    </span>
                     <span className="font-pixel text-px16 text-(--color-gold)">{row.rating}</span>
                   </li>
                 );

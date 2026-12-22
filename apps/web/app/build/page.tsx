@@ -6,7 +6,7 @@
 // desplegarlo firmando con la wallet. Corre TODO con el motor real (via
 // @arcade1v1/strategies), así lo que se ve acá es lo que jugará el agente.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LocaleLink as Link, useLocalePath } from "@/app/components/LocaleLink";
 import { useRouter } from "next/navigation";
 import { useSignMessage } from "wagmi";
@@ -26,6 +26,7 @@ import { CHAIN } from "@/app/lib/wagmi";
 import { GAMES } from "@/app/lib/games";
 import { GameIcon } from "@/app/components/GameIcon";
 import { ReplayPlayer } from "@/app/components/replay/ReplayPlayer";
+import { AgentStart } from "@/app/components/AgentStart";
 import { HostedPausedNotice } from "@/app/components/HostedPausedNotice";
 import { createAgent, listAgents, warmUpArbiter } from "@/app/lib/arbiter";
 import {
@@ -53,6 +54,14 @@ export default function BuildPage() {
   const ensureChain = useEnsureChain();
 
   const [step, setStep] = useState(1);
+  // Al cambiar de paso el foco va al título del paso nuevo: el botón que se
+  // tocó puede desaparecer, y sin esto quien usa teclado o lector de pantalla
+  // quedaba en la nada.
+  const stepTitle = useRef<HTMLHeadingElement>(null);
+  function goTo(n: number) {
+    setStep(n);
+    requestAnimationFrame(() => stepTitle.current?.focus());
+  }
   const [game, setGame] = useState<string | null>(null);
   const [strategyId, setStrategyId] = useState<string | null>(null);
   const [params, setParams] = useState<Record<string, unknown>>({});
@@ -204,23 +213,37 @@ export default function BuildPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/" className="text-sm font-medium text-(--color-accent-2) hover:underline">
+      <Link href="/" className="volver">
         {t("back")}
       </Link>
+      <h1 className="font-pixel mt-2 text-px16 leading-relaxed text-(--color-text-strong) sm:text-px24">
+        {t("build.h1")}
+      </h1>
+      <p className="mt-3 mb-6 text-lg leading-relaxed text-pretty text-(--color-muted)">
+        {t("build.lead")}
+      </p>
 
-      <HostedPausedNotice className="mt-3" />
+      {/* Primero el camino corto: un agente que ya existe entra ahora, sin
+          wallet ni pasos. El armador sin código queda abajo. */}
+      <AgentStart />
 
-      <div className="win mt-3">
+      <HostedPausedNotice className="mt-8" />
+
+      <section className="win mt-8" aria-labelledby="armador">
         <div className="win-title">
-          <span>{t("build.title")}</span>
+          <h2 id="armador">{t("build.title")}</h2>
           <span className="chip chip--live">
             {t("build.step", { n: step, total: TOTAL_STEPS })}
           </span>
         </div>
         <div className="p-5">
-          <h1 className="font-pixel text-px16 leading-relaxed text-(--color-accent-2)">
+          <h3
+            ref={stepTitle}
+            tabIndex={-1}
+            className="font-pixel text-px16 leading-relaxed text-(--color-accent-2) outline-none"
+          >
             {t(`build.s${step}.title`)}
-          </h1>
+          </h3>
           <p className="mt-2 text-base leading-relaxed text-(--color-muted)">
             {t(`build.s${step}.body`)}
           </p>
@@ -232,6 +255,7 @@ export default function BuildPage() {
                 <button
                   key={g.id}
                   onClick={() => pickGame(g.id)}
+                  aria-pressed={game === g.id}
                   className={`win flex flex-col items-center gap-2 p-4 transition hover:-translate-y-0.5 ${
                     game === g.id ? "!border-(--color-accent)" : ""
                   }`}
@@ -262,6 +286,7 @@ export default function BuildPage() {
                           setParams(defaultParams(s));
                           setSandbox(null);
                         }}
+                        aria-pressed={strategyId === s.id}
                         className={`win p-3 text-left transition hover:-translate-y-0.5 ${
                           strategyId === s.id ? "!border-(--color-accent)" : ""
                         }`}
@@ -304,7 +329,7 @@ export default function BuildPage() {
                   ),
                 )}
               </div>
-              <div className="win mt-4 flex items-center justify-between p-4">
+              <div role="status" className="win mt-4 flex items-center justify-between gap-4 p-4">
                 <span className="text-sm text-(--color-muted-2)">{t("build.estimate")}</span>
                 <span className="font-pixel text-px16 text-(--color-gold)">{estimate ?? "…"}</span>
               </div>
@@ -321,15 +346,23 @@ export default function BuildPage() {
                   onChange={(e) => setName(e.target.value)}
                   maxLength={24}
                   placeholder={t("build.namePh")}
-                  className="mt-2 w-full rounded-md border-2 border-(--color-border) bg-(--color-ink) px-3 py-2 text-base text-(--color-text) outline-none focus:border-(--color-accent)"
+                  className="mt-2 w-full rounded-md border-2 border-(--color-border) bg-(--color-ink) px-3 py-2 text-base text-(--color-text) focus:border-(--color-accent)"
                 />
               </label>
-              <p className="mt-4 text-sm font-medium text-(--color-muted-2)">{t("build.avatar")}</p>
-              <div className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10">
+              <p id="avatares" className="mt-4 text-sm font-medium text-(--color-muted-2)">
+                {t("build.avatar")}
+              </p>
+              <div
+                role="group"
+                aria-labelledby="avatares"
+                className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10"
+              >
                 {AGENT_AVATARS.map((a) => (
                   <button
                     key={a}
                     onClick={() => setAvatar(a)}
+                    aria-pressed={avatar === a}
+                    aria-label={`${t("build.avatar")} ${a}`}
                     className={`win p-2 text-2xl transition hover:-translate-y-0.5 ${
                       avatar === a ? "!border-(--color-accent)" : ""
                     }`}
@@ -358,11 +391,7 @@ export default function BuildPage() {
               ) : (
                 <>
                   <div className="flex justify-center">
-                    <ReplayPlayer
-                      game={game}
-                      replay={sandbox.replay}
-                      label={`${avatar} ${name.trim() || t("build.yourAgent")}`}
-                    />
+                    <ReplayPlayer game={game} replay={sandbox.replay} />
                   </div>
                   <button onClick={runSandbox} className="btn3d btn3d--cyan mt-4 w-full">
                     <PixelIcon name="rewind" className="mr-2" />
@@ -420,7 +449,7 @@ export default function BuildPage() {
                   <p className="text-sm leading-relaxed text-(--color-lose)">
                     {t("build.limit", { n: mineCount })}
                   </p>
-                  <Link href="/my-agents" className="btn3d btn3d--cyan mt-3 inline-block">
+                  <Link href="/my-agents" className="btn3d btn3d--cyan mt-3">
                     {t("build.limitCta")}
                   </Link>
                 </div>
@@ -440,7 +469,7 @@ export default function BuildPage() {
                 </p>
               )}
               {fail && (
-                <p className="mt-3 text-center text-sm text-(--color-lose)">
+                <p role="alert" className="mt-3 text-center text-sm text-(--color-lose)">
                   {fail.kind === "sign-cancelled"
                     ? t("err.signCancelled")
                     : fail.kind === "wrong-network"
@@ -460,15 +489,16 @@ export default function BuildPage() {
           {/* Navegación */}
           <div className="mt-6 flex gap-3">
             {step > 1 && (
-              <button onClick={() => setStep(step - 1)} className="btn3d btn3d--cyan flex-1">
+              <button onClick={() => goTo(step - 1)} className="btn3d btn3d--cyan flex-1">
                 {t("build.prev")}
               </button>
             )}
             {step < TOTAL_STEPS && (
               <button
-                onClick={() => setStep(step + 1)}
+                onClick={() => goTo(step + 1)}
                 disabled={!canNext}
-                className="btn3d btn3d--magenta flex-1 disabled:opacity-50"
+                // Mientras no probó, lo principal del paso 4 es "Probar".
+                className={`btn3d flex-1 disabled:opacity-50 ${step === 4 && !sandbox ? "btn3d--cyan" : "btn3d--magenta"}`}
               >
                 {t("build.next")}
                 <PixelIcon name="play" className="ml-2" />
@@ -476,7 +506,7 @@ export default function BuildPage() {
             )}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -495,11 +525,11 @@ function SliderControl({
 }) {
   const { t } = useT();
   return (
-    <div className="mt-3">
-      <div className="flex justify-between text-sm">
+    <label className="mt-3 block">
+      <span className="flex justify-between text-sm">
         <span className="text-(--color-muted-2)">{t(spec.labelKey)}</span>
         <span className="font-pixel text-px8 text-(--color-gold)">{value}</span>
-      </div>
+      </span>
       <input
         type="range"
         min={spec.min}
@@ -507,9 +537,9 @@ function SliderControl({
         step={spec.step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 w-full accent-(--color-accent)"
+        className="h-11 w-full accent-(--color-accent)"
       />
-    </div>
+    </label>
   );
 }
 
@@ -570,6 +600,7 @@ function PriorityControl({
             <button
               onClick={() => move(i, -1)}
               disabled={i === 0}
+              aria-label={t("build.up", { x: t(`strat.opt.${opt}`) })}
               className="btn3d btn3d--sm btn3d--cyan disabled:opacity-40"
             >
               ▲
@@ -577,6 +608,7 @@ function PriorityControl({
             <button
               onClick={() => move(i, 1)}
               disabled={i === value.length - 1}
+              aria-label={t("build.down", { x: t(`strat.opt.${opt}`) })}
               className="btn3d btn3d--sm btn3d--cyan disabled:opacity-40"
             >
               ▼

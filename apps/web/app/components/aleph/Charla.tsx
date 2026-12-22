@@ -32,7 +32,7 @@ export function Charla({
   return (
     <section className="win mt-6">
       <div className="win-title win-title--cyan">
-        <span>{t("aleph.chat.title")}</span>
+        <h2>{t("aleph.chat.title")}</h2>
       </div>
       <div className="charla p-4 font-mono">
         {/* Por qué hay tan pocas líneas. Va acá y no como chip en la barra: la

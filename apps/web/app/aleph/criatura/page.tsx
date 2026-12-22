@@ -33,7 +33,7 @@ export default function ProbadorDeCriaturas() {
     <div className="mx-auto max-w-2xl">
       <section className="win mt-3">
         <div className="win-title win-title--cyan">
-          <span>{t("aleph.probe.title")}</span>
+          <h1>{t("aleph.probe.title")}</h1>
         </div>
         <div className="p-5">
           <p className="text-sm leading-relaxed text-(--color-muted)">{t("aleph.probe.intro")}</p>
@@ -46,7 +46,7 @@ export default function ProbadorDeCriaturas() {
             onChange={(e) => setAddress(e.target.value)}
             spellCheck={false}
             placeholder="0x…"
-            className="mt-1 w-full rounded-lg border border-(--color-border) bg-(--color-ink) px-3 py-2 font-mono text-sm text-(--color-muted-bright)"
+            className="mt-1 min-h-11 w-full rounded-lg border border-(--color-border) bg-(--color-ink) px-3 py-2 font-mono text-sm text-(--color-muted-bright)"
           />
           {address !== "" && !valida && (
             <p className="mt-2 text-sm text-(--color-lose)">{t("aleph.probe.bad")}</p>

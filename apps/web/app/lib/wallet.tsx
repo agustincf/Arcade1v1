@@ -6,13 +6,16 @@
 import { useAccount, useSwitchChain } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { CHAIN } from "@/app/lib/wagmi";
+import { useHydrated } from "@/app/lib/hydrated";
 
 export function useWallet() {
   const { address, isConnected } = useAccount();
+  // Al recargar con la wallet conectada, el servidor no lo sabe todavía.
+  const hydrated = useHydrated();
   const { openConnectModal } = useConnectModal();
   return {
-    address: address ?? null,
-    connected: isConnected,
+    address: (hydrated && address) || null,
+    connected: hydrated && isConnected,
     connect: () => openConnectModal?.(),
   };
 }
