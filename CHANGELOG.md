@@ -21,6 +21,14 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   0.8.24). Con esto, `deploy-base-mainnet.sh` ya puede desplegar, y el ensayo
   sobre la copia de Base compara el contrato desplegado contra esta build.
 
+### Seguridad
+
+- **`ws` al día en todas sus copias** (GHSA-37g9-w4hg-h9qr: un servidor
+  malicioso podía agotar la memoria de quien se conecta). La trae `viem`, que
+  usan el árbitro y el SDK, y también las librerías de wallets de la web:
+  quedan en 8.23.4 y 7.5.16. Sin cambios visibles (detalle en
+  `docs/DEVELOPMENT.md`).
+
 ## [3.23.0] — 2026-12-11
 
 **Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener
