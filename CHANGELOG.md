@@ -71,6 +71,18 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
 
 ### Mainnet
 
+- **El deploy a mainnet se firma con MetaMask, no con una Ledger.**
+  `deploy-base-mainnet.sh` usa la wallet del navegador de Foundry
+  (`forge script --browser --slow`): forge abre una página local, se conecta
+  MetaMask y cada una de las 6 transacciones se firma en MetaMask, de a una. La
+  clave nunca sale de MetaMask. La cuenta tiene que ser nueva y sin "smart
+  account" (el chequeo ya rechazaba una cuenta con código). Nuevo
+  `prueba-metamask-sepolia.sh <cuenta>`: las mismas 6 transacciones en Base
+  Sepolia, sin plata real, para probar la firma antes del día del deploy
+  (`script/PruebaMetaMask.s.sol`; pide saldo según el gas del momento, unos
+  0,0003 ETH de prueba). `NO_ABRIR_NAVEGADOR=1` deja la página sin
+  abrir, para abrirla en el navegador que tenga MetaMask.
+
 - **La build de `Escrow1v1` para mainnet quedó aprobada**
   (`packages/contracts/build-aprobada.json`). Decisión del dueño: salir a
   mainnet sin auditoría externa por ahora, con el tope de plata en juego

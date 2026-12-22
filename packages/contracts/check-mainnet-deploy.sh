@@ -15,7 +15,8 @@
 #      agentes del SDK con `paid1v1` en la red 8453 depositan, juegan, cobran,
 #      empatan, y un ganador bloqueado por el USDC de Circle cobra después
 #      (apps/server/src/sdk-1v1-onchain-e2e.ts).
-# Lo único que no se ensaya es la Ledger: acá firma una clave de prueba.
+# Lo único que no se ensaya es MetaMask: acá firma una clave de prueba (la firma
+# con MetaMask se ensaya en Base Sepolia con prueba-metamask-sepolia.sh).
 #
 # Requiere Foundry y `npm ci`. Uso: bash packages/contracts/check-mainnet-deploy.sh
 # (BASE_RPC_URL cambia el nodo de Base del que se copia; por defecto, el público).
@@ -90,7 +91,7 @@ OUT=$(SAFE_ADDRESS="$SAFE_OWNER" forge script script/DeployMainnet.s.sol:DeployM
 expect "$OUT" "SAFE_ADDRESS no es un contrato"
 echo "✓ con una cuenta común como Safe: se niega"
 
-echo "--- 2) Deploy en la copia de Base (firma una clave de prueba, no la Ledger) ---"
+echo "--- 2) Deploy en la copia de Base (firma una clave de prueba, no MetaMask) ---"
 forge script script/DeployMainnet.s.sol:DeployMainnet --rpc-url "$RPC" \
   --private-key "$DEPLOYER_KEY" --sender "$DEPLOYER" --broadcast >"$TMP/deploy.log" 2>&1 ||
   fail "el deploy falló" "$(cat "$TMP/deploy.log")"

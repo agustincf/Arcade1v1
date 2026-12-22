@@ -22,7 +22,7 @@ mainnet**. It is the only contract in scope.
 | Token        | Circle USDC on Base, `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` (`FiatTokenProxy` → `FiatTokenV2_2`: 6 decimals, blacklist, pause, upgradeable) |
 | Tables       | 1, 2, 5 and 10 USDC per player                                                                                                                    |
 | Fee          | 1500 bps (15% of the pot), hard cap 2000 (`MAX_FEE_BPS`)                                                                                          |
-| Owner        | a Safe multisig, via `Ownable2Step` (deployed by a Ledger, then handed over)                                                                      |
+| Owner        | a Safe multisig, via `Ownable2Step` (deployed by a MetaMask account, then handed over)                                                            |
 
 **Out of scope:** `EscrowAleph.sol` (the multi-agent money tables stay on
 testnet; it will be audited separately if they ever go to mainnet),
@@ -279,9 +279,9 @@ a Base fork by `check-mainnet-deploy.sh`):
 1. Pre-flight, before anything is signed: the compiled creation code must hash
    to the audited build pinned in `build-aprobada.json` (source, libraries,
    compiler and settings); clean tree, commit on `main`; chain 8453 and Circle
-   USDC; the Safe answers `getThreshold`/`getOwners`; the Ledger and the
+   USDC; the Safe answers `getThreshold`/`getOwners`; the deploy account and the
    arbiter are plain accounts (no code, no EIP-7702 delegation); enough ETH.
-2. `script/DeployMainnet.s.sol`, signed by a Ledger: chain, USDC, fee (1500)
+2. `script/DeployMainnet.s.sol`, signed in MetaMask (`forge --browser`): chain, USDC, fee (1500)
    and tables (1, 2, 5, 10 USDC) are constants of the script; it enables the
    tables, then `transferOwnership(safe)`; the source is verified on Basescan.
    The Safe then calls `acceptOwnership()`.

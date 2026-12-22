@@ -36,7 +36,7 @@ se reembolsa (la plata no se pierde, pero el ganador no cobra el premio).
 
 1. **Generá la llave nueva** fuera de este repo y de cualquier chat (en mainnet,
    en el KMS/HSM que se elija: C12 y O2 de [MAINNET.md](MAINNET.md)). Anotá su
-   dirección. Tiene que ser una cuenta común, distinta de la Ledger, la Safe y
+   dirección. Tiene que ser una cuenta común, distinta de la cuenta que desplegó, la Safe y
    la wallet de la comisión.
 2. **Cargale ETH para el gas** a la dirección nueva (en la red que corresponda):
    el árbitro paga las liquidaciones y los reembolsos.
