@@ -315,6 +315,13 @@ export function requiredBalanceWei(gasPriceWei: bigint): bigint {
   return estimate > floor ? estimate : floor;
 }
 
+/** Saldo pedido para la prueba en Sepolia: diez veces lo que costarían 4 M de
+ *  gas (las seis transacciones gastan ~3,2 M). Sin piso: es ETH de faucet, que
+ *  se consigue de a poco. */
+export function requiredTestBalanceWei(gasPriceWei: bigint): bigint {
+  return gasPriceWei * 4_000_000n * 10n;
+}
+
 export interface DeployExpect {
   escrow: string;
   arbiter: string;
@@ -1022,7 +1029,7 @@ async function pruebaMetaMask(cuenta: string | undefined): Promise<boolean> {
     return false;
   }
   const wei = await c.getBalance({ address: cuenta as Hex });
-  const minimo = 4_000_000_000_000_000n; // 0,004 ETH de prueba: lo que forge estima para las 6 (gasta menos)
+  const minimo = requiredTestBalanceWei(await c.getGasPrice());
   if (wei < minimo) {
     console.log(
       `❌ La cuenta tiene ${formatEther(wei)} ETH en Base Sepolia; hace falta al menos ${formatEther(minimo)} (de un faucet, es gratis).`,

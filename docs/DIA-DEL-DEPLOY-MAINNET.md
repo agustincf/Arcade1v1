@@ -36,7 +36,7 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
       clave nunca sale de MetaMask: forge abre una página en el navegador y
       MetaMask firma cada transacción.
 - [ ] **La prueba de la firma con MetaMask en testnet**, con esa misma cuenta y
-      un poco de ETH de Base Sepolia (de un faucet, gratis): manda las mismas 6
+      un poco de ETH de Base Sepolia (con 0,0005 sobra; de un faucet, gratis): manda las mismas 6
       transacciones que el deploy real, sin plata real.
 
       ```bash

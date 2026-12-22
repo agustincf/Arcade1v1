@@ -20,7 +20,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   account" (el chequeo ya rechazaba una cuenta con código). Nuevo
   `prueba-metamask-sepolia.sh <cuenta>`: las mismas 6 transacciones en Base
   Sepolia, sin plata real, para probar la firma antes del día del deploy
-  (`script/PruebaMetaMask.s.sol`). `NO_ABRIR_NAVEGADOR=1` deja la página sin
+  (`script/PruebaMetaMask.s.sol`; pide saldo según el gas del momento, unos
+  0,0003 ETH de prueba). `NO_ABRIR_NAVEGADOR=1` deja la página sin
   abrir, para abrirla en el navegador que tenga MetaMask.
 
 - **La build de `Escrow1v1` para mainnet quedó aprobada**

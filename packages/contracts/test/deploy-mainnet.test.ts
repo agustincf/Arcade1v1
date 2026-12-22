@@ -24,6 +24,7 @@ import {
   lastBroadcastEscrow,
   basescanStatus,
   requiredBalanceWei,
+  requiredTestBalanceWei,
   withoutMetadata,
   explainBuildMismatch,
   LIBS,
@@ -233,6 +234,11 @@ test("sin clave de Basescan no se puede verificar la fuente: no", () => {
 test("el saldo pedido: tres veces el gas del deploy, con un piso", () => {
   assert.equal(requiredBalanceWei(0n), 3n * 10n ** 15n); // piso: 0,003 ETH
   assert.equal(requiredBalanceWei(10n ** 9n), 4_000_000n * 10n ** 9n * 3n); // 1 gwei
+});
+
+test("la prueba en Sepolia pide saldo según el gas del momento, sin piso", () => {
+  assert.equal(requiredTestBalanceWei(6_000_000n), 240_000_000_000_000n); // 0,006 gwei: 0,00024 ETH
+  assert.equal(requiredTestBalanceWei(10n ** 9n), 40n * 10n ** 15n); // 1 gwei: 0,04 ETH
 });
 
 // ---- Después del deploy -------------------------------------------------------
