@@ -900,17 +900,16 @@ contract EscrowAlephTest is Test {
     }
 
     // GAS JUSTO: settle es permissionless, así que cualquiera elige con cuánto
-    // gas llamarlo. Si el envío a un asiento se queda sin gas mientras settle
-    // todavía tiene para seguir, sin la guarda de `_pay` ese pago sano se volvía
-    // un crédito (y su dueño tenía que retirarlo a mano). Con el USDC real la
-    // ventana no se abre; con un token de pago caro sí, así que el test la abre a
-    // propósito y barre límites de gas: con cualquiera, o la liquidación revierte
-    // entera o paga a todos, y nunca acredita a quien el token no rechazó.
+    // gas llamarlo. Cada pago le da al token un presupuesto fijo (`PAY_GAS`): si
+    // no alcanza para darlo, la liquidación revierte entera; si alcanza, un pago
+    // que entra en el presupuesto se hace siempre. El test usa un token de pago
+    // caro (pero dentro del presupuesto) y barre límites de gas: nunca acredita a
+    // quien el token no rechazó.
     function test_SettleWithTightGasNeverCreditsHealthySeats() public {
         GasHungryUSDC tok = new GasHungryUSDC();
         EscrowAleph esc = new EscrowAleph(address(tok), arbiter, platform, feeBps, owner);
         _fundRoomOn(esc, tok, roomId, seats4);
-        tok.setHungry(seats4[3], 2_000_000); // el último pago de la tabla es caro
+        tok.setHungry(seats4[3], 200_000); // el último pago de la tabla es caro
         uint256[] memory amounts = _table4();
         uint64 dl = _dl();
         bytes32 pd = esc.payoutDigest(roomId, esc.tableHashOf(seats4, amounts), dl);
@@ -921,7 +920,7 @@ contract EscrowAlephTest is Test {
         uint256 snap = vm.snapshotState();
         uint256 okRuns = 0;
         uint256 revertedRuns = 0;
-        for (uint256 g = 1_500_000; g <= 2_600_000; g += 10_000) {
+        for (uint256 g = 200_000; g <= 1_300_000; g += 10_000) {
             vm.revertToState(snap);
             (bool ok,) = address(esc).call{gas: g}(callData);
             if (!ok) {
@@ -976,14 +975,14 @@ contract EscrowAlephTest is Test {
     }
 
     // El vencimiento va DENTRO de la firma: presentarla con otro plazo (para
-    // estirarle la vida) no verifica.
+    // estirarle la vida, aunque sea adentro del tope del contrato) no verifica.
     function test_SettleRejectsDeadlineThatWasNotSigned() public {
         _fundRoom(roomId, seats4);
         uint256[] memory amounts = _table4();
         uint64 dl = _dl();
         bytes memory sig = _signPayout(roomId, seats4, amounts);
         vm.expectRevert(bytes("bad signature"));
-        escrow.settle(roomId, seats4, amounts, dl + 1 days, sig);
+        escrow.settle(roomId, seats4, amounts, dl + 1, sig);
     }
 
     // Vencida una tabla, el árbitro firma de nuevo la MISMA con otro plazo: la

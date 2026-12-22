@@ -354,7 +354,8 @@ test("Aleph con plata: la ventana de juego tiene que alcanzar para una sala ente
 });
 
 test("Aleph con plata: una sala no puede tener los depósitos trabados más de 2 días", () => {
-  // Escrow1v1 lo exige en el contrato; EscrowAleph no (AL-05), así que va acá.
+  // El contrato rechazaría el primer depósito ("deadlines too far", AL-05): la
+  // guarda lo dice al arrancar, antes de sentar a nadie.
   const env = { ...ALEPH_MAINNET, ALEPH_PLAY_WINDOW_MS: String(3 * 24 * 60 * 60_000) };
   assert.ok(productionConfigErrors(env).some((e) => /2 días/.test(e)));
 });

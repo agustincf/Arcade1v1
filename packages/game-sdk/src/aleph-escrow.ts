@@ -186,6 +186,30 @@ export const escrowAlephAbi = [
     outputs: [{ type: "uint16" }],
     stateMutability: "view",
   },
+  // La comisión que la sala congeló al abrirse: la que cobra `settle`. El
+  // contrato anterior a la revisión de 2026-12 no la tiene (ahí la llamada
+  // revierte) y cobra la vigente, `feeBps`.
+  {
+    type: "function",
+    name: "frozenFeeBpsOf",
+    inputs: [{ name: "id", type: "bytes32" }],
+    outputs: [{ type: "uint16" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "REFUND_GRACE",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "MAX_ROOM_DURATION",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+    stateMutability: "view",
+  },
   {
     type: "function",
     name: "usdc",

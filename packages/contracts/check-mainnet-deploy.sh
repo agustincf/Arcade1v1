@@ -109,7 +109,8 @@ OUT=$(SAFE_ADDRESS="$SAFE_OWNER" forge script "script/$SCRIPT.s.sol:$SCRIPT" \
 expect "$OUT" "SAFE_ADDRESS no es un contrato"
 echo "✓ con una cuenta común como Safe: se niega"
 if [ "$CONTRACT" = EscrowAleph ]; then
-  # EscrowAleph acepta en su constructor una wallet de comisión que no podría cobrar.
+  # Una wallet de comisión que no podría cobrar: el script lo dice con el nombre
+  # de la variable, antes de que lo rechace el constructor.
   OUT=$(PLATFORM_WALLET=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 forge script \
     "script/$SCRIPT.s.sol:$SCRIPT" --rpc-url "$RPC" --sender "$DEPLOYER" 2>&1 || true)
   expect "$OUT" "PLATFORM_WALLET es el USDC"

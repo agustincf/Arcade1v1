@@ -65,7 +65,8 @@ export const alephMaxPhases = (seats: number): number => 2 * (seats + 4);
  *  con el contrato. */
 export const ALEPH_REFUND_GRACE_S = 30 * 60;
 
-/** Lo más que puede durar una sala de plata, de los pases al `playDeadline`.
- *  Escrow1v1 lo exige en el contrato (`MAX_MATCH_DURATION`, 2 días);
- *  EscrowAleph no tiene ese tope (AL-05), así que lo cuida la guarda. */
+/** `EscrowAleph.MAX_ROOM_DURATION`: lo más que puede durar una sala de plata, de
+ *  que se abre a su `playDeadline`. Con una ventana más larga el contrato rechaza
+ *  el primer depósito ("deadlines too far"), así que la guarda corta antes, al
+ *  arrancar. El e2e comprueba que coincide con el contrato. */
 export const ALEPH_MAX_ROOM_DURATION_MS = 2 * 24 * 60 * 60_000;

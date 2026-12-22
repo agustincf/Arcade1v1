@@ -126,7 +126,7 @@ test("cada build aprobada es la de su contrato, en su propio archivo", () => {
 });
 
 test("la comisión no puede ir al USDC ni al propio escrow (AL-06)", () => {
-  // EscrowAleph no lo controla en el constructor: lo controla el instalador.
+  // El constructor también lo rechaza; el instalador lo dice antes de firmar.
   const env = { ...ENV, PLATFORM_WALLET: USDC_BASE.toLowerCase() };
   const pre = preflightChecks({ ...GOOD, env }, ESCROW_ALEPH);
   assert.deepEqual(failed(pre), ["env"]);

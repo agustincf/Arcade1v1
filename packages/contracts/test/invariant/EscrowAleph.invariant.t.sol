@@ -32,7 +32,8 @@ contract EscrowAlephInvariantTest is StdInvariant, Test {
         escrow.setAllowedStake(3_333_333, true); // no divisible: deja polvo
         vm.stopPrank();
         for (uint256 i = 0; i < 10; i++) players.push(makeAddr(string.concat("p", vm.toString(i))));
-        usdc.setBurn(players[3], 100_000); // uno al que pagarle cuesta más
+        usdc.setBurn(players[3], 100_000); // uno caro, dentro del presupuesto (PAY_GAS)
+        usdc.setBurn(players[7], 500_000); // y uno que no entra: siempre se acredita
         handler = new EscrowAlephHandler(escrow, usdc, arbiterPk, owner, platformA, platformB, players, attacker);
 
         bytes4[] memory selectors = new bytes4[](13);
@@ -144,6 +145,16 @@ contract EscrowAlephInvariantTest is StdInvariant, Test {
         }
     }
 
+    /// @notice La comisión de cada sala es la que regía al abrirla, cambie lo que
+    ///         cambie el dueño después.
+    function _comisionesCongeladas() internal view {
+        uint256 n = handler.idsLength();
+        for (uint256 i = 0; i < n; i++) {
+            bytes32 id = handler.ids(i);
+            assertEq(escrow.frozenFeeBpsOf(id), handler.ghostOf(id).feeBps, "comision congelada al abrir");
+        }
+    }
+
     function invariant_creditsOnlyToPlayersAndPlatform() public view {
         assertEq(escrow.owed(attacker), 0, "atacante");
         assertEq(escrow.owed(owner), 0, "dueno");
@@ -155,6 +166,7 @@ contract EscrowAlephInvariantTest is StdInvariant, Test {
     ///         permisos cierra todo y en el contrato queda solo lo donado.
     function afterInvariant() public {
         _salasSegunLasReglas();
+        _comisionesCongeladas();
         handler.drainAll();
         _salasSegunLasReglas();
         assertEq(handler.violations(), 0, handler.firstViolation());

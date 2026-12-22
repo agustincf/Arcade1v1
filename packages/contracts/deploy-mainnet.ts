@@ -90,7 +90,7 @@ export const ESCROW_ALEPH: ContractSpec = {
   launcher: "deploy-base-mainnet-aleph.sh",
   approvedFile: "build-aprobada-aleph.json",
   noBuild:
-    "está vacía hasta que el dueño decida sobre los hallazgos de docs/auditorias/2026-12-21-revision-escrow-aleph.md",
+    "está vacía hasta que el dueño apruebe la build del contrato corregido (docs/auditorias/2026-12-21-revision-escrow-aleph.md)",
 };
 
 /** Qué contrato pide la línea de comandos: `--aleph` primero, o el del 1v1. */
@@ -225,8 +225,8 @@ function envProblems(env: Record<string, string | undefined>): string[] {
   if (same(arb, dep)) p.push("ARBITER_ADDRESS es la cuenta de MetaMask que despliega");
   if (same(arb, env.SAFE_ADDRESS)) p.push("ARBITER_ADDRESS es la Safe");
   if (same(arb, plat)) p.push("ARBITER_ADDRESS es la wallet de la comisión");
-  // Lo que llegara ahí no se recupera. Escrow1v1 lo rechaza en su constructor;
-  // EscrowAleph no (AL-06 de su revisión).
+  // Lo que llegara ahí no se recupera. Los dos contratos lo rechazan en su
+  // constructor ("bad wallet"); acá se avisa antes de pedir ninguna firma.
   if (same(plat, USDC_BASE)) p.push("PLATFORM_WALLET es el contrato del USDC, no una wallet");
   // Variables de la versión anterior del deploy: el script ya no las lee, y un
   // valor distinto del fijo pasaría sin que nadie se entere.

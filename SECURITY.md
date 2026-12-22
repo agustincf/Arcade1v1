@@ -275,6 +275,13 @@ Los dos arreglos del contrato decididos para **antes de mainnet** están en
   MISMA tabla. Además, una firma no se publica ni se manda a la cadena antes de
   estar guardada en el store: una que se pierde en una caída no la vio nadie.
 
+La [revisión del 2026-12-21](docs/auditorias/2026-12-21-revision-escrow-aleph.md) le
+llevó a `EscrowAleph` los arreglos que ya tenía `Escrow1v1`: cada sala paga con la
+comisión que había al abrirse, ninguna tabla vale después de que el contrato abre el
+reembolso, cada pago le da al USDC un presupuesto fijo de gas, y una sala dura 2 días
+como mucho. Está en el código; en testnet falta el redespliegue
+([runbook](docs/REDEPLOY-escrow-aleph-revision.md)).
+
 La misma promesa vale del lado del agente, en el SDK y en el MCP. La wallet que
 deposita solo aprueba USDC al escrow que clavó quien la configura (`escrow` en
 `createAgent`, `ARCADE_ALEPH_ESCROW_ADDRESS` en el servidor MCP), nunca al que

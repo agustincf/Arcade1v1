@@ -25,7 +25,9 @@ mainnet**. It is the only contract in scope.
 | Owner        | a Safe multisig, via `Ownable2Step` (deployed by a MetaMask account, then handed over)                                                            |
 
 **Out of scope:** `EscrowAleph.sol` (the multi-agent money tables, still on
-testnet; it has its own internal review, in Spanish:
+testnet; since 2026-12-22 it has the same fixes as `Escrow1v1` — frozen fee,
+deadline cap, fixed gas budget, maximum duration, wallet checks — and its own
+internal review, in Spanish:
 [`docs/auditorias/2026-12-21-revision-escrow-aleph.md`](../../docs/auditorias/2026-12-21-revision-escrow-aleph.md)),
 `TestUSDC.sol`, the deploy scripts, and the off-chain arbiter (described in §3
 as a trust assumption, because the contract relies on what it signs).

@@ -34,6 +34,7 @@ contract EscrowAlephHandler is Test {
         uint64 playDl;
         uint256 paidMask; // bit i: seats[i] depositó
         EscrowAleph.Status status;
+        uint16 feeBps; // la comisión vigente al abrir: la que se cobra al liquidar
     }
 
     bytes32[] public ids;
@@ -96,6 +97,7 @@ contract EscrowAlephHandler is Test {
         bytes memory pase = _pass(arbiterPk, id, s, st, f, pl, p);
         bool expectOk = escrow.allowedStake(st) && _canMove(p);
         uint256 before = usdc.balanceOf(address(escrow));
+        uint16 feeAtOpen = escrow.feeBps();
 
         vm.prank(p);
         try escrow.open(id, s, st, f, pl, pase) {
@@ -109,6 +111,7 @@ contract EscrowAlephHandler is Test {
             g.playDl = pl;
             g.paidMask = 1 << _indexOf(s, p);
             g.status = EscrowAleph.Status.Funding;
+            g.feeBps = feeAtOpen;
             ghostLocked += st;
             opens++;
         } catch {
@@ -175,17 +178,18 @@ contract EscrowAlephHandler is Test {
 
     function _settle(bytes32 id, uint256[] memory t, address caller, uint256 gasLimit) internal {
         Ghost storage g = ghost[id];
-        uint64 dl = uint64(block.timestamp + 30 minutes);
-        bytes memory data = abi.encodeCall(escrow.settle, (id, g.seats, t, dl, _payout(arbiterPk, id, g.seats, t, dl)));
+        bytes memory data = _settleData(id, t);
         address plat = escrow.platformWallet();
         uint256[] memory antes = _snapshot(g.seats, plat);
         uint256 pot = g.stake * g.seats.length;
+        bool aTiempo = _aTiempo(id);
 
         vm.prank(caller);
         if (!_call(data, gasLimit)) {
-            if (gasLimit == 0) _violation("settle: revirtio con una firma valida y a tiempo");
+            if (aTiempo && gasLimit == 0) _violation("settle: revirtio con una firma valida y a tiempo");
             return;
         }
+        if (!aTiempo) _violation("settle: pago con el reembolso ya abierto");
         _checkPayments(g.seats, plat, antes, t, pot - _sum(t), "settle");
         ghostLocked -= pot;
         g.status = EscrowAleph.Status.Settled;
@@ -304,7 +308,7 @@ contract EscrowAlephHandler is Test {
     }
 
     function ownerAction(uint256 which, uint256 seed, bool on) external {
-        uint256 k = which % 5;
+        uint256 k = which % 7;
         if (k == 0) {
             vm.prank(owner);
             escrow.setAllowedStake(_stake(seed), on || seed % 4 != 0);
@@ -323,6 +327,17 @@ contract EscrowAlephHandler is Test {
             address next = escrow.platformWallet() == platformA ? platformB : platformA;
             vm.prank(owner);
             escrow.setPlatformWallet(next);
+        } else if (k == 4) {
+            address mala = seed % 2 == 0 ? address(escrow) : address(usdc);
+            vm.prank(owner);
+            try escrow.setPlatformWallet(mala) {
+                _violation("dueno: la comision quedaria varada en el escrow o en el token");
+            } catch {}
+        } else if (k == 5) {
+            vm.prank(owner);
+            try escrow.setAllowedStake(0, on) {
+                _violation("dueno: habilito una mesa de 0");
+            } catch {}
         } else {
             uint16 fee = uint16(bound(seed, 2001, type(uint16).max));
             vm.prank(owner);
@@ -337,10 +352,11 @@ contract EscrowAlephHandler is Test {
     // --------------------------------------------------------------------- //
 
     function attack(uint256 which, uint256 a, uint256 b) external {
-        uint256 k = which % 11;
-        if (k < 6) _attackTable(k, a, b);
-        else if (k < 9) _attackSeat(k, a, b);
-        else if (k == 9) _attackClosedOrWrongState(a, b);
+        uint256 k = which % 13;
+        if (k < 7) _attackTable(k, a, b);
+        else if (k < 10) _attackSeat(k, a, b);
+        else if (k == 10) _attackClosedOrWrongState(a, b);
+        else if (k == 11) _attackSalaEterna(a, b);
         else _attackAdmin(a);
     }
 
@@ -348,10 +364,11 @@ contract EscrowAlephHandler is Test {
     ///         o firmadas por el árbitro VIGENTE pero con contenido inválido.
     function _attackTable(uint256 k, uint256 roomSeed, uint256 seed) internal {
         bytes32 id = _pick(roomSeed, EscrowAleph.Status.Funded);
-        if (id == bytes32(0)) return;
+        // Pasado el tope nada se liquida: el rechazo no diría nada del ataque.
+        if (id == bytes32(0) || !_aTiempo(id)) return;
         address[] memory s = ghost[id].seats;
         uint256[] memory t = _table(id, seed);
-        uint64 dl = uint64(block.timestamp + 30 minutes);
+        uint64 dl = _vencimiento(id);
         uint256 pk = arbiterPk;
         string memory why;
         if (k == 0) {
@@ -376,9 +393,12 @@ contract EscrowAlephHandler is Test {
             else if (t[i] >= s.length) t[i] -= s.length;
             else return;
             why = "ataque: tabla que no suma el neto";
-        } else {
+        } else if (k == 5) {
             dl = uint64(block.timestamp - 1);
             why = "ataque: tabla vencida";
+        } else {
+            dl = uint64(bound(seed, uint256(ghost[id].playDl) + GRACE + 1, type(uint64).max));
+            why = "ataque: tabla que vence despues de abrirse el reembolso";
         }
         bytes memory sig = _payout(pk, id, s, t, dl);
         vm.prank(attacker);
@@ -395,10 +415,10 @@ contract EscrowAlephHandler is Test {
         bytes memory pase;
         address quien = attacker;
         string memory why;
-        if (k == 6) {
+        if (k == 7) {
             pase = _pass(arbiterPk, id, g.seats, g.stake, g.fundDl, g.playDl, g.seats[seed % g.seats.length]);
             why = "ataque: entro con el pase de otro";
-        } else if (k == 7) {
+        } else if (k == 8) {
             pase = _pass(arbiterPk, id, g.seats, g.stake, g.fundDl, g.playDl, attacker);
             why = "ataque: entro alguien que no esta en la lista";
         } else {
@@ -435,8 +455,9 @@ contract EscrowAlephHandler is Test {
         address quien = attacker;
         if (k == 0) {
             if (g.status == EscrowAleph.Status.Funded) return;
+            if (!_aTiempo(id)) return; // ahí la frena el plazo, no el estado
             uint256[] memory t = _table(id, seed);
-            uint64 dl = uint64(block.timestamp + 1 hours);
+            uint64 dl = _vencimiento(id);
             data = abi.encodeCall(escrow.settle, (id, g.seats, t, dl, _payout(arbiterPk, id, g.seats, t, dl)));
         } else if (k == 1) {
             if (g.status == EscrowAleph.Status.Funding) return;
@@ -470,6 +491,23 @@ contract EscrowAlephHandler is Test {
         }
         vm.prank(quien);
         if (_call(data, 0)) _violation("ataque: una sala en el estado equivocado movio plata");
+    }
+
+    /// @notice Un pase firmado por el árbitro VIGENTE con plazos que trabarían la
+    ///         plata más de lo que el contrato permite.
+    function _attackSalaEterna(uint256 seed, uint256 lejos) internal {
+        address[] memory s = _seatList(seed, 4 + (seed >> 8) % 5);
+        uint256 st = _stake(seed >> 16);
+        if (!escrow.allowedStake(st) || !_canMove(s[0])) return; // si no, revierte por otra cosa
+        uint64 f = uint64(block.timestamp + 1 hours);
+        uint64 pl = uint64(bound(lejos, block.timestamp + escrow.MAX_ROOM_DURATION() + 1, type(uint64).max));
+        bytes32 id = keccak256(abi.encode("eterna", nonce++));
+        _ensureBalance(s[0], st);
+        bytes memory pase = _pass(arbiterPk, id, s, st, f, pl, s[0]);
+        vm.prank(s[0]);
+        if (_call(abi.encodeCall(escrow.open, (id, s, st, f, pl, pase)), 0)) {
+            _violation("ataque: se abrio una sala mas larga que el tope");
+        }
     }
 
     function _attackAdmin(uint256 which) internal {
@@ -567,7 +605,12 @@ contract EscrowAlephHandler is Test {
                 _violation(string.concat(what, ": un asiento no recibio exactamente lo suyo"));
             }
             bool creditUp = escrow.owed(s[i]) != antes[n + 1 + i];
-            if (creditUp && _canMove(s[i])) _violation(string.concat(what, ": podia cobrar y quedo acreditado"));
+            if (creditUp && _cobra(s[i])) _violation(string.concat(what, ": podia cobrar y quedo acreditado"));
+            // Un pago que no entra en el presupuesto se acredita con cualquier
+            // gas: no lo decide quien llama.
+            if (!creditUp && t[i] > 0 && _caro(s[i])) {
+                _violation(string.concat(what, ": un pago fuera del presupuesto de gas se empujo igual"));
+            }
             credited = credited || creditUp;
         }
         if (_wealth(plat) != antes[n] + house) {
@@ -581,12 +624,12 @@ contract EscrowAlephHandler is Test {
     }
 
     /// @dev Una tabla al azar como la del árbitro: pesos (alguno en cero) sobre
-    ///      el neto con la comisión vigente, y el polvo sin repartir.
+    ///      el neto con la comisión CONGELADA de la sala, y el polvo sin repartir.
     function _table(bytes32 id, uint256 seed) internal view returns (uint256[] memory t) {
         Ghost storage g = ghost[id];
         uint256 n = g.seats.length;
         uint256 pot = g.stake * n;
-        uint256 net = pot - (pot * escrow.feeBps()) / 10_000;
+        uint256 net = pot - (pot * g.feeBps) / 10_000;
         t = new uint256[](n);
         uint256 total;
         for (uint256 i = 0; i < n; i++) {
@@ -595,6 +638,37 @@ contract EscrowAlephHandler is Test {
         }
         if (total == 0) (t[0], total) = (1, 1);
         for (uint256 i = 0; i < n; i++) t[i] = (net * t[i]) / total;
+    }
+
+    /// @dev La tabla `t` firmada por el árbitro. Pasado el tope no hay vencimiento
+    ///      que valga: el que sigue vivo ya es posterior al reembolso, y el
+    ///      contrato lo tiene que rechazar.
+    function _settleData(bytes32 id, uint256[] memory t) internal view returns (bytes memory) {
+        address[] memory s = ghost[id].seats;
+        uint64 dl = _aTiempo(id) ? _vencimiento(id) : uint64(block.timestamp + 30 minutes);
+        return abi.encodeCall(escrow.settle, (id, s, t, dl, _payout(arbiterPk, id, s, t, dl)));
+    }
+
+    /// @dev ¿Todavía se puede liquidar (el reembolso no está abierto)?
+    function _aTiempo(bytes32 id) internal view returns (bool) {
+        return block.timestamp <= uint256(ghost[id].playDl) + GRACE;
+    }
+
+    /// @dev El vencimiento que firma el árbitro: 30 minutos, sin pasar del tope.
+    function _vencimiento(bytes32 id) internal view returns (uint64) {
+        uint256 tope = uint256(ghost[id].playDl) + GRACE;
+        uint256 dl = block.timestamp + 30 minutes;
+        return uint64(dl < tope ? dl : tope);
+    }
+
+    /// @dev ¿Pagarle a `a` cuesta más que el presupuesto de cada pago?
+    function _caro(address a) internal view returns (bool) {
+        return usdc.burnOf(a) >= escrow.PAY_GAS();
+    }
+
+    /// @dev ¿Un pago a `a` tiene que llegarle a la wallet?
+    function _cobra(address a) internal view returns (bool) {
+        return _canMove(a) && !_caro(a);
     }
 
     function _sum(uint256[] memory t) internal pure returns (uint256 s) {
