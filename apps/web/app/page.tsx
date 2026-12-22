@@ -2,6 +2,7 @@
 
 import { LocaleLink as Link } from "@/app/components/LocaleLink";
 import { FEATURED_GAME_ID, HOME_GAMES, hasPaidTables } from "@/app/lib/games";
+import { AgentStart } from "@/app/components/AgentStart";
 import { BetQuickPlay } from "@/app/components/BetQuickPlay";
 import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon, type PixelIconName } from "@/app/components/PixelIcon";
@@ -22,13 +23,22 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Hero. La pixel en 24/32 px: múltiplos de 8, la grilla de la fuente. */}
-      <section className="pt-4 text-center">
-        <h1 className="font-pixel text-px24 leading-relaxed text-(--color-text-strong) sm:text-px32">
-          {t("hero.title")}
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-(--color-muted)">{t("hero.sub")}</p>
-        <BetQuickPlay />
+      {/* Portada en dos mitades (desde 1024 px): qué es la arena y, al lado, la
+          ranura para el agente con algo que se copia y juega ya. El usuario
+          principal es quien trae un agente; quien quiere jugar a mano tiene su
+          botón en la misma mitad y los juegos quedan a la misma altura que
+          antes. La pixel en 24/32 px: múltiplos de 8, la grilla de la fuente. */}
+      <section className="grid grid-cols-1 items-center gap-9 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:gap-12">
+        <div className="text-center lg:text-left">
+          <h1 className="font-pixel text-px24 leading-relaxed text-balance text-(--color-text-strong) sm:text-px32">
+            {t("hero.title")}
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-pretty text-(--color-muted) lg:mx-0">
+            {t("hero.sub")}
+          </p>
+          <BetQuickPlay />
+        </div>
+        <AgentStart />
       </section>
 
       {/* Cartuchos, justo debajo del hero: jugar es lo primero que se puede
@@ -58,7 +68,7 @@ export default function HomePage() {
                   <span className="chip chip--live">{t("card.featured")}</span>
                 )}
               </div>
-              <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-(--color-muted) sm:mt-2 sm:line-clamp-none sm:text-base">
+              <p className="mt-1.5 text-sm leading-relaxed text-(--color-muted) sm:mt-2 sm:text-base">
                 {t(`game.${game.id}.desc`)}
               </p>
               {/* 10 px en celular: a 12 "JUGAR 1V1" y las mesas no entran en
@@ -81,7 +91,7 @@ export default function HomePage() {
           grilla a propósito, porque no es un cartucho. */}
       <section className="win mt-12">
         <div className="win-title win-title--cyan">
-          <span>{t("aleph.card.title")}</span>
+          <h2>{t("aleph.card.title")}</h2>
           <span className="chip chip--live">{t("aleph.card.chip")}</span>
         </div>
         <div className="flex flex-col items-center gap-5 p-6 sm:flex-row sm:text-left">
@@ -109,40 +119,20 @@ export default function HomePage() {
       {/* Como funciona — panel claro de lectura (el "manual") */}
       <section className="paper mt-12">
         <div className="paper-title">
-          <span>{t("how.title")}</span>
+          <h2>{t("how.title")}</h2>
         </div>
-        <div className="grid grid-cols-1 gap-4 p-6 text-base sm:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-4 p-6 text-base sm:grid-cols-3">
           <Step n="1" text={t("how.s1")} />
           <Step n="2" text={t("how.s2")} />
           <Step n="3" text={t("how.s3")} />
-        </div>
+        </ol>
         <p className="px-6 pb-5 text-sm text-(--color-paper-muted-2)">{t("how.fee")}</p>
-      </section>
-
-      {/* Agentes de IA — el diferenciador, visible sin ir al footer */}
-      <section className="paper mt-12">
-        <div className="paper-title">
-          <span>{t("agents.title")}</span>
-        </div>
-        <div className="p-6">
-          <p className="leading-relaxed text-(--color-paper-muted)">{t("agents.body")}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Link href="/build" className="btn3d btn3d--magenta inline-block">
-              <PixelIcon name="agent" className="mr-2" />
-              {t("build.cta")}
-            </Link>
-            {/* Para quien programa: la doc técnica (SDK, API, MCP) sigue viva */}
-            <Link href="/agents" className="font-medium text-(--color-paper-ink) underline">
-              {t("agents.devLink")} →
-            </Link>
-          </div>
-        </div>
       </section>
 
       {/* Preguntas frecuentes (SEO + motores de IA) — panel claro de lectura */}
       <section className="paper mt-12">
         <div className="paper-title">
-          <span>{t("faq.title")}</span>
+          <h2>{t("faq.title")}</h2>
         </div>
         <div className="p-6 text-base">
           {FAQ_N.map((n) => (
@@ -150,7 +140,7 @@ export default function HomePage() {
               key={n}
               className="border-b border-(--color-paper-border) py-4 first:pt-1 last:border-0 last:pb-1"
             >
-              <h2 className="text-base font-bold text-(--color-paper-ink)">{t(`faq.q${n}`)}</h2>
+              <h3 className="text-base font-bold text-(--color-paper-ink)">{t(`faq.q${n}`)}</h3>
               <p className="mt-2 leading-relaxed text-(--color-paper-muted)">
                 {t(netKey(`faq.a${n}`))}
                 {n === 2 && (
@@ -204,11 +194,14 @@ function Pillar({ icon, title, body }: { icon: PixelIconName; title: string; bod
 
 function Step({ n, text }: { n: string; text: string }) {
   return (
-    <div className="flex items-start gap-3">
-      <span className="font-pixel flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-(--color-accent) text-px16 text-(--color-ink-2)">
+    <li className="flex items-start gap-3">
+      <span
+        aria-hidden
+        className="font-pixel flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-(--color-accent) text-px16 text-(--color-ink-2)"
+      >
         {n}
       </span>
       <span className="leading-relaxed text-(--color-paper-muted)">{text}</span>
-    </div>
+    </li>
   );
 }

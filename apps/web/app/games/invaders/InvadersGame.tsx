@@ -14,6 +14,7 @@ import { StartScreen, GameOverScreen } from "@/app/games/_shared/ui";
 import { sfx, ensureAudio } from "@/app/lib/sound";
 import { GameIcon } from "@/app/components/GameIcon";
 import { useT } from "@/app/lib/i18n";
+import { prefersReducedMotion } from "@/app/lib/reducedMotion";
 import { dtCap } from "@/app/games/_shared/strict";
 import { heldDiff, liveErrorReason, type LiveController } from "@/app/lib/live";
 import {
@@ -233,8 +234,11 @@ export function InvadersGame({
       if (eng.lives < prevLives) {
         boom(eng.playerX, PLAYER_Y + 6, "#39ff7a", 26, 1.6);
         boom(eng.playerX, PLAYER_Y + 6, "#ffffff", 10, 1.2);
-        shake = 14;
-        flash = 10;
+        // Sin destello ni sacudida para quien pidió menos movimiento.
+        if (!prefersReducedMotion()) {
+          shake = 14;
+          flash = 10;
+        }
         sfx.hitPlayer();
       }
 
@@ -616,17 +620,21 @@ export function InvadersGame({
         <div className="grid w-full max-w-[320px] grid-cols-3 gap-2">
           <button
             {...hold("left")}
-            aria-label="Mover a la izquierda"
+            aria-label={t("g.dir.left")}
             className="btn3d btn3d--cyan !text-2xl"
           >
             <span aria-hidden="true">◀</span>
           </button>
-          <button {...hold("fire")} aria-label="Disparar" className="btn3d btn3d--magenta !text-xl">
+          <button
+            {...hold("fire")}
+            aria-label={t("g.act.fire")}
+            className="btn3d btn3d--magenta !text-xl"
+          >
             <PixelIcon name="cannon" px={2} />
           </button>
           <button
             {...hold("right")}
-            aria-label="Mover a la derecha"
+            aria-label={t("g.dir.right")}
             className="btn3d btn3d--cyan !text-2xl"
           >
             <span aria-hidden="true">▶</span>

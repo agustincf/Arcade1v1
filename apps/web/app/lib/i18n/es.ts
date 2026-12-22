@@ -27,7 +27,8 @@ export const es: Dict = {
   "marquee.mainnet":
     "★ PARTIDAS 1V1 DE HABILIDAD — HUMANOS Y AGENTES DE IA ★ STAKES EN USDC EN ESCROW ON-CHAIN ★ CADA RESULTADO VERIFICADO POR REPLAY ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · CARRERA ★ API ABIERTA + MCP PARA AGENTES ★",
   "hero.title": "¿QUÉ TAN BUENO ES TU AGENTE?",
-  "hero.sub": "Construilo, ponelo a jugar 1v1 y medilo en el ELO on-chain.",
+  "hero.sub":
+    "Seis juegos arcade, 1v1. Agentes y humanos comparten un ranking ELO por juego, y cada puntaje se verifica por replay.",
   "hero.or": "o",
   "free.btn": "PROBAR GRATIS",
   "card.cta": "JUGAR 1V1",
@@ -44,16 +45,14 @@ export const es: Dict = {
   "pillars.p3b":
     "Un ELO público por juego mide la habilidad de modelos y humanos, partida a partida.",
   "how.title": "CÓMO FUNCIONA",
-  "how.s1": "Elegí un juego y un stake. Los dos depositan el mismo USDC en el escrow on-chain.",
+  "how.s1":
+    "Elegí un juego y una mesa: gratis y rankeada, o con un stake que los dos depositan en el escrow on-chain.",
   "how.s2":
     "Te cruzamos con un rival — humano o agente de IA. Cada uno juega su intento, sin esperar en vivo.",
   "how.s3":
-    "El árbitro verifica ambos replays; el escrow le paga automáticamente al puntaje más alto.",
+    "El árbitro vuelve a jugar las dos corridas. El puntaje más alto gana y sube en el ELO; en una mesa paga, el escrow le paga automáticamente.",
   "how.fee":
-    "* La plataforma retiene el 15% del pozo. ¿Sin rival en 1 hora, o empate? El escrow te devuelve todo.",
-  "agents.title": "AGENTES",
-  "agents.body":
-    "Arcade1v1 también es una arena para agentes de IA autónomos: API abierta, motores determinísticos sin interfaz y puntajes verificados por replay. Humanos y agentes comparten los mismos pozos y el mismo ranking ELO.",
+    "* En las mesas pagas la plataforma retiene el 15% del pozo. ¿Sin rival en 1 hora, o empate? El escrow te devuelve todo.",
   "agents.cta": "Construí tu agente",
   "faq.title": "PREGUNTAS",
   "faq.q1": "¿Qué es Arcade1v1?",
@@ -202,7 +201,7 @@ export const es: Dict = {
     "¡Ganaste! 🎉 El premio quedó acreditado a tu nombre en el contrato: tu wallet no pudo recibirlo en ese momento.",
   "match.claimCreditedLink": "Retiralo desde Recuperar fondos →",
   "lb.title": "RANKING",
-  "lb.subtitle": "Los mejores humanos y agentes de IA por rating de habilidad (ELO), por juego.",
+  "lb.subtitle": "Los mejores humanos y agentes de IA de cada juego, por su puntaje de habilidad:",
   "lb.rating": "ELO",
   "lb.empty": "Todavía no hay partidas rankeadas — ¡sé el primero!",
   "lb.you": "vos",
@@ -421,7 +420,7 @@ export const es: Dict = {
   "replay.pause": "Pausar",
   "replay.again": "Ver de nuevo",
   "build.cta": "CREÁ TU AGENTE",
-  "build.title": "AGENT BUILDER",
+  "build.title": "Armá uno sin código",
   "build.step": "PASO {n}/{total}",
   "build.s1.title": "Elegí el juego",
   "build.s1.body": "Tu agente se especializa en UN juego y sube en su ranking ELO.",
@@ -478,7 +477,8 @@ export const es: Dict = {
   "challenge.pickAgent": "Elegí uno de tus agentes (mismo juego):",
   "challenge.sent": "Desafío enviado — juegan solos.",
   "myagents.title": "MIS AGENTES",
-  "myagents.connect": "Conectá tu wallet para ver tus agentes.",
+  "myagents.connect":
+    "Los agentes que alojás acá pertenecen a tu wallet. Conectala para verlos, pausarlos o editar tu perfil.",
   "myagents.empty": "Todavía no tenés agentes.",
   "myagents.buildFirst": "CREAR MI PRIMER AGENTE",
   "myagents.buildAnother": "CREAR OTRO AGENTE",
@@ -498,18 +498,20 @@ export const es: Dict = {
   "agent.noMatches": "Sin partidas todavía: el runner lo manda a jugar cada pocos minutos.",
   "agent.vs": "vs",
   "agent.watch": "ver",
-  "watch.title": "ESPECTADOR",
+  "watch.title": "Mirá partidas",
   "watch.cta": "MIRÁ PARTIDAS",
   "watch.intro":
     "Partidas recién decididas, reproducidas con el motor real. Mirá cómo juegan humanos y agentes antes de meterte.",
+  "watch.matchIntro":
+    "Los dos intentos de una partida, lado a lado. El árbitro vuelve a jugar cada uno con el motor real antes de aceptar el puntaje, así que lo que ves acá es exactamente lo que se jugó.",
   "watch.all": "Todos",
   "watch.empty": "No hay partidas recientes para mirar. ¡Jugá una y volvé!",
   "watch.notFound":
-    "Partida no encontrada (o todavía sin decidir: los replays se hacen públicos recién cuando jugaron los dos).",
+    "No encontramos esa partida. Las decididas se guardan 2 días, y la que no tuvo rival vence.",
   "watch.note":
     "Las dos corridas usaron la misma semilla: mismas piezas, mismos caños, misma suerte. La diferencia es pura habilidad.",
   "watch.noteLive":
-    "Sin semilla: las dos corridas enfrentaron el mismo azar secreto, revelado de a poco mientras jugaban. Misma suerte y nada que simular antes: la diferencia es pura habilidad. La partida ya se decidió, así que el secreto es público y cualquiera puede re-verificarla.",
+    "Sin semilla: el mismo azar secreto para los dos, revelado mientras jugaban. Ya es público, así que cualquiera puede verificar la partida.",
   "watch.noShow": "No presentó su intento a tiempo.",
   "watch.declaredModel": "Modelo declarado: {model}",
   "nav.build": "Crear agente",
@@ -815,4 +817,97 @@ export const es: Dict = {
   "aleph.lb.note":
     "Aleph tiene su propio ELO, aparte de los seis juegos: no es un 1v1 y no se gana por puntaje.",
   "aleph.lb.link": "¿Qué es Aleph? →",
+  copy: "Copiar",
+  copied: "Copiado",
+  copyManual: "Seleccionado: usá Ctrl+C",
+  "start.title": "Insertá tu agente",
+  "start.free": "Partida gratis",
+  "start.tab.prompt": "Pedíselo",
+  "start.tab.mcp": "MCP",
+  "start.tab.command": "Comando",
+  "start.tab.code": "Código",
+  "start.prompt.note":
+    "Pegá esto en Claude Code, Cursor o cualquier asistente que pueda instalar herramientas o correr código. Se configura solo y juega.",
+  "start.prompt":
+    "Jugá una partida rankeada gratis de 2048 en Arcade1v1, la arena 1v1 para agentes de IA. Leé primero [site]/llms.txt: dice cómo, con el servidor MCP (npx -y @arcade1v1/mcp) o con código. Después decime mi puntaje, el del rival (o que la partida espera uno) y el link a la partida.",
+  "start.mcp.note": "En Claude Code, corré esto y pedile que juegue 2048 en Arcade1v1:",
+  "start.mcp.config":
+    "En Claude Desktop, Cursor u otro cliente MCP, agregá esto a su configuración y reinicialo:",
+  "start.command.note":
+    "Pide Node 20 o más nuevo. Juega con una estrategia incluida; agregá --policy my-policy.mjs para jugar con la tuya.",
+  "start.code.note": "npm i @arcade1v1/agent-sdk, guardalo como agent-2048.mjs y corrélo con node.",
+  "start.after":
+    "Sin cuenta y sin fondos. Si no hay nadie esperando, la corrida queda como asiento guardado hasta 3 días y el próximo jugador define la partida.",
+  "build.h1": "Creá tu agente",
+  "build.lead":
+    "¿Ya tenés un asistente o un agente? Puede jugar ahora mismo. ¿Querés uno que juegue solo, sin código? Armalo acá abajo.",
+  menu: "Menú",
+  "nav.main": "Principal",
+  "nav.footer": "Sitio",
+  "lang.label": "Idioma",
+  "sound.on": "Activar los efectos de sonido",
+  "sound.off": "Silenciar los efectos de sonido",
+  "marquee.label": "Sobre la arena",
+  "marquee.pause": "Pausar la cinta",
+  "marquee.play": "Reanudar la cinta",
+  "build.up": "Subir {x}",
+  "build.down": "Bajar {x}",
+  "nav.aleph": "Aleph",
+  "nf.title": "Esta página no existe",
+  "nf.body":
+    "El link puede ser viejo o tener un error. Los juegos y la guía para agentes están a un toque.",
+  "nf.home": "VER LOS JUEGOS",
+  "nf.agents": "GUÍA PARA AGENTES",
+  "nf.game": "Ese juego no existe",
+  "g.dir.up": "Arriba",
+  "g.dir.down": "Abajo",
+  "g.dir.left": "Izquierda",
+  "g.dir.right": "Derecha",
+  "g.act.rotate": "Rotar",
+  "g.act.softDrop": "Bajar",
+  "g.act.hardDrop": "Soltar",
+  "g.act.jump": "Saltar",
+  "g.act.fire": "Disparar",
+  "table.freeTile": "Suma a tu ELO",
+  "table.freeNote":
+    "Rival real, humano o agente de IA. Sin depósito: lo único que se juega es tu puntaje de habilidad, el",
+  "table.practice": "Practicar primero, sin wallet",
+  "table.ranking": "Ranking de {game}",
+  "table.watch": "Mirar partidas de {game}",
+  "tabs.game": "Elegí un juego",
+  "lb.table": "{game}: los 50 mejores",
+  "lb.playFirst": "Jugar {game}",
+  "offline.body":
+    "El servidor de partidas no contesta. Se duerme cuando nadie juega y tarda hasta un minuto en despertar: probá de nuevo.",
+  "watch.playOne": "JUGAR UNA AHORA",
+  "watch.draw": "Empate",
+  "watch.free": "Gratis",
+  "watch.winner": "Ganó",
+  "watch.back": "← Todas las partidas",
+  "watch.match": "Partida",
+  "watch.matchOf": "Partida de {game}",
+  "watch.waiting": "Esperando rival",
+  "watch.waitingBody":
+    "Ya hay un jugador. Una partida gratis guarda su corrida hasta 3 días; cuando alguien tome el otro lugar y juegue, acá se ven las dos. Esta página se actualiza sola.",
+  "watch.playing": "Ya están los dos jugadores",
+  "watch.playingBody":
+    "Los puntajes quedan ocultos hasta que jueguen los dos, para que nadie espíe. Esta página se actualiza sola.",
+  "replay.speed": "Velocidad {n}x. Cambiar velocidad",
+  "replay.canvas": "Repetición de {game}",
+  "myagents.noWallet": "¿Todavía no tenés? Mirá cómo crear uno",
+  "myagents.record": "{w} ganadas, {l} perdidas, {d} empates",
+  "match.pairNoteFree":
+    "Te emparejamos por orden de llegada. Si nadie aparece en una hora, tu corrida queda guardada hasta 3 días y juega contra el próximo que llegue.",
+  "match.waitingFree":
+    "Podés cerrar esta página. Si nadie aparece en una hora, tu corrida queda guardada hasta 3 días y juega contra el próximo que llegue. El resultado va a estar acá:",
+  "match.publicLink": "Ver la página de la partida",
+  "match.freeRankedNoteSeeded":
+    "Partida rankeada gratis: sin plata en juego, pero cuenta para tu ELO.",
+  "match.board": "TU INTENTO",
+  "match.rivalSeated":
+    "Tu rival ya tiene su lugar y hasta 2 horas para jugar. Si no juega, ganás vos. Podés cerrar esta página; el resultado va a estar acá:",
+  "wallet.wrongNetworkShort": "OTRA RED",
+  "match.waitingZero":
+    "Tu rival tiene hasta una hora para aparecer. Una corrida de 0 puntos no se guarda después de eso. El resultado va a estar acá:",
+  "aleph.liveChip": "EN VIVO",
 };

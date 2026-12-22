@@ -586,6 +586,18 @@ export class ArbiterClient {
       if (name === "TimeoutError" || name === "AbortError") {
         throw new Error(`arbiter ${label} timeout after ${budget}ms`, { cause: e });
       }
+      // Sin conexión, `fetch` tira un "fetch failed" pelado: ni contra qué
+      // árbitro ni por qué. Sigue siendo un TypeError (quien lo distinga por
+      // tipo no cambia) y conserva el original en `cause`. El `label` no lleva
+      // query string (ver `get`).
+      if (e instanceof TypeError && /fetch failed|failed to fetch|load failed/i.test(e.message)) {
+        const why = (e.cause as { code?: string } | undefined)?.code;
+        throw new TypeError(
+          `fetch failed: cannot reach the arbiter at ${this.base}${label}${why ? ` (${why})` : ""} — ` +
+            `check arbiterUrl (the public one is https://arcade1v1.onrender.com) and your network`,
+          { cause: e },
+        );
+      }
       throw e;
     }
   }

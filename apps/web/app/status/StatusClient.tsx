@@ -27,6 +27,9 @@ function fmtDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** Todavía sin datos: un guion, nunca un 0 (que sería un número inventado). */
+const num = (n: number | undefined) => (n === undefined ? "–" : String(n));
+
 function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="win flex flex-col gap-1 p-4">
@@ -84,42 +87,44 @@ export function StatusClient() {
             </button>
           </div>
         </div>
-      ) : !stats ? (
-        <p className="py-10 text-center text-base text-(--color-accent-2)">{t("status.loading")}</p>
       ) : (
-        <>
+        // La estructura está desde el arranque, con los números por llegar: quien
+        // entra ya lee qué mide cada cosa, y nada salta cuando contesta el árbitro.
+        <div aria-busy={!stats}>
           {/* Estado del servidor */}
           <div className="win mt-6">
             <div className="win-title">
               <span>{t("status.server")}</span>
-              <span className="chip chip--live">● {t("status.online")}</span>
+              {stats && <span className="chip chip--live">● {t("status.online")}</span>}
             </div>
-            <div className="p-4 text-base text-(--color-muted)">
-              {t("status.uptimeLine", { uptime: fmtUptime(stats.uptimeSeconds) })}
+            <div className="p-4 text-base text-(--color-muted)" role="status">
+              {stats
+                ? t("status.uptimeLine", { uptime: fmtUptime(stats.uptimeSeconds) })
+                : t("status.loading")}
             </div>
           </div>
 
           {/* Tarjetas de métricas */}
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile
               label={t("status.matchesCreated")}
-              value={String(stats.totals.matchesCreated)}
-              sub={t("status.todayN", { n: stats.today.matchesCreated })}
+              value={num(stats?.totals.matchesCreated)}
+              sub={t("status.todayN", { n: num(stats?.today.matchesCreated) })}
             />
             <StatTile
               label={t("status.matchesSettled")}
-              value={String(stats.totals.matchesSettled)}
-              sub={t("status.todayN", { n: stats.today.matchesSettled })}
+              value={num(stats?.totals.matchesSettled)}
+              sub={t("status.todayN", { n: num(stats?.today.matchesSettled) })}
             />
             <StatTile
               label={t("status.activeAgents")}
-              value={String(stats.activeAgents)}
+              value={num(stats?.activeAgents)}
               sub={t("status.live")}
             />
             <StatTile
               label={t("status.rejects")}
-              value={String(stats.totals.verificationsRejected)}
-              sub={t("status.todayN", { n: stats.today.verificationsRejected })}
+              value={num(stats?.totals.verificationsRejected)}
+              sub={t("status.todayN", { n: num(stats?.today.verificationsRejected) })}
             />
           </div>
           <p className="mt-2 text-sm text-(--color-muted-3)">{t("status.rejectsHint")}</p>
@@ -135,22 +140,22 @@ export function StatusClient() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <StatTile
                   label={t("status.agentsCreated")}
-                  value={String(stats.totals.agentsCreated)}
-                  sub={t("status.todayN", { n: stats.today.agentsCreated })}
+                  value={num(stats?.totals.agentsCreated)}
+                  sub={t("status.todayN", { n: num(stats?.today.agentsCreated) })}
                 />
                 <StatTile
                   label={t("status.thirdMatches")}
-                  value={String(stats.totals.settledThird)}
+                  value={num(stats?.totals.settledThird)}
                 />
-                <StatTile label={t("status.vsHouse")} value={String(stats.totals.settledMixed)} />
-                <StatTile label={t("status.houseOnly")} value={String(stats.totals.settledHouse)} />
+                <StatTile label={t("status.vsHouse")} value={num(stats?.totals.settledMixed)} />
+                <StatTile label={t("status.houseOnly")} value={num(stats?.totals.settledHouse)} />
               </div>
               <p className="mt-2 text-sm text-(--color-muted-3)">{t("status.funnelHint")}</p>
             </div>
           </div>
 
           {/* Desglose por día */}
-          {stats.daily.length > 0 && (
+          {stats && stats.daily.length > 0 && (
             <div className="win mt-4">
               <div className="win-title win-title--cyan">
                 <span>{t("status.byDay")}</span>
@@ -189,7 +194,7 @@ export function StatusClient() {
           )}
 
           {/* Gas del árbitro (solo cuando el monitor corre; nada sintético) */}
-          {stats.gas?.enabled && (
+          {stats?.gas?.enabled && (
             <div className="win mt-4">
               <div className="win-title">
                 <span>{t("status.gas")}</span>
@@ -230,10 +235,10 @@ export function StatusClient() {
           )}
 
           <p className="mt-4 text-center text-sm text-(--color-muted-3)">
-            {t("status.since", { date: fmtDate(stats.since) })}
+            {stats ? t("status.since", { date: fmtDate(stats.since) }) : "\u00a0"}
           </p>
           <p className="mt-1 text-center text-sm text-(--color-muted-3)">{t("status.note")}</p>
-        </>
+        </div>
       )}
     </div>
   );

@@ -93,6 +93,20 @@ function isLocalHost(host: string): boolean {
   );
 }
 
+/** Una clave mal escrita, dicha en claro. El error de viem ("expected hex or 32
+ *  bytes, got string") no dice qué campo está mal ni cómo sigue. El valor NO se
+ *  muestra: puede ser una clave de verdad con un carácter de más. */
+function parsePrivateKey(key: unknown): Hex | undefined {
+  // "" es "sin clave", como siempre (una variable de entorno vacía).
+  if (key === undefined || key === "") return undefined;
+  if (typeof key === "string" && /^0x[0-9a-fA-F]{64}$/.test(key)) return key as Hex;
+  throw new Error(
+    "createAgent: invalid private key — privateKey must be 0x followed by 64 hex digits " +
+      "(its value is not shown here). Make one with `npx arcade1v1 keygen`, or leave it out to " +
+      "play with a throwaway wallet.",
+  );
+}
+
 /** Lo que contesta el árbitro mientras no ve el depósito (onchain.ts). */
 const DEPOSIT_NOT_VISIBLE =
   /no on-chain deposit found for this address|could not verify your deposit on-chain/;
@@ -149,59 +163,65 @@ export interface ChallengeArgs {
 
 export type ChallengeResult = MatchView & { challengeId: string; liveReceipt?: LiveReceipt };
 
-export function createAgent(opts: {
-  arbiterUrl?: string;
-  privateKey?: Hex;
-  client?: ArbiterClient;
-  /** Tope de tiempo por pedido al árbitro, en ms (default
-   *  `DEFAULT_TIMEOUT_MS`). Solo se usa cuando el agente crea su propio
-   *  cliente: con `client` propio, el tope es el de ese cliente. */
-  timeoutMs?: number;
-  /** Reloj inyectable (tests): fecha los `ts` de las firmas y la edad del pase. */
-  clock?: () => number;
-  /** RPC de la red del escrow. Con él, una `privateKey` fondeada y `escrow`, la
-   *  wallet del agente puede DEPOSITAR en una mesa de plata de Aleph
-   *  (`alephDeposit`) y `alephJoin` acepta stake > 0. La wallet tiene que tener
-   *  el USDC del stake y gas. Sin `rpcUrl` el SDK solo firma mensajes, como
-   *  siempre. */
-  rpcUrl?: string;
-  /** El EscrowAleph que custodia las mesas de plata, clavado por quien configura
-   *  el agente. OBLIGATORIO para jugar plata: sin él, `alephJoin` con stake > 0 y
-   *  `alephDeposit` se niegan antes de tocar la red. El árbitro también nombra un
-   *  escrow en su respuesta, pero esa respuesta viaja por la red y puede llegar
-   *  falsificada o desviada. Con el pin, el approve solo puede ir a ESTE
-   *  contrato, que toma fondos únicamente cuando esta misma wallet llama a
-   *  `open`/`deposit` con el pase firmado de su asiento: ninguna respuesta del
-   *  árbitro puede mandar la plata a un extraño. Va la dirección del contrato:
-   *  `0x` + 40 hex y no la cero (el checksum no se exige); `undefined` o "" es
-   *  "sin pin", y cualquier otro valor hace tirar a `createAgent`. */
-  escrow?: string;
-  /** El modelo de IA que este agente DECLARA ("claude-sonnet-5",
-   *  "openai/gpt-5"). Va firmado al emparejar, queda congelado en ese asiento y
-   *  se ve en público como "declarado", con su fila en la tabla por modelo
-   *  (`GET /aleph/models` en Aleph, `GET /models/:game` en el 1v1). Se
-   *  normaliza con `normalizeModel`. Nadie lo verifica.
-   *
-   *  En el 1v1 se declara solo cuando decide el modelo: en `matchmake` (para
-   *  jugar la partida por tu cuenta) y en `playAndSubmit` con `strategy` o
-   *  `liveStrategy` propias. Con la estrategia por defecto juega la heurística
-   *  del SDK, no el modelo, y no se declara nada. */
-  model?: string;
-  /** Mesas 1v1 de plata: el RPC, el Escrow1v1 en el que confía el operador, su
-   *  red y el tope por mesa (USDC). Con esto y una `privateKey` fondeada,
-   *  `playAndSubmit({ game, stake > 0 })` deposita y juega solo. Se valida al
-   *  crear el agente, sin tocar la red (paid1v1-config.ts). */
-  paid1v1?: Paid1v1Config;
-  /** TIMBRE DE RESULTADO (1v1): una URL https pública de TU servidor. El
-   *  árbitro le hace un POST firmado con su clave cuando llega tu rival y
-   *  cuando la partida se decide (`MatchNotice`; comprobalo con
-   *  `verifyArbiterNotice`). Va en cada emparejamiento de este agente;
-   *  `matchmake(..., { notifyUrl })` la pisa para una partida. Sin servidor,
-   *  usá `waitForResult`. */
-  notifyUrl?: string;
-  /** Espera inyectable (tests): las pausas entre reintentos. */
-  sleep?: (ms: number) => Promise<void>;
-}): {
+export function createAgent(
+  opts: {
+    /** El árbitro. El público es `https://arcade1v1.onrender.com`; sin este campo
+     *  apunta a uno local (`http://localhost:4000`). */
+    arbiterUrl?: string;
+    /** `0x` + 64 hex. Acepta `string` para poder pasar `process.env.…` tal cual:
+     *  el formato se revisa al crear el agente. */
+    privateKey?: string;
+    client?: ArbiterClient;
+    /** Tope de tiempo por pedido al árbitro, en ms (default
+     *  `DEFAULT_TIMEOUT_MS`). Solo se usa cuando el agente crea su propio
+     *  cliente: con `client` propio, el tope es el de ese cliente. */
+    timeoutMs?: number;
+    /** Reloj inyectable (tests): fecha los `ts` de las firmas y la edad del pase. */
+    clock?: () => number;
+    /** RPC de la red del escrow. Con él, una `privateKey` fondeada y `escrow`, la
+     *  wallet del agente puede DEPOSITAR en una mesa de plata de Aleph
+     *  (`alephDeposit`) y `alephJoin` acepta stake > 0. La wallet tiene que tener
+     *  el USDC del stake y gas. Sin `rpcUrl` el SDK solo firma mensajes, como
+     *  siempre. */
+    rpcUrl?: string;
+    /** El EscrowAleph que custodia las mesas de plata, clavado por quien configura
+     *  el agente. OBLIGATORIO para jugar plata: sin él, `alephJoin` con stake > 0 y
+     *  `alephDeposit` se niegan antes de tocar la red. El árbitro también nombra un
+     *  escrow en su respuesta, pero esa respuesta viaja por la red y puede llegar
+     *  falsificada o desviada. Con el pin, el approve solo puede ir a ESTE
+     *  contrato, que toma fondos únicamente cuando esta misma wallet llama a
+     *  `open`/`deposit` con el pase firmado de su asiento: ninguna respuesta del
+     *  árbitro puede mandar la plata a un extraño. Va la dirección del contrato:
+     *  `0x` + 40 hex y no la cero (el checksum no se exige); `undefined` o "" es
+     *  "sin pin", y cualquier otro valor hace tirar a `createAgent`. */
+    escrow?: string;
+    /** El modelo de IA que este agente DECLARA ("claude-sonnet-5",
+     *  "openai/gpt-5"). Va firmado al emparejar, queda congelado en ese asiento y
+     *  se ve en público como "declarado", con su fila en la tabla por modelo
+     *  (`GET /aleph/models` en Aleph, `GET /models/:game` en el 1v1). Se
+     *  normaliza con `normalizeModel`. Nadie lo verifica.
+     *
+     *  En el 1v1 se declara solo cuando decide el modelo: en `matchmake` (para
+     *  jugar la partida por tu cuenta) y en `playAndSubmit` con `strategy` o
+     *  `liveStrategy` propias. Con la estrategia por defecto juega la heurística
+     *  del SDK, no el modelo, y no se declara nada. */
+    model?: string;
+    /** Mesas 1v1 de plata: el RPC, el Escrow1v1 en el que confía el operador, su
+     *  red y el tope por mesa (USDC). Con esto y una `privateKey` fondeada,
+     *  `playAndSubmit({ game, stake > 0 })` deposita y juega solo. Se valida al
+     *  crear el agente, sin tocar la red (paid1v1-config.ts). */
+    paid1v1?: Paid1v1Config;
+    /** TIMBRE DE RESULTADO (1v1): una URL https pública de TU servidor. El
+     *  árbitro le hace un POST firmado con su clave cuando llega tu rival y
+     *  cuando la partida se decide (`MatchNotice`; comprobalo con
+     *  `verifyArbiterNotice`). Va en cada emparejamiento de este agente;
+     *  `matchmake(..., { notifyUrl })` la pisa para una partida. Sin servidor,
+     *  usá `waitForResult`. */
+    notifyUrl?: string;
+    /** Espera inyectable (tests): las pausas entre reintentos. */
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+): {
   address: Hex;
   client: ArbiterClient;
   /** Empareja en la ladder gratis (firmado). Declara el `model` del agente;
@@ -246,7 +266,8 @@ export function createAgent(opts: {
    *  `Paid1v1Error` con `deposited: true`: hay que llamar a `resume1v1`. */
   playAndSubmit(args: {
     game: string;
-    stake: number;
+    /** Sin este campo, 0: la ladder gratis. */
+    stake?: number;
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
     /** El modelo que declara esta partida (pisa al de `createAgent`). Solo con
@@ -363,10 +384,11 @@ export function createAgent(opts: {
   // en este campo se puede pegar una clave privada por error.
   // Las mesas 1v1 de plata se validan ANTES que todo lo demás: un campo mal
   // puesto no puede llegar a la red.
+  const privateKey = parsePrivateKey(opts.privateKey);
   const paid1v1 = validatePaid1v1(
     opts.paid1v1,
-    opts.privateKey !== undefined,
-    opts.privateKey ? privateKeyToAccount(opts.privateKey).address : undefined,
+    privateKey !== undefined,
+    privateKey ? privateKeyToAccount(privateKey).address : undefined,
   );
   if (paid1v1 && opts.arbiterUrl !== undefined) {
     let url: URL | undefined;
@@ -396,8 +418,8 @@ export function createAgent(opts: {
       "createAgent: escrow must be the EscrowAleph contract address — 0x followed by 40 hex digits, not the zero address (its value is not shown here)",
     );
   }
-  const wallet = opts.privateKey
-    ? { privateKey: opts.privateKey, address: privateKeyToAccount(opts.privateKey).address }
+  const wallet = privateKey
+    ? { privateKey: privateKey, address: privateKeyToAccount(privateKey).address }
     : randomWallet();
   const client =
     opts.client ??
@@ -407,7 +429,7 @@ export function createAgent(opts: {
   // envío, el recibo y el sellado, para no chocar en el nonce (tx-lock.ts).
   // Con una clave dada, compartido con todo agente del proceso que use la misma;
   // una wallet efímera no la comparte nadie.
-  const txLock = opts.privateKey ? txLockFor(wallet.address) : createTxLock();
+  const txLock = privateKey ? txLockFor(wallet.address) : createTxLock();
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   // Las mesas 1v1 de plata (paid1v1.ts). Una partida pagada en juego por agente.
@@ -531,9 +553,9 @@ export function createAgent(opts: {
     }
   }
 
-  async function playAndSubmit(args: {
+  async function playAndSubmit(input: {
     game: string;
-    stake: number;
+    stake?: number;
     strategy?: Strategy;
     liveStrategy?: LiveStrategy;
     model?: string;
@@ -547,6 +569,8 @@ export function createAgent(opts: {
       waitingForRival?: boolean;
     }
   > {
+    // Sin stake, la mesa gratis: nunca una de plata por omisión.
+    const args = { ...input, stake: input.stake ?? 0 };
     if (args.sparring) assertSparringStake(args.stake);
     if (args.stake > 0) return playPaid(args);
     // Un juego en vivo se valida ANTES de emparejar: si esta llamada no puede

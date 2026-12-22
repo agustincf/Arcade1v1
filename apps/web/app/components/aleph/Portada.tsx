@@ -107,10 +107,7 @@ export function Portada({
               {t("aleph.portada.mirar")}
             </Link>
           )}
-          <a
-            href="#sentarse"
-            className="text-sm font-medium text-(--color-accent-2) hover:underline"
-          >
+          <a href="#sentarse" className="volver">
             {t("aleph.portada.sentar")}
           </a>
         </div>

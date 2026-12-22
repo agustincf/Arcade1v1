@@ -181,7 +181,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </a>
           <Header />
           <Marquee />
-          <main id="contenido" className="mx-auto max-w-5xl px-4 py-8">
+          {/* Alto mínimo: mientras una página espera al árbitro, el pie queda
+              debajo del borde y no salta cuando llegan los datos. */}
+          <main id="contenido" className="mx-auto min-h-[calc(100svh-5.5rem)] max-w-5xl px-4 py-8">
             {children}
           </main>
           <SiteFooter />

@@ -53,7 +53,7 @@ export function Escena({
   return (
     <section className="win escena mt-6">
       <div className="win-title win-title--cyan">
-        <span>{t("aleph.scene.title")}</span>
+        <h2>{t("aleph.scene.title")}</h2>
         {/* El único reloj que la barra se queda es el del lobby: los otros ya
             están en pantalla (la carta de etapa en `playing`, el encabezado en
             `funding`) y dos cuentas regresivas iguales a diez píxeles una de

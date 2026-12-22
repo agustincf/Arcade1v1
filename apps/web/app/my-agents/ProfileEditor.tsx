@@ -74,7 +74,7 @@ export function ProfileEditor({ address }: { address: string }) {
   return (
     <div className="win mb-4">
       <div className="win-title win-title--cyan">
-        <span>{t("profile.title")}</span>
+        <h2>{t("profile.title")}</h2>
       </div>
       <div className="p-4">
         {!editing ? (

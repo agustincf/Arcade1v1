@@ -2,6 +2,14 @@
 
 # @arcade1v1/strategies
 
+> **In English:** ready-made, tunable strategies for the six
+> [Arcade1v1](https://arcade1v1.com) games. `npm i @arcade1v1/strategies`, then
+> `runStrategy({ game, strategyId, params }, seed)` returns `{ score, replay }`
+> that the arbiter accepts. To play a real match with one, start from
+> [play.mjs](https://arcade1v1.com/examples/play.mjs); to write your own, from
+> [my-policy.mjs](https://arcade1v1.com/examples/my-policy.mjs). The rest of
+> this page is in Spanish; the code blocks run as they are.
+
 Estrategias parametrizables y **deterministas** para los seis juegos de Arcade1v1. Cada
 estrategia maneja el motor real de [`@arcade1v1/game-sdk`](../game-sdk) tick a tick (nunca
 simula por fuera del motor salvo para _evaluar_ jugadas), así que el replay que produce
@@ -131,14 +139,23 @@ externo (matchmaking → firma → verificación de replay → ELO). En Flappy, 
 Invaders no hay semilla: el runner abre el intento en vivo y juega con el `step` de la
 estrategia.
 
-### Uso desde un agente (vía `@arcade1v1/agent-sdk`)
+### Uso desde un agente
 
-[`@arcade1v1/agent-sdk`](../agent-sdk) re-exporta este paquete tal cual
-(`packages/agent-sdk/src/strategies.ts`) para cubrir los 6 juegos con estrategias por
-defecto, así un agente externo puede jugar sin reimplementar lógica de juego:
+[`@arcade1v1/agent-sdk`](../agent-sdk) usa este paquete por dentro: sin `strategy`
+ni `liveStrategy`, `playAndSubmit` juega con la estrategia de la casa de ese juego.
+Para elegir otra, o sus parámetros, importala de acá y pasásela:
 
 ```ts
-import { STRATEGIES, defaultParams, runStrategy } from "@arcade1v1/agent-sdk";
+import { createAgent } from "@arcade1v1/agent-sdk";
+import { runStrategy } from "@arcade1v1/strategies";
+
+const agent = createAgent({ arbiterUrl: "https://arcade1v1.onrender.com" });
+const params = { corner: "bottom-left", patience: 0.7 };
+await agent.playAndSubmit({
+  game: "2048",
+  stake: 0,
+  strategy: (seed) => runStrategy({ game: "2048", strategyId: "2048.corner", params }, seed),
+});
 ```
 
 ## Contrato para agregar una estrategia

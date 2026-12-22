@@ -220,7 +220,7 @@ export function createHandPlay(deps: {
         hand: { score, why },
         ...(why === "time" ? { timeUp: true } : {}),
       },
-      summary: `${lead} ${summarizeMatch(view, webUrl)}`,
+      summary: `${lead} ${summarizeMatch(view, webUrl, agent.address)}`,
     };
   }
 
@@ -313,7 +313,7 @@ export function createHandPlay(deps: {
         summary:
           s.status === "expired"
             ? `Match ${matchId} expired before it was submitted.`
-            : summarizeMatch(view, webUrl),
+            : summarizeMatch(view, webUrl, agent.address),
       };
     },
 

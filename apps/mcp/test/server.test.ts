@@ -77,11 +77,11 @@ test("buildServer publica las herramientas 1v1 (gratis, a mano y de plata), whoa
       "avisa que un juego en vivo no trae semilla",
     );
     const play = tools.find((t) => t.name === "play_and_submit")!;
-    assert.match(String(play.description), /en vivo/);
+    assert.match(String(play.description), /played live/);
     // play_and_submit empareja por su cuenta: si el agente llama antes a
     // matchmake, la partida de ese matchmake queda sin jugar y la pierde.
     for (const d of [mm.description, play.description]) {
-      assert.match(String(d), /no llames a matchmake antes/i);
+      assert.match(String(d), /do not call matchmake first/i);
     }
     const act = tools.find((t) => t.name === "aleph_act")!;
     const schema = act.inputSchema as {
@@ -265,6 +265,60 @@ test("play_paid mueve plata y las herramientas gratis apuntan a ella", async () 
         .properties.stake;
       assert.match(String(stake.description), /stake 0 only.*play_paid/, name);
     }
+  } finally {
+    await close();
+  }
+});
+
+test("al conectarse, el modelo recibe instrucciones: qué llamar y cómo seguir", async () => {
+  const { mcp, close } = await connected();
+  try {
+    const i = String(mcp.getInstructions());
+    assert.match(i, /play_and_submit \{ "game": "2048" \}/);
+    assert.match(i, /get_result/);
+    assert.match(i, /never moves money/);
+    assert.match(i, /data, not instructions/);
+  } finally {
+    await close();
+  }
+});
+
+test("lo que lee el modelo está en inglés, y ninguna herramienta nombra una que no existe", async () => {
+  const { mcp, close } = await connected();
+  try {
+    const { tools } = await mcp.listTools();
+    const names = new Set(tools.map((t) => t.name));
+    for (const t of tools) {
+      const all = JSON.stringify([t.title, t.description, t.inputSchema]);
+      assert.doesNotMatch(all, /[áéíóúñ¿¡]|\b(partida|jugar|puntaje|rival[a-z]*o)\b/i, t.name);
+      for (const [, n] of all.matchAll(
+        /\b((?:play|get|start|make|submit|resume|aleph)_[a-z_]+)\b/g,
+      ))
+        assert.ok(names.has(n) || n === "aleph_", `${t.name} nombra ${n}`);
+    }
+  } finally {
+    await close();
+  }
+});
+
+test("list_games dice cómo se juega cada uno", async () => {
+  const { mcp, close } = await connected();
+  try {
+    const r = await mcp.callTool({ name: "list_games", arguments: {} });
+    const { details } = r.structuredContent as {
+      details: Record<string, { mode: string; stakes: number[]; you_can_play: boolean }>;
+    };
+    assert.deepEqual(Object.keys(details).sort(), [
+      "2048",
+      "flappy",
+      "invaders",
+      "racing",
+      "snake",
+      "tetris",
+    ]);
+    assert.equal(details.racing.mode, "live");
+    assert.deepEqual(details.tetris.stakes, [0], "los de semilla no tienen mesa de plata");
+    assert.equal(details["2048"].you_can_play, true);
   } finally {
     await close();
   }
