@@ -6,8 +6,8 @@
 //
 // Se activa con ALEPH_ESCROW_ADDRESS (contrato aparte del 1v1: ESCROW_ADDRESS).
 // Su red puede ser OTRA que la del 1v1 (ALEPH_CHAIN_ID y ALEPH_RPC_URL; si
-// faltan, las del 1v1): mainnet arranca solo con el 1v1 y las mesas de plata de
-// Aleph siguen en testnet (decisión 6 de docs/MAINNET.md). Misma wallet del
+// faltan, las del 1v1): mainnet arranca con el 1v1 y las mesas de plata de
+// Aleph van después (decisión 6 de docs/MAINNET.md). Misma wallet del
 // árbitro en las dos redes, y la misma COLA de escrituras de onchain.ts: con
 // una red sola comparten el nonce, y con dos solo se ordenan de a una.
 import {
@@ -33,7 +33,7 @@ let alephPub: ReturnType<typeof readClient> | null = null;
 let alephWallet: ReturnType<typeof writeClients>["wallet"] | null = null;
 
 /** El cliente de lectura de la red de Aleph. */
-function alephReadClient(): ReturnType<typeof readClient> {
+export function alephReadClient(): ReturnType<typeof readClient> {
   if (!ownNetwork()) return readClient();
   alephPub ??= createPublicClient({
     chain: chainFor(alephChainIdFromEnv()),
@@ -79,7 +79,8 @@ export interface AlephOnchainRoom {
 
 export interface AlephChain {
   readRoom(roomId: Hex): Promise<AlephOnchainRoom>;
-  feeBps(): Promise<number>;
+  /** La comisión que el contrato le va a cobrar a ESTA sala. */
+  feeBps(roomId: Hex): Promise<number>;
   usdcAddress(): Promise<Hex>;
   /** Cancela (reembolsa a los que depositaron). Devuelve el hash. */
   cancelRoom(roomId: Hex): Promise<Hex>;
@@ -156,6 +157,24 @@ export async function sendAlephWrite(
   return hash;
 }
 
+/** La comisión que `settle` le va a cobrar a la sala: la que congeló al abrirse
+ *  (`frozenFeeBpsOf`). El contrato anterior a la revisión de 2026-12 no tiene esa
+ *  función y cobra la vigente: ahí la llamada REVIERTE, y se lee `feeBps`. Un nodo
+ *  que no contesta no es un revert (viem los mezcla: a un -32603 también lo llama
+ *  `ContractFunctionRevertedError`), y se deja pasar para reintentar. */
+export async function readRoomFeeBps(
+  pub: Pick<ReturnType<typeof readClient>, "readContract">,
+  roomId: Hex,
+): Promise<number> {
+  const escrow = { address: ESCROW, abi: escrowAlephAbi } as const;
+  try {
+    return await pub.readContract({ ...escrow, functionName: "frozenFeeBpsOf", args: [roomId] });
+  } catch (e) {
+    if (!/execution reverted/i.test((e as Error).message)) throw e;
+    return await pub.readContract({ ...escrow, functionName: "feeBps" });
+  }
+}
+
 function realAlephChain(): AlephChain {
   let usdc: Hex | undefined;
   // Toda escritura va por la cola (nonce compartido). El reintento con backoff
@@ -189,15 +208,7 @@ function realAlephChain(): AlephChain {
         depositors: (dep as readonly string[]).map((a) => a.toLowerCase()),
       };
     },
-    async feeBps() {
-      return Number(
-        await alephReadClient().readContract({
-          address: ESCROW,
-          abi: escrowAlephAbi,
-          functionName: "feeBps",
-        }),
-      );
-    },
+    feeBps: (roomId) => readRoomFeeBps(alephReadClient(), roomId),
     async usdcAddress() {
       usdc ??= (await alephReadClient().readContract({
         address: ESCROW,

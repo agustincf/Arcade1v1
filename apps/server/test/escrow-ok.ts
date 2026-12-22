@@ -14,3 +14,16 @@ export async function escrowVerified(): Promise<void> {
     allowedStakes: e.stakes,
   }));
 }
+
+/** Lo mismo para las mesas de plata de ALEPH, que tienen su propio contrato y
+ *  su propio veredicto (aleph.ts, `alephEscrowCheck`). */
+export async function alephEscrowVerified(): Promise<void> {
+  const { alephEscrowCheck, alephEscrowExpect } = await import("../src/aleph.js");
+  await alephEscrowCheck.verify(alephEscrowExpect(), async (e) => ({
+    chainId: e.chainId,
+    hasCode: true,
+    arbiter: e.arbiter,
+    feeBps: e.feeBps,
+    allowedStakes: e.stakes,
+  }));
+}

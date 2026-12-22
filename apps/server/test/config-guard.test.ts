@@ -278,38 +278,101 @@ test("mesas de plata del 1v1 sin Redis: no arranca (F7)", () => {
   }
 });
 
-test("Aleph en su propia red (decisión 6): mainnet solo con el 1v1", () => {
-  // 1v1 en mainnet y Aleph sin red propia: Aleph caería en mainnet.
-  const onMainnet = {
-    ...MONEY,
-    ALEPH_CHAIN_ID: undefined,
-    ALEPH_RPC_URL: undefined,
-  } as unknown as NodeJS.ProcessEnv;
-  assert.ok(productionConfigErrors(onMainnet).some((e) => /EscrowAleph no está auditado/.test(e)));
-
+test("Aleph en su propia red, distinta de la del 1v1", () => {
   // Aleph en testnet, pero sin su nodo: leería y pagaría en la red del 1v1.
-  const sinNodo = { ...onMainnet, ALEPH_CHAIN_ID: "84532" } as unknown as NodeJS.ProcessEnv;
+  const sinNodo = { ...MONEY, ALEPH_RPC_URL: undefined } as unknown as NodeJS.ProcessEnv;
   assert.ok(productionConfigErrors(sinNodo).some((e) => /falta ALEPH_RPC_URL/.test(e)));
-
   // Con su red y su nodo: bien.
-  const bien = {
-    ...sinNodo,
-    ALEPH_RPC_URL: "https://sepolia.base.org",
-  } as unknown as NodeJS.ProcessEnv;
-  assert.deepEqual(productionConfigErrors(bien), []);
-
+  assert.deepEqual(productionConfigErrors(MONEY), []);
   // Sin mesas de plata de Aleph no hace falta nada de esto.
-  assert.deepEqual(
-    productionConfigErrors({ ...onMainnet, ALEPH_STAKES: "0" } as unknown as NodeJS.ProcessEnv),
-    [],
-  );
+  assert.deepEqual(productionConfigErrors({ ...sinNodo, ALEPH_STAKES: "0" }), []);
   // Un ALEPH_CHAIN_ID raro se avisa.
   assert.ok(
-    productionConfigErrors({
-      ...bien,
-      ALEPH_CHAIN_ID: "sepolia",
-    } as unknown as NodeJS.ProcessEnv).some((e) => /ALEPH_CHAIN_ID inválido/.test(e)),
+    productionConfigErrors({ ...MONEY, ALEPH_CHAIN_ID: "sepolia" }).some((e) =>
+      /ALEPH_CHAIN_ID inválido/.test(e),
+    ),
   );
+});
+
+// ---- Aleph en Base mainnet: el bloqueo se cambió por chequeos (2026-12-21) -------
+
+/** Las mesas de plata de Aleph en Base mainnet, bien configuradas. */
+const ALEPH_MAINNET = {
+  ...MONEY,
+  ALEPH_CHAIN_ID: "8453",
+  ALEPH_RPC_URL: undefined, // misma red que el 1v1: usa su nodo
+} as unknown as NodeJS.ProcessEnv;
+
+test("Aleph con plata en Base mainnet: bien configurado, arranca", () => {
+  assert.deepEqual(productionConfigErrors(ALEPH_MAINNET), []);
+  assert.deepEqual(
+    productionConfigErrors({ ...ALEPH_MAINNET, ALEPH_MAX_AT_STAKE_USDC: "16" }),
+    [],
+    "una sala llena de la mesa de 2 entra justo",
+  );
+});
+
+test("Aleph con plata: el tope apagado no arranca en Base mainnet, sí en testnet", () => {
+  assert.ok(
+    productionConfigErrors({ ...ALEPH_MAINNET, ALEPH_MAX_AT_STAKE_USDC: "0" }).some((e) =>
+      /ALEPH_MAX_AT_STAKE_USDC=0.*obligatorio/.test(e),
+    ),
+  );
+  assert.deepEqual(productionConfigErrors({ ...MONEY, ALEPH_MAX_AT_STAKE_USDC: "0" }), []);
+});
+
+test("Aleph con plata: un tope mal escrito no cae en silencio al default", () => {
+  for (const bad of ["cien", "-5", "100usdc", "1e2"]) {
+    assert.ok(
+      productionConfigErrors({ ...ALEPH_MAINNET, ALEPH_MAX_AT_STAKE_USDC: bad }).some((e) =>
+        e.includes("ALEPH_MAX_AT_STAKE_USDC inválido"),
+      ),
+      bad,
+    );
+  }
+});
+
+test("Aleph con plata: un tope menor que una sala llena la dejaría cerrada para siempre", () => {
+  const env = { ...ALEPH_MAINNET, ALEPH_STAKES: "0,2,5", ALEPH_MAX_AT_STAKE_USDC: "39" };
+  assert.ok(productionConfigErrors(env).some((e) => /8 × 5 USDC/.test(e)));
+  // Con salas de hasta 4, una llena de la mesa de 5 son 20.
+  assert.deepEqual(productionConfigErrors({ ...env, ALEPH_MAX_SEATS: "4" }), []);
+  // El default también se compara: 100 no alcanza para una sala de 8 × 20.
+  assert.ok(
+    productionConfigErrors({ ...ALEPH_MAINNET, ALEPH_STAKES: "0,20" }).some((e) =>
+      /8 × 20 USDC/.test(e),
+    ),
+  );
+});
+
+test("Aleph con plata: la ventana de juego tiene que alcanzar para una sala entera", () => {
+  // Si el plazo del contrato vence antes que la partida, el premio termina en
+  // reembolso: 24 fases de 10 minutos son 4 horas, y la ventana es de 3.
+  const env = { ...ALEPH_MAINNET, ALEPH_PHASE_MS: "600000" };
+  assert.ok(productionConfigErrors(env).some((e) => /ALEPH_PLAY_WINDOW_MS/.test(e)));
+  assert.deepEqual(productionConfigErrors({ ...env, ALEPH_PLAY_WINDOW_MS: "14400000" }), []);
+});
+
+test("Aleph con plata: una sala no puede tener los depósitos trabados más de 2 días", () => {
+  // El contrato rechazaría el primer depósito ("deadlines too far", AL-05): la
+  // guarda lo dice al arrancar, antes de sentar a nadie.
+  const env = { ...ALEPH_MAINNET, ALEPH_PLAY_WINDOW_MS: String(3 * 24 * 60 * 60_000) };
+  assert.ok(productionConfigErrors(env).some((e) => /2 días/.test(e)));
+});
+
+test("Aleph con plata: el escrow de Aleph no puede ser el del 1v1", () => {
+  const env = {
+    ...ALEPH_MAINNET,
+    ALEPH_ESCROW_ADDRESS: String(ALEPH_MAINNET.ESCROW_ADDRESS).toUpperCase().replace("0X", "0x"),
+  };
+  assert.ok(
+    productionConfigErrors(env).some((e) => /es la misma dirección que ESCROW_ADDRESS/.test(e)),
+  );
+});
+
+test("sin mesas de plata de Aleph, nada de su configuración de plata molesta", () => {
+  const env = { ...ALEPH_MAINNET, ALEPH_STAKES: "0", ALEPH_MAX_AT_STAKE_USDC: "0" };
+  assert.deepEqual(productionConfigErrors(env), []);
 });
 
 test("PAID_SEEDED_GAMES=1 (plata en 2048, Tetris y Snake) no arranca en Base mainnet", () => {

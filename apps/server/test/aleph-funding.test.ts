@@ -28,6 +28,7 @@ process.env.ALEPH_MAX_SEATS = "4";
 const V = await import("../src/aleph.js");
 const C = await import("../src/aleph-chain.js");
 const S = await import("../src/sign.js");
+await (await import("./escrow-ok.js")).alephEscrowVerified();
 
 const T0 = 1_800_000_000_000;
 const wallets = () => {
@@ -96,6 +97,11 @@ function fakeChain() {
     calls,
     /** Lecturas de la comisión: una por tabla ARMADA (y por lo tanto firmada). */
     feeReads: 0,
+    /** De qué sala se preguntó la comisión, en cada lectura. */
+    feeRooms: [] as string[],
+    /** La comisión que cobra el contrato. En el anterior al redespliegue de
+     *  2026-12 es la vigente: el dueño la puede cambiar con salas en juego. */
+    fee: 1500,
     /** Lecturas de sala: una sala ya cerrada no se vuelve a leer nunca más. */
     roomReads: 0,
     failSettleTimes(n: number, message = "rpc down") {
@@ -127,9 +133,10 @@ function fakeChain() {
         ? { status: r.status, paidCount: r.depositors.length, depositors: [...r.depositors] }
         : { status: ALEPH_ESCROW_STATUS.None, paidCount: 0, depositors: [] };
     },
-    async feeBps() {
+    async feeBps(roomId: Hex) {
       f.feeReads++;
-      return 1500;
+      f.feeRooms.push(roomId);
+      return f.fee;
     },
     async usdcAddress() {
       return ("0x" + "0".repeat(39) + "1") as Hex;
@@ -149,6 +156,13 @@ function fakeChain() {
         failSettle--;
         throw new Error(settleError);
       }
+      // Lo que exige el contrato: `sum <= net && net - sum < n`, con la comisión
+      // que tenga EN ESE MOMENTO.
+      const n = BigInt(seats.length);
+      const pot = 2_000_000n * n;
+      const net = pot - (pot * BigInt(f.fee)) / 10_000n;
+      const sum = amounts.reduce((x, y) => x + y, 0n);
+      if (sum > net || net - sum >= n) throw new Error("execution reverted: bad sum");
       rooms.get(roomId)!.status = ALEPH_ESCROW_STATUS.Settled;
       return ("0x" + "5".repeat(64)) as Hex;
     },
@@ -625,6 +639,7 @@ test("al liquidar: tabla en USDC que cierra exacto, firma publicada, settle envi
   // llegó una hora después, con la primera ya vencida, así que se firmó de
   // nuevo la MISMA tabla con otro plazo (y la comisión no se volvió a leer).
   assert.equal(chain.feeReads, 1, "la comisión se lee una vez: una sola tabla");
+  assert.deepEqual(chain.feeRooms, [roomId], "y es la de ESTA sala: cada una congeló la suya");
   assert.deepEqual(settles[0].args[2], sent[2], "el reintento manda la misma tabla");
   assert.notEqual(sent[4], firstSig, "con una firma nueva: la primera ya había vencido");
   assert.equal(sent[4], v.payoutSig, "se manda exactamente la firma que se publica");
@@ -694,6 +709,100 @@ test("una firma todavía vigente se reusa; una a punto de vencer se renueva sobr
   assert.equal(chain.feeReads, 1, "sin volver a armarla");
   const v = (await V.getAlephRoom(roomId, undefined, nearExpiry + 1))!;
   assert.equal(v.settleTx, "0x" + "5".repeat(64), "y esta vez pagó");
+  C.setAlephChainForTest(undefined);
+});
+
+// ---- Los dos hallazgos de la revisión que el árbitro puede tapar sin tocar el
+// contrato (docs/auditorias/2026-12-21-revision-escrow-aleph.md) ----------------
+
+/** Hasta cuándo puede valer la tabla: cuando el contrato abre `refundExpired`. */
+const refundOpensAt = () => T0 + V.ALEPH_FUNDING_MS + V.ALEPH_PLAY_WINDOW_MS + 30 * 60_000;
+
+test("AL-02: una tabla firmada tarde vence cuando se abre el reembolso, ni un segundo después", async () => {
+  V.__resetAlephForTest();
+  const chain = fakeChain();
+  C.setAlephChainForTest(chain);
+  const { roomId } = await settledRoom(chain);
+  // El árbitro estuvo caído y vuelve 10 minutos antes de que abra el reembolso:
+  // con los 30 minutos de siempre, la firma valdría 20 a la vez que el reembolso.
+  const tarde = refundOpensAt() - 10 * 60_000;
+  await V.alephChainTick(tarde);
+  const [sent] = chain.calls.filter((c) => c.fn === "settle");
+  assert.equal(sent.args[3], BigInt(Math.floor(refundOpensAt() / 1000)));
+  const v = (await V.getAlephRoom(roomId, undefined, tarde))!;
+  assert.equal(v.settleTx, "0x" + "5".repeat(64), "y todavía llega a pagar");
+  C.setAlephChainForTest(undefined);
+});
+
+test("AL-02: si ya no se puede firmar a tiempo, el árbitro reembolsa a todos en vez de competir con el reembolso", async () => {
+  V.__resetAlephForTest();
+  const chain = fakeChain();
+  C.setAlephChainForTest(chain);
+  const { roomId } = await settledRoom(chain);
+  await V.alephChainTick(refundOpensAt() + 1);
+  assert.deepEqual(
+    chain.calls.map((c) => c.fn),
+    ["cancelRoom"],
+    "ninguna firma nueva",
+  );
+  const v = (await V.getAlephRoom(roomId, undefined, refundOpensAt() + 1))!;
+  assert.equal(v.payoutSig, undefined);
+  assert.equal(v.settleOutcome, "refunded");
+  assert.equal(v.refundTx, "0x" + "c".repeat(64), "y se ve con qué transacción volvió la plata");
+  assert.deepEqual(V.openAlephPaidRooms(), []);
+  await V.alephChainTick(refundOpensAt() + 60 * 60_000);
+  assert.equal(chain.calls.length, 1, "cerrada");
+  C.setAlephChainForTest(undefined);
+});
+
+test("AL-02: una sala que no existe en este contrato (cambio de red) también se cierra ahí, sin mandar nada", async () => {
+  V.__resetAlephForTest();
+  const chain = fakeChain();
+  C.setAlephChainForTest(chain);
+  const { roomId, end } = await settledRoom(chain);
+  chain.rooms.delete(roomId);
+  chain.failSettleTimes(99, "execution reverted: not funded");
+  await V.alephChainTick(end + 1);
+  assert.deepEqual(V.openAlephPaidRooms(), [roomId], "todavía podría ser un nodo atrasado");
+  await V.alephChainTick(refundOpensAt() + 1);
+  assert.deepEqual(V.openAlephPaidRooms(), []);
+  assert.equal(chain.calls.filter((c) => c.fn === "cancelRoom").length, 0);
+  C.setAlephChainForTest(undefined);
+});
+
+for (const fee of [1000, 2000]) {
+  test(`AL-01: si la comisión del contrato cambió (a ${fee}) con la tabla ya firmada, se rehace y paga`, async () => {
+    V.__resetAlephForTest();
+    const chain = fakeChain();
+    C.setAlephChainForTest(chain);
+    const { roomId, end } = await settledRoom(chain);
+    chain.failSettleTimes(1); // firma la tabla con 15 %, pero la transacción no sale
+    await V.alephChainTick(end + 1);
+    chain.fee = fee; // el dueño la cambia: con la tabla vieja, "bad sum" para siempre
+    const t1 = end + 60_000;
+    await V.alephChainTick(t1); // choca y se entera
+    await V.alephChainTick(t1 + 5_000); // en la vuelta siguiente, con la tabla nueva
+    const v = (await V.getAlephRoom(roomId, undefined, t1 + 5_000))!;
+    assert.equal(v.settleTx, "0x" + "5".repeat(64), "el premio se paga");
+    assert.equal(V.alephLog(roomId, t1 + 5_000).usdc!.feeBps, fee);
+    assert.equal(chain.feeReads, 3, "una por tabla armada y una para entender el rechazo");
+    C.setAlephChainForTest(undefined);
+  });
+}
+
+test("un 'bad sum' con la comisión de siempre NO rehace la tabla: sería otra orden de pago", async () => {
+  V.__resetAlephForTest();
+  const chain = fakeChain();
+  C.setAlephChainForTest(chain);
+  const { roomId, end } = await settledRoom(chain);
+  chain.failSettleTimes(1, "execution reverted: bad sum");
+  await V.alephChainTick(end + 1);
+  const antes = (await V.getAlephRoom(roomId, undefined, end + 1))!;
+  assert.ok(antes.payoutSig);
+  await V.alephChainTick(end + 2);
+  assert.equal(chain.calls.length, 1, "backoff, como cualquier otro fallo");
+  await V.alephChainTick(end + 60_000);
+  assert.equal(chain.calls[1].args[4], antes.payoutSig, "la misma firma");
   C.setAlephChainForTest(undefined);
 });
 

@@ -170,6 +170,49 @@
                       },
                       "additionalProperties": true
                     },
+                    "aleph": {
+                      "type": "object",
+                      "properties": {
+                        "escrow": {
+                          "type": "string",
+                          "description": "ok when Aleph's money tables are open."
+                        },
+                        "paidOpen": {
+                          "type": "integer",
+                          "description": "Money rooms not yet closed on chain."
+                        },
+                        "network": {
+                          "type": "object",
+                          "properties": {
+                            "chainId": {
+                              "type": "integer",
+                              "description": "Aleph's network: it may not be the 1v1's."
+                            },
+                            "escrow": {
+                              "type": "string",
+                              "description": "The EscrowAleph the money tables deposit into."
+                            }
+                          },
+                          "additionalProperties": true
+                        },
+                        "paidCap": {
+                          "type": "object",
+                          "properties": {
+                            "max": {
+                              "type": "number",
+                              "description": "Cap on the USDC at stake at once in Aleph's money tables."
+                            },
+                            "atStake": {
+                              "type": "number",
+                              "description": "USDC at stake now: a lobby counts as a full table, a closed room as its seats × stake."
+                            }
+                          },
+                          "additionalProperties": true
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Only when this arbiter has Aleph money tables."
+                    },
                     "rules": {
                       "type": "object",
                       "additionalProperties": {

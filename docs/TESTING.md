@@ -91,7 +91,7 @@ entirely from the root.
 | `packages/agent-sdk` (16) | `agent-1v1-money.test.ts`, `agent-1v1-play.test.ts`, `agent-aleph.test.ts`, `agent.test.ts`, `aleph-client.test.ts`, `aleph-llm.test.ts`, `aleph-sign.test.ts`, `aleph-text.test.ts`, `client.test.ts`, `live-client.test.ts`, `paid1v1-config.test.ts`, `racing-llm.test.ts`, `rules-guard.test.ts`, `sign.test.ts`, `strategies.test.ts`, `tx-lock.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node:test`            |
 | `packages/game-sdk` (19)  | `aleph-azar.test.ts`, `aleph-invariants.test.ts`, `aleph-rules.test.ts`, `aleph-usdc.test.ts`, `aleph.test.ts`, `auth.test.ts`, `chain.test.ts`, `engines.test.ts`, `escrow1v1.test.ts`, `flappy-live-driver.test.ts`, `flappy-live-session.test.ts`, `flappy-live.test.ts`, `invaders-live-play.test.ts`, `invaders-live.test.ts`, `live.test.ts`, `racing-fairness.test.ts`, `racing-live-play.test.ts`, `racing-live.test.ts`, `sha256.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `node:test`            |
 | `packages/strategies` (5) | `invaders-live-step.test.ts`, `live-step.test.ts`, `racing-live-step.test.ts`, `strategies-v2.test.ts`, `strategies.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `node:test`            |
-| `packages/contracts`      | `Escrow1v1.t.sol` (50 tests), `Escrow1v1.preauditoria.t.sol` (29), `Escrow1v1.presupuesto.t.sol` (5), `EscrowAleph.t.sol` (63), `invariant/Escrow1v1.invariant.t.sol` (4 invariants + 1 canary), `fork/Escrow1v1.fork.t.sol` (10, need `BASE_RPC_URL`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Foundry (`forge test`) |
+| `packages/contracts`      | `Escrow1v1.t.sol` (50 tests), `Escrow1v1.preauditoria.t.sol` (29), `Escrow1v1.presupuesto.t.sol` (5), `EscrowAleph.t.sol` (63), `EscrowAleph.revision.t.sol` (26), `EscrowAleph.presupuesto.t.sol` (5), `invariant/Escrow1v1.invariant.t.sol` (4 invariants + 1 canary), `invariant/EscrowAleph.invariant.t.sol` (3 + 1 canary), `fork/Escrow1v1.fork.t.sol` (10) and `fork/EscrowAleph.fork.t.sol` (8), both need `BASE_RPC_URL`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Foundry (`forge test`) |
 
 **No tests exist for:**
 
@@ -187,6 +187,14 @@ Since the pre-audit of `Escrow1v1` (2026-10, see
   realistic bugs one at a time and requires the suite (minus the fork tests)
   to catch every one.
 
+`EscrowAleph` has the same layers since its review of 2026-12-21
+([report](auditorias/2026-12-21-revision-escrow-aleph.md)):
+`EscrowAleph.revision.t.sol` (26 tests: each fix, `test_AL0x_*`, and each attack it
+withstands), `EscrowAleph.presupuesto.t.sol` (5, the exact per-payment gas budget),
+`test/invariant/EscrowAleph.invariant.t.sol`, `test/fork/EscrowAleph.fork.t.sol` (8)
+and `mutantes-aleph.mjs` (48 bugs; `--parte 1/3` runs one third, to split it across
+processes).
+
 ```bash
 cd packages/contracts
 forge test -vv
@@ -252,12 +260,22 @@ monorepo's Node dependencies installed (`npm install` at the repo root).
   ```bash
   bash packages/contracts/check-aleph-deploy.sh
   ```
+- **`check-mainnet-deploy.sh [--aleph]`** — Rehearses the mainnet deploy of
+  `Escrow1v1` (or `EscrowAleph`) on a Base mainnet fork with Circle's real USDC:
+  the installer's checks, the deploy, the read-back, the Safe accepting
+  ownership, and then real games on that contract with the arbiter on chain
+  `8453`. Needs a Base RPC (`BASE_RPC_URL`, the public one by default); each one
+  uses its own port, so both can run at once.
+  ```bash
+  bash packages/contracts/check-mainnet-deploy.sh --aleph
+  ```
 - **`check-aleph-e2e.sh`** — Full Aleph money-table path on a local `anvil`
   chain with the real arbiter: deploys `BlacklistUSDC` + `EscrowAleph`, has 4
   wallets deposit and play a room end to end, and confirms the signed payout
   table pays everyone in one transaction (commission plus rounding dust to the
   platform, escrow left at zero, and no seat left with a USDC allowance to the
-  escrow: the SDK approves exactly one stake); then repeats with an incomplete
+  escrow: the SDK approves exactly one stake), with the fee raised while the room
+  is funded, which must not change what that room pays; then repeats with an incomplete
   funding that the arbiter cancels and confirms only the depositors are
   refunded; a seat presents the table before the arbiter's `settle` (mined
   reverted, not taken as a payment); a seat is blacklisted before settlement,

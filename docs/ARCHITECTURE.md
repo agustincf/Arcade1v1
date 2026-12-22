@@ -609,7 +609,8 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
 
 - **Money tables** (stage 4) — three modules, one per side of the deposit:
   `EscrowAleph.sol` (`packages/contracts/src`) custodies N stakes behind a
-  signed seat list and pays a signed payout table in one transaction;
+  signed seat list and pays a signed payout table in one transaction, with the
+  fee that was in force when the room opened;
   `aleph-chain.ts` plus the `funding` phase in `aleph.ts` (`apps/server`) read
   the chain, convert the units table to USDC and drive `settle`/`cancelRoom`;
   `alephDeposit` in `@arcade1v1/agent-sdk` (wrapped by the MCP's
@@ -747,7 +748,10 @@ arcade:lease:epoch`, which is atomic; the owner is the instance holding the
   Redis (`arcade:network1v1`); if it boots with another one while paid matches
   of the previous network are still open, paid tables stay closed
   (`escrow: "blocked"`) until those matches finish on their own, and the log
-  lists which deposits to refund by hand on the old network.
+  lists which deposits to refund by hand on the old network. With Aleph money
+  tables, `aleph` carries the same five fields for `EscrowAleph`
+  (`aleph-escrow-check` job, `ALEPH_MAX_AT_STAKE_USDC`, 100 by default, and
+  `arcade:networkAleph`), so one format can be closed while the other stays open.
 
 Design: `docs/superpowers/specs/2026-09-18-traspaso-con-timbre-design.md`.
 

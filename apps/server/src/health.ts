@@ -6,10 +6,53 @@ import { deployedCommit } from "./version.js";
 import { escrowGate } from "./escrow-check.js";
 import { escrowAddress, onchainEnabled } from "./onchain.js";
 import { chainIdFromEnv } from "./env.js";
-import { networkSwitchPending } from "./network-switch.js";
+import { alephNetworkSwitch, networkSwitchPending } from "./network-switch.js";
 import { openPaidMatches, paidAtStake, paidMaxAtStake } from "./matchmaking.js";
+import {
+  ALEPH_STAKES,
+  alephAtStake,
+  alephEnabled,
+  alephEscrowCheck,
+  openAlephPaidRooms,
+} from "./aleph.js";
+import { alephChainId, alephEscrowAddress, alephOnchainEnabled } from "./aleph-chain.js";
+import { alephMaxAtStake } from "./aleph-limits.js";
 
 const COMMIT = deployedCommit();
+
+interface NetworkSwitchInfo {
+  from: string;
+  to: string;
+  open: number;
+}
+
+/** El estado de las mesas de plata de un contrato, como lo publica /health. */
+interface PaidInfo {
+  escrow: string;
+  paidOpen: number;
+  networkSwitch?: NetworkSwitchInfo;
+  network: { chainId: number; escrow: string };
+  paidCap?: { max: number; atStake: number };
+}
+
+/** Lo mismo que el 1v1 publica suelto, para las mesas de plata de Aleph: son
+ *  otro contrato, puede estar en otra red y tiene su propio tope. Una sala
+ *  cuenta en `atStake` por la mesa llena mientras es un lobby y por sus asientos
+ *  después. Sin mesas de plata, no aparece. */
+function alephPaid(): PaidInfo | undefined {
+  const offers = alephEnabled() && ALEPH_STAKES.some((s) => s > 0);
+  const open = openAlephPaidRooms().length;
+  if (!alephOnchainEnabled() || (!offers && open === 0)) return undefined;
+  const sw = alephNetworkSwitch.pending();
+  const max = alephMaxAtStake();
+  return {
+    escrow: sw ? "blocked" : alephEscrowCheck.gate().status,
+    paidOpen: open,
+    ...(sw ? { networkSwitch: sw } : {}),
+    network: { chainId: alephChainId(), escrow: alephEscrowAddress().toLowerCase() },
+    ...(max > 0 ? { paidCap: { max, atStake: alephAtStake() } } : {}),
+  };
+}
 
 /** `escrow` (solo con el escrow del 1v1 activo): "ok", "blocked" o
  *  "unverified", el veredicto del chequeo contra la cadena (escrow-check.ts).
@@ -28,19 +71,22 @@ const COMMIT = deployedCommit();
  *  `paidCap` (con el escrow activo y un tope): los USDC en juego ahora en mesas
  *  1v1 de plata (`atStake`, el pozo entero de cada una abierta) y el tope
  *  (`max`). Con `atStake + 2 × stake > max` no se abre una mesa nueva de ese
- *  stake (PAID_TABLES_FULL); sentarse frente a quien espera sí. */
+ *  stake (PAID_TABLES_FULL); sentarse frente a quien espera sí.
+ *  `aleph` (con mesas de plata de Aleph): lo mismo, de su contrato. */
 export function healthBody(): {
   ok: true;
   commit: string | null;
   mode: string;
   escrow?: string;
   paidOpen?: number;
-  networkSwitch?: { from: string; to: string; open: number };
+  networkSwitch?: NetworkSwitchInfo;
   network?: { chainId: number; escrow: string };
   paidCap?: { max: number; atStake: number };
+  aleph?: PaidInfo;
   rules: Record<string, number>;
 } {
   const sw = networkSwitchPending();
+  const aleph = alephPaid();
   return {
     ok: true,
     commit: COMMIT,
@@ -56,6 +102,7 @@ export function healthBody(): {
             : {}),
         }
       : {}),
+    ...(aleph ? { aleph } : {}),
     rules: RULES_V,
   };
 }

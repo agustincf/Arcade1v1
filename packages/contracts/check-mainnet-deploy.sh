@@ -18,7 +18,12 @@
 # Lo único que no se ensaya es MetaMask: acá firma una clave de prueba (la firma
 # con MetaMask se ensaya en Base Sepolia con prueba-metamask-sepolia.sh).
 #
-# Requiere Foundry y `npm ci`. Uso: bash packages/contracts/check-mainnet-deploy.sh
+# Con --aleph ensaya lo mismo para EscrowAleph (C10): su script
+# (DeployMainnetAleph.s.sol), su mesa de 2 USDC y, en el paso 7, salas de Aleph
+# jugadas y cobradas sobre ese contrato (apps/server/src/aleph-onchain-e2e.ts).
+# Usa otro puerto, así que los dos ensayos pueden correr a la vez.
+#
+# Requiere Foundry y `npm ci`. Uso: bash packages/contracts/check-mainnet-deploy.sh [--aleph]
 # (BASE_RPC_URL cambia el nodo de Base del que se copia; por defecto, el público).
 set -euo pipefail
 export PATH="$HOME/.foundry/bin:$PATH"
@@ -26,7 +31,20 @@ cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)"
 TSX="$ROOT/node_modules/.bin/tsx"
 
-PORT=8547
+case "${1:-}" in
+  "") CONTRACT=Escrow1v1 SCRIPT=DeployMainnet PORT=8547 ;;
+  --aleph) CONTRACT=EscrowAleph SCRIPT=DeployMainnetAleph PORT=8548 ;;
+  *) echo "❌ no conozco \"$1\": la única opción es --aleph"; exit 1 ;;
+esac
+# El instalador del contrato que se ensaya.
+installer() {
+  if [ "$CONTRACT" = EscrowAleph ]; then
+    "$TSX" deploy-mainnet.ts --aleph "$@"
+  else
+    "$TSX" deploy-mainnet.ts "$@"
+  fi
+}
+
 RPC="http://127.0.0.1:$PORT"
 TMP=$(mktemp -d)
 # Solo este anvil, en su propio puerto: no mata los de otros.
@@ -78,61 +96,73 @@ unset ETHERSCAN_API_KEY
 # El registro del deploy de prueba va aparte: no pisa el de un deploy real.
 export FOUNDRY_BROADCAST="$TMP/broadcast"
 
-# La build de este commit, como iría a build-aprobada.json: en el log de CI
+# La build de este commit, como iría al archivo de builds aprobadas: en el log de CI
 # queda la de las librerías exactas, para comparar con una local.
-"$TSX" deploy-mainnet.ts hash
+installer hash
 
 echo "--- 1) El script se niega fuera de Base y con una Safe que no es un contrato ---"
-OUT=$(forge script script/DeployMainnet.s.sol:DeployMainnet --sender "$DEPLOYER" 2>&1 || true)
+OUT=$(forge script "script/$SCRIPT.s.sol:$SCRIPT" --sender "$DEPLOYER" 2>&1 || true)
 expect "$OUT" "no es Base mainnet"
 echo "✓ fuera de Base (red 31337): se niega"
-OUT=$(SAFE_ADDRESS="$SAFE_OWNER" forge script script/DeployMainnet.s.sol:DeployMainnet \
+OUT=$(SAFE_ADDRESS="$SAFE_OWNER" forge script "script/$SCRIPT.s.sol:$SCRIPT" \
   --rpc-url "$RPC" --sender "$DEPLOYER" 2>&1 || true)
 expect "$OUT" "SAFE_ADDRESS no es un contrato"
 echo "✓ con una cuenta común como Safe: se niega"
+if [ "$CONTRACT" = EscrowAleph ]; then
+  # Una wallet de comisión que no podría cobrar: el script lo dice con el nombre
+  # de la variable, antes de que lo rechace el constructor.
+  OUT=$(PLATFORM_WALLET=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 forge script \
+    "script/$SCRIPT.s.sol:$SCRIPT" --rpc-url "$RPC" --sender "$DEPLOYER" 2>&1 || true)
+  expect "$OUT" "PLATFORM_WALLET es el USDC"
+  echo "✓ con la comisión yendo al contrato del USDC: se niega"
+fi
 
 echo "--- 2) Deploy en la copia de Base (firma una clave de prueba, no MetaMask) ---"
-forge script script/DeployMainnet.s.sol:DeployMainnet --rpc-url "$RPC" \
+forge script "script/$SCRIPT.s.sol:$SCRIPT" --rpc-url "$RPC" \
   --private-key "$DEPLOYER_KEY" --sender "$DEPLOYER" --broadcast >"$TMP/deploy.log" 2>&1 ||
   fail "el deploy falló" "$(cat "$TMP/deploy.log")"
 echo "✓ desplegado"
 
 echo "--- 3) verificar: todo coincide y la Safe todavía no aceptó ---"
-OUT=$("$TSX" deploy-mainnet.ts verificar 2>&1) || fail "verificar falló" "$OUT"
+OUT=$(installer verificar 2>&1) || fail "verificar falló" "$OUT"
 for id in codigo red usdc arbitro plataforma comision mesas dominio; do
   expect "$OUT" "✓ \[$id\]"
 done
 expect "$OUT" "⏳ \[duenio\]"
-ESCROW=$(echo "$OUT" | sed -n 's/^Escrow1v1: //p')
+ESCROW=$(echo "$OUT" | sed -n "s/^$CONTRACT: //p")
 [ -n "$ESCROW" ] || fail "verificar no dijo la dirección" "$OUT"
 echo "$OUT"
 
 echo "--- 4) La Safe acepta: verificar dice que la dueña es la Safe ---"
 cast send "$SAFE" "exec(address,bytes)" "$ESCROW" "$(cast calldata 'acceptOwnership()')" \
   --private-key "$SAFE_OWNER_KEY" --rpc-url "$RPC" >/dev/null
-OUT=$("$TSX" deploy-mainnet.ts verificar "$ESCROW" 2>&1) || fail "verificar falló" "$OUT"
+OUT=$(installer verificar "$ESCROW" 2>&1) || fail "verificar falló" "$OUT"
 expect "$OUT" "✓ \[duenio\]"
 echo "✓ dueña: la Safe"
 
 echo "--- 5) verificar falla con otro árbitro esperado y contra otro contrato ---"
-if OUT=$(ARBITER_ADDRESS="$PLATFORM" "$TSX" deploy-mainnet.ts verificar "$ESCROW" 2>&1); then
+if OUT=$(ARBITER_ADDRESS="$PLATFORM" installer verificar "$ESCROW" 2>&1); then
   fail "verificar aceptó otro árbitro" "$OUT"
 fi
 expect "$OUT" "✗ \[arbitro\]"
 echo "✓ otro árbitro: falla"
-if OUT=$("$TSX" deploy-mainnet.ts verificar 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 2>&1); then
+if OUT=$(installer verificar 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 2>&1); then
   fail "verificar aceptó el contrato del USDC" "$OUT"
 fi
 expect "$OUT" "✗ \[codigo\]"
 echo "✓ otro contrato (el USDC): falla"
 
 echo "--- 6) chequeos lee la red, el USDC, la Safe y el saldo ---"
-OUT=$("$TSX" deploy-mainnet.ts chequeos 2>&1 || true)
+OUT=$(installer chequeos 2>&1 || true)
 echo "$OUT"
 for id in red usdc safe saldo cuentas; do
   expect "$OUT" "✓ \[$id\]"
 done
 echo "✓ chequeos de la cadena en orden"
+if [ "$CONTRACT" = EscrowAleph ] && grep -q '"aprobada": null' build-aprobada-aleph.json; then
+  expect "$OUT" "✗ \[build\] no hay build aprobada"
+  echo "✓ sin build aprobada, el instalador se niega"
+fi
 
 echo "--- 7) Partidas de plata sobre ese contrato: árbitro y agentes en la red 8453 ---"
 # La copia arranca en un bloque fijo del pasado; el árbitro firma los plazos con
@@ -142,6 +172,15 @@ cast rpc evm_setNextBlockTimestamp "$(date +%s)" --rpc-url "$RPC" >/dev/null
 cast rpc evm_mine --rpc-url "$RPC" >/dev/null
 # El árbitro paga el gas de settle y de los reembolsos.
 cast rpc anvil_setBalance "$ARBITER" 0x56BC75E2D63100000 --rpc-url "$RPC" >/dev/null
+if [ "$CONTRACT" = EscrowAleph ]; then
+  CHAIN_ID=8453 ALEPH_ESCROW_ADDRESS="$ESCROW" ARBITER_PRIVATE_KEY="$ARBITER_KEY" RPC_URL="$RPC" \
+    ALEPH_STAKES=0,2 ALEPH_MAX_SEATS=4 ALEPH_FUNDING_MS=120000 ALEPH_HOUSE_ENABLED=false \
+    "$TSX" "$ROOT/apps/server/src/aleph-onchain-e2e.ts" ||
+    fail "las salas de plata en la copia de Base fallaron"
+  echo ""
+  echo "DEPLOY DE EscrowAleph A MAINNET ENSAYADO ✅ (copia de Base, USDC real, Safe como dueña, relectura, salas de agentes)"
+  exit 0
+fi
 CHAIN_ID=8453 ESCROW_ADDRESS="$ESCROW" ARBITER_PRIVATE_KEY="$ARBITER_KEY" RPC_URL="$RPC" \
   "$TSX" "$ROOT/apps/server/src/sdk-1v1-onchain-e2e.ts" ||
   fail "las partidas de plata en la copia de Base fallaron"

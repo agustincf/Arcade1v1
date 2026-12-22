@@ -36,7 +36,7 @@ seguridad de **OpenZeppelin**. Los dos estan desplegados en **Base Sepolia**
   **presupuesto fijo de gas** (`PAY_GAS`, 300k; un `transfer` real cuesta
   ~30-41k): quien llama no puede decidir con su gas si un pago se paga o se
   acredita, y un pago que no entra en el presupuesto se acredita siempre
-  (revision pre-auditoria; `EscrowAleph` conserva la guarda anterior de 1/63).
+  (revision pre-auditoria; `EscrowAleph` hace lo mismo).
 - `resultDigest` / `seatDigest` — vistas auxiliares (para el backend/tests) que
   devuelven los hashes EIP-712 que firma el arbitro.
 
@@ -91,7 +91,10 @@ Pruebas:
   (sin la variable se saltean). Correrlo de nuevo cuando el proxy del USDC se
   actualice.
 - Mutacion: `node mutantes.mjs` planta 30 bugs realistas de a uno y exige que
-  la suite los detecte todos (~10 min).
+  la suite los detecte todos (~10 min). `node mutantes-aleph.mjs` hace lo mismo
+  con 48 bugs de `EscrowAleph`, que tiene su propia revisión interna
+  ([informe](../../docs/auditorias/2026-12-21-revision-escrow-aleph.md)), sus
+  invariantes y sus pruebas contra el USDC real.
 
 **Auditoria:** el paquete para el auditor externo es [`AUDIT.md`](AUDIT.md).
 
@@ -114,9 +117,12 @@ playDeadline, player)`, firmado por el árbitro): sin pase no hay asiento, y el
   `tableHash = keccak256(abi.encode(seats, amounts))`, paga `amounts[i]` a cada
   asiento (en el MISMO orden que la sala) y la comisión más el polvo del
   redondeo a la plataforma. Exige `Σ amounts ≤ pozo − comisión` y que sobren
-  menos de N micro-USDC. Cualquiera puede presentarla, hasta su `deadline`
-  (segundos): vencida, revierte con `payout expired` y el árbitro firma de nuevo
-  la misma tabla.
+  menos de N micro-USDC. La comisión es la que había **al abrir la sala**
+  (`frozenFeeBpsOf`): cambiarla después no toca las salas abiertas. Cualquiera
+  puede presentar la tabla, hasta su `deadline` (segundos): vencida, revierte con
+  `payout expired` y el árbitro firma de nuevo la misma tabla. El `deadline` no
+  puede pasar de `playDeadline + REFUND_GRACE`, justo cuando se abre el reembolso
+  (`deadline too late` si no).
 - `refundUnfunded` / `refundExpired` / `cancelRoom` — los tres reembolsos:
   fondeo vencido (cualquiera), plazo de juego vencido más la gracia de 30 min
   (cualquiera), o cancelación del árbitro/dueño. Cada uno recupera exactamente
@@ -125,9 +131,10 @@ playDeadline, player)`, firmado por el árbitro): sin pase no hay asiento, y el
   se empuja por separado. Si el USDC lo rechaza (la dirección está en la
   blacklist de Circle, o el token en pausa), ese monto queda en `owed[address]`
   (evento `Credited`) y los demás cobran igual: un asiento bloqueado no traba la
-  sala. Si un envío falla por falta de gas, en cambio, revierte todo (el chequeo
-  de EIP-150 de `ERC2771Forwarder`): así nadie convierte el pago de otro en un
-  crédito eligiendo el gas de un `settle` permissionless.
+  sala. Cada pago le da al USDC el mismo **presupuesto fijo de gas** que en el 1v1
+  (`PAY_GAS`, 300k); si no alcanza el gas para darlo, revierte todo
+  (`insufficient gas`). Así nadie convierte el pago de otro en un crédito eligiendo
+  el gas de un `settle` permissionless.
 - `withdraw` — cobra lo que `msg.sender` tiene acreditado (un saldo por
   dirección: suma todas sus salas). `withdrawFor(account)` se lo entrega a
   `account`; lo puede llamar cualquiera, y la plata sale solo hacia `account`.
@@ -139,6 +146,13 @@ playDeadline, player)`, firmado por el árbitro): sin pase no hay asiento, y el
 Dominio EIP-712 propio: `Arcade1v1EscrowAleph` **versión 2** (la v1 firmaba
 `Payout(roomId, tableHash)`, sin vencimiento). Mesa habilitada por el script de
 despliegue: **2 USDC**.
+
+Una sala dura como mucho `MAX_ROOM_DURATION` (2 días) desde que se abre, y la
+wallet de la plataforma no puede ser el propio escrow ni el USDC. Estos límites, la
+comisión congelada, el tope al vencimiento y el presupuesto de gas vienen de la
+[revisión del 2026-12-21](../../docs/auditorias/2026-12-21-revision-escrow-aleph.md).
+Todavía no están en testnet:
+[`docs/REDEPLOY-escrow-aleph-revision.md`](../../docs/REDEPLOY-escrow-aleph-revision.md).
 
 Las dos propiedades que la v1 tenía y la v2 arregla (decididas el 2026-09-18
 para antes de mainnet): los pagos se empujaban todos en la misma transacción,
@@ -159,6 +173,8 @@ entre salas, vencimiento de la tabla, fuzz de conservación de fondos con
 cualquier subconjunto en blacklist, un barrido de límites de gas contra un
 token de pago caro, dueño en dos pasos y el freno de mesa). Los tokens de prueba viven en `test/`: `BlacklistUSDC`
 (blacklist y pausa, como el USDC real), `GasHungryUSDC` y `ReentrantUSDC`.
+Además, `EscrowAleph.revision.t.sol` (26: cada arreglo de la revisión y cada ataque
+que resiste) y `EscrowAleph.presupuesto.t.sol` (5: el presupuesto de gas exacto).
 
 Desplegar en Base Sepolia (reusa la wallet y el TestUSDC de `.env`):
 
@@ -184,10 +200,12 @@ cd packages/contracts
 forge test -vv
 ```
 
-Estado actual: 152 pruebas pasando — 50 de `Escrow1v1.t.sol`, 29 de
+Estado actual: 187 pruebas pasando — 50 de `Escrow1v1.t.sol`, 29 de
 `Escrow1v1.preauditoria.t.sol`, 5 de `Escrow1v1.presupuesto.t.sol`, 63 de
-`EscrowAleph.t.sol`, y 4 invariantes con su canario — más 10 contra el USDC
-real con `BASE_RPC_URL`.
+`EscrowAleph.t.sol`, 26 de `EscrowAleph.revision.t.sol`, 5 de
+`EscrowAleph.presupuesto.t.sol`, y 7 invariantes con sus dos canarios — más 18
+contra el USDC real con `BASE_RPC_URL`. Forge muestra 182, porque cuenta como una
+las invariantes de cada archivo.
 
 ## Desplegar en Base Sepolia (testnet)
 
@@ -270,15 +288,24 @@ del SDK en la red 8453 depositan, cobran, empatan, y un ganador que el USDC de
 Circle bloquea cobra después (paso 7, `apps/server/src/sdk-1v1-onchain-e2e.ts`):
 
 ```bash
-bash check-mainnet-deploy.sh
+bash check-mainnet-deploy.sh           # Escrow1v1
+bash check-mainnet-deploy.sh --aleph   # EscrowAleph, con salas de 4 asientos
 ```
+
+**`EscrowAleph`** se despliega con el mismo instalador:
+`deploy-base-mainnet-aleph.sh`, con los mismos comandos y el mismo
+`.env.mainnet`. Son 3 firmas (el contrato, la mesa de 2 USDC y el traspaso,
+`script/DeployMainnetAleph.s.sol`). Su build va en
+[`build-aprobada-aleph.json`](build-aprobada-aleph.json), que está en `null`
+hasta que el contrato revisado se pruebe en testnet y el dueño apruebe la build
+(C10 y O10 de [`docs/MAINNET.md`](../../docs/MAINNET.md)): mientras tanto se niega
+a desplegar.
 
 > Estado: `Escrow1v1` revisado para la auditoría (ver arriba) y flujo completo verificado en
 > Anvil con el árbitro real (depósito, liquidación por el árbitro, ganador que se
 > le adelanta, ganador en la blacklist, reembolsos); `EscrowAleph` v2 probado
 > (63/63) y verificado en Anvil con el árbitro y el SDK reales. Las v1 tienen
-> smoke en Base Sepolia; las v2 se desplegaron el 2026-09-24, y el `Escrow1v1` revisado está pendiente. `DeployMainnet.s.sol` despliega solo
-> `Escrow1v1`: el de `EscrowAleph` a mainnet todavía no existe. Las direcciones de un entorno publicado y sus
+> smoke en Base Sepolia; las v2 se desplegaron el 2026-09-24, y el `Escrow1v1` revisado está pendiente. Las direcciones de un entorno publicado y sus
 > secretos no se guardan en Git (`.env`, `.env.mainnet` y `broadcast/` estan
 > en `.gitignore`), por lo que deben verificarse en la configuracion de ese
 > entorno.

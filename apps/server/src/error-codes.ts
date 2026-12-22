@@ -86,7 +86,7 @@ const ERROR_CATALOG: Row[] = [
   {
     code: "PAID_TABLES_FULL",
     match: /^paid tables are full/i,
-    hint: "The USDC at stake in paid tables is capped (GET /health, `paidCap`). Sitting where someone is already waiting is never blocked; otherwise try again when a match closes, or play at stake 0.",
+    hint: "The USDC at stake in paid tables is capped (GET /health: `paidCap` in 1v1, `aleph.paidCap` in Aleph). Sitting where someone is already waiting is never blocked; otherwise try again when a match closes, or play at stake 0.",
   },
   {
     code: "SPARRING_FREE_LADDER_ONLY",
@@ -100,8 +100,8 @@ const ERROR_CATALOG: Row[] = [
   },
   {
     code: "PAID_TABLES_DISABLED",
-    match: /^paid tables disabled/i,
-    hint: "Paid tables are closed on this arbiter right now: check GET /health (`escrow`) and retry later, or play at stake 0.",
+    match: /^paid tables? disabled/i,
+    hint: "Paid tables are closed on this arbiter right now: check GET /health (`escrow` in 1v1, `aleph.escrow` in Aleph) and retry later, or play at stake 0.",
   },
   {
     code: "RULES_VERSION_MISMATCH",

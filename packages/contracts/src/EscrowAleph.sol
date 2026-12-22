@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -50,9 +50,25 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
  *  la llave del árbitro), y una mesa deshabilitada no acepta más depósitos
  *  (freno de emergencia de las entradas; las salidas nunca se frenan).
  *
+ *  Revisión antes de mainnet (2026-12, mismo dominio EIP-712 "2": los mensajes
+ *  firmados no cambian). Son los arreglos que Escrow1v1 recibió en octubre;
+ *  informe: docs/auditorias/2026-12-21-revision-escrow-aleph.md:
+ *   - La comisión queda congelada al abrir la sala (`frozenFeeBpsOf`). Antes, un
+ *     cambio con la sala en juego dejaba sin efecto la tabla ya firmada.
+ *   - El vencimiento de la tabla tiene tope en el contrato
+ *     (`playDeadline + REFUND_GRACE`), no solo en la política del árbitro: el
+ *     pago y el reembolso nunca valen a la vez.
+ *   - Cada pago le da al USDC un presupuesto FIJO de gas (`PAY_GAS`): quien
+ *     llama no puede decidir con su gas si un pago se paga o se acredita, y un
+ *     rechazo que quema todo el gas no traba a los demás asientos.
+ *   - Una sala no puede durar más de `MAX_ROOM_DURATION` desde que se abre.
+ *   - La wallet de la plataforma no puede ser el escrow ni el USDC.
+ *
  *  Es un contrato APARTE de Escrow1v1 a propósito (decisión 1 del spec): aquel
  *  tiene la forma p1/p2 metida en el storage y en el typehash, y custodia
  *  plata viva.
+ *
+ * @custom:security-contact https://github.com/agustincf/Arcade1v1/security
  */
 contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     using SafeERC20 for IERC20;
@@ -72,10 +88,29 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     /// @notice Tope duro de comisión (20 %).
     uint16 public constant MAX_FEE_BPS = 2000;
 
+    /// @dev Denominador de los basis points (10000 = 100 %).
+    uint256 private constant BPS = 10_000;
+
+    /// @notice Gas que recibe el USDC en CADA pago empujado. Un `transfer` del
+    ///         FiatTokenV2_2 real a una dirección nueva cuesta ~41k (medido en
+    ///         una copia de Base, test/fork/): 300k deja ~7x de margen para una
+    ///         actualización del token o un reprecio del gas. Si algún día un
+    ///         pago necesitara más, se ACREDITA (nunca se pierde ni se traba) y
+    ///         `withdraw`, que no tiene tope, lo cobra.
+    uint256 public constant PAY_GAS = 300_000;
+
+    /// @notice Lo máximo que puede durar una sala desde que se abre:
+    ///         `playDeadline <= apertura + MAX_ROOM_DURATION`. El árbitro usa
+    ///         ~3 h; el tope acota cuánto puede trabar los depósitos un pase mal
+    ///         firmado (un bug o una llave comprometida).
+    uint64 public constant MAX_ROOM_DURATION = 2 days;
+
     /// @notice Margen tras el plazo de juego antes del reembolso permissionless.
     ///         Misma razón que en Escrow1v1: sin gracia, un asiento que va
     ///         perdiendo se adelanta a un settle tardío y convierte su derrota
-    ///         en reembolso.
+    ///         en reembolso. La tabla firmada no puede vencer después de
+    ///         `playDeadline + REFUND_GRACE`: vale, a lo sumo, hasta que se abre
+    ///         el reembolso, sin superponerse con él.
     uint64 public constant REFUND_GRACE = 30 minutes;
 
     /// @notice Asientos por sala: las reglas del motor (ALEPH_RULES).
@@ -98,10 +133,11 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
         uint64 fundDeadline; // plazo para que depositen los N
         uint64 playDeadline; // plazo para liquidar (antes de la gracia)
         Status status;
+        uint16 frozenFeeBps; // comisión vigente al abrir: la que se cobra al liquidar
     }
 
     /// @dev Una struct con un array dinámico no tiene getter público útil:
-    ///      se expone con `roomOf` y `depositors`.
+    ///      se expone con `roomOf`, `frozenFeeBpsOf` y `depositors`.
     mapping(bytes32 => Room) private rooms;
 
     /// @notice ¿Ese asiento ya depositó en esa sala?
@@ -137,7 +173,7 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     event FeeUpdated(uint16 feeBps);
     event AllowedStakeUpdated(uint256 amount, bool allowed);
     event RoomOpened(bytes32 indexed id, address[] seats, uint256 stake);
-    event Deposited(bytes32 indexed id, address player);
+    event Deposited(bytes32 indexed id, address indexed player);
     event RoomFunded(bytes32 indexed id);
     event Settled(bytes32 indexed id, bytes32 tableHash, uint256 paidOut, uint256 house);
     event Refunded(bytes32 indexed id);
@@ -148,34 +184,49 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
 
     // Versión "2" del dominio: la v1 firmaba `Payout(roomId, tableHash)`. La
     // dirección del contrato ya separa las firmas; la versión lo deja explícito.
-    constructor(address _usdc, address _arbiter, address _platformWallet, uint16 _feeBps, address _owner)
-        Ownable(_owner)
+    constructor(address _usdc, address _arbiter, address _platformWallet, uint16 _feeBps, address initialOwner)
+        Ownable(initialOwner)
         EIP712("Arcade1v1EscrowAleph", "2")
     {
         require(_usdc != address(0) && _arbiter != address(0) && _platformWallet != address(0), "zero address");
         require(_feeBps <= MAX_FEE_BPS, "fee too high");
+        // Comisiones pagadas al propio escrow (o al token) quedarían varadas: no
+        // son de ninguna sala ni de ningún crédito.
+        require(_platformWallet != address(this) && _platformWallet != _usdc, "bad wallet");
         usdc = IERC20(_usdc);
         arbiter = _arbiter;
         platformWallet = _platformWallet;
         feeBps = _feeBps;
+        // La configuración inicial queda en los logs, como cada cambio después:
+        // un indexador reconstruye todo desde los eventos.
+        emit ArbiterUpdated(_arbiter);
+        emit PlatformWalletUpdated(_platformWallet);
+        emit FeeUpdated(_feeBps);
     }
 
     // --------------------------------------------------------------------- //
     //                              ADMIN                                    //
     // --------------------------------------------------------------------- //
 
+    /// @notice Rota la llave del árbitro. Desde ya, lo firmado con la anterior
+    ///         (pases y tablas) no vale; si se vuelve a una llave usada, sus
+    ///         firmas viejas vuelven a valer (nunca volver a una filtrada).
     function setArbiter(address a) external onlyOwner {
         require(a != address(0), "zero address");
         arbiter = a;
         emit ArbiterUpdated(a);
     }
 
+    /// @notice Cambia a dónde va la comisión (de lo que se liquide desde ahora).
     function setPlatformWallet(address w) external onlyOwner {
         require(w != address(0), "zero address");
+        require(w != address(this) && w != address(usdc), "bad wallet");
         platformWallet = w;
         emit PlatformWalletUpdated(w);
     }
 
+    /// @notice Comisión de las salas que se ABRAN desde ahora (las abiertas antes
+    ///         cobran la suya, congelada en `Room.frozenFeeBps`).
     function setFeeBps(uint16 f) external onlyOwner {
         require(f <= MAX_FEE_BPS, "fee too high");
         feeBps = f;
@@ -186,6 +237,7 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     ///         depósitos nuevos: ni `open` ni `deposit`. Lo que ya está adentro
     ///         sale igual (liquidación, reembolsos y retiros no la miran).
     function setAllowedStake(uint256 amount, bool ok) external onlyOwner {
+        require(amount > 0, "zero stake");
         allowedStake[amount] = ok;
         emit AllowedStakeUpdated(amount, ok);
     }
@@ -216,6 +268,9 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
         require(allowedStake[stake], "stake not allowed");
         require(seats.length >= MIN_SEATS && seats.length <= MAX_SEATS, "bad seat count");
         require(fundDeadline > block.timestamp && playDeadline > fundDeadline, "bad deadlines");
+        // Tope a lo que puede trabar un depósito (playDeadline > fundDeadline,
+        // así que acota los dos plazos).
+        require(uint256(playDeadline) <= block.timestamp + MAX_ROOM_DURATION, "deadlines too far");
         bytes32 seatsHash = keccak256(abi.encode(seats));
         _requireSeat(id, seatsHash, stake, fundDeadline, playDeadline, msg.sender, seatSig);
 
@@ -225,6 +280,7 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
         r.fundDeadline = fundDeadline;
         r.playDeadline = playDeadline;
         r.status = Status.Funding;
+        r.frozenFeeBps = feeBps;
         // Membresía y unicidad sobre la lista ya en storage (N <= 8, barato).
         // Sin unicidad, un address repetido nunca completaría el fondeo (paid es
         // por address) y la plata quedaría a la espera del reembolso.
@@ -274,7 +330,8 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     ///
     ///  La tabla llega en el MISMO orden que `seats` de la sala: así cada
     ///  address se compara con el suyo (sin bucles anidados) y no puede repetirse.
-    ///  La suma no puede pasar el neto (pozo menos comisión) ni dejar N o más
+    ///  La suma no puede pasar el neto (pozo menos la comisión congelada al abrir
+    ///  la sala: `frozenFeeBpsOf`) ni dejar N o más
     ///  micro-USDC sin repartir: el resto (comisión + polvo) va a la plataforma.
     function settle(
         bytes32 id,
@@ -286,6 +343,11 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
         Room storage r = rooms[id];
         require(r.status == Status.Funded, "not funded");
         require(block.timestamp <= deadline, "payout expired");
+        // La tabla no puede sobrevivir a la apertura del reembolso: si valieran
+        // los dos a la vez, quien perdió se adelantaría con refundExpired. La
+        // política del árbitro ya firma con este tope; el contrato no depende de
+        // que no se equivoque. (uint256: sin desborde con cualquier plazo.)
+        require(uint256(deadline) <= uint256(r.playDeadline) + REFUND_GRACE, "deadline too late");
         uint256 n = r.seats.length;
         require(seats.length == n && amounts.length == n, "bad table");
         bytes32 tableHash = _requirePayout(id, seats, amounts, deadline, signature);
@@ -300,7 +362,7 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
         // plataforma (`pot - sum`) sin variable propia: settle() vive cerca del
         // límite de stack del compilador. La firma se verifica aparte
         // (`_requirePayout`) por la misma razón.
-        uint256 net = pot - (pot * feeBps) / 10000;
+        uint256 net = pot - (pot * r.frozenFeeBps) / BPS;
         require(sum <= net && net - sum < n, "bad sum");
 
         r.status = Status.Settled;
@@ -373,19 +435,52 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     ///      acreditado en `owed[to]`. Lo llaman solo funciones `nonReentrant`,
     ///      con el estado de la sala ya cerrado (Settled/Refunded) ANTES del
     ///      primer envío.
+    ///
+    ///      El USDC recibe SIEMPRE exactamente `PAY_GAS`. `settle` y dos de los
+    ///      reembolsos son permissionless y quien llama elige el gas: si el
+    ///      resultado dependiera de ese gas, alguien podría mandar el justo para
+    ///      que el pago de otro se quede sin gas y termine acreditado. Con el
+    ///      presupuesto fijo, o quien llama alcanza a darlo (y el resultado es el
+    ///      mismo con cualquier gas de más), o la transacción entera revierte.
+    ///      Reemplaza la guarda anterior (1/63 del gas previo), cuya premisa no
+    ///      vale detrás de un proxy como el del USDC: si la falta de gas ocurre
+    ///      en la implementación, el proxy devuelve 1/64 de lo que recibió.
     function _pay(bytes32 id, address to, uint256 amount) internal {
         if (amount == 0) return;
-        uint256 gasBefore = gasleft();
-        if (usdc.trySafeTransfer(to, amount)) return;
-        // Un envío que se quedó SIN GAS deja a este contrato con menos de 1/64
-        // del gas que tenía antes de llamar (EIP-150). Eso no es un rechazo del
-        // USDC: es quien llamó (settle y los reembolsos son permissionless)
-        // mandando gas justo para convertir los pagos de otros en créditos. Se
-        // revierte todo. Es el mismo chequeo que `ERC2771Forwarder` de
-        // OpenZeppelin.
-        require(gasleft() >= gasBefore / 63, "insufficient gas");
+        // EIP-150: un CALL recibe a lo sumo 63/64 de lo que queda. El margen
+        // cubre el acceso en frío a la cuenta (2600) y lo que va hasta el CALL.
+        require(gasleft() >= (PAY_GAS * 64) / 63 + 5_000, "insufficient gas");
+        if (_tryTransfer(to, amount)) return;
         owed[to] += amount;
         emit Credited(id, to, amount);
+    }
+
+    /// @dev `usdc.transfer(to, amount)` con `PAY_GAS` de gas, sin revertir: true
+    ///      solo si el token hizo el pago (devolvió `true`, o nada siendo un
+    ///      contrato). Es la misma función que en Escrow1v1:
+    ///      `SafeERC20._safeTransfer(token, to, value, false)` de OpenZeppelin
+    ///      5.6.1 copiado tal cual, con UN cambio: el CALL recibe `PAY_GAS` en vez
+    ///      de `gas()`. Como el original, copia a lo sumo 32 bytes de la
+    ///      respuesta: un token que devolviera una respuesta enorme no puede
+    ///      cobrarle a quien llama el gas de copiarla.
+    function _tryTransfer(address to, uint256 amount) private returns (bool success) {
+        address token = address(usdc);
+        bytes4 selector = IERC20.transfer.selector;
+        uint256 g = PAY_GAS;
+
+        assembly ("memory-safe") {
+            let fmp := mload(0x40)
+            mstore(0x00, selector)
+            mstore(0x04, and(to, shr(96, not(0))))
+            mstore(0x24, amount)
+            success := call(g, token, 0, 0x00, 0x44, 0x00, 0x20)
+            // Si el call salió bien y devolvió true, listo. Si no, solo cuenta
+            // como pago si el token es un contrato y no devolvió nada.
+            if iszero(and(success, eq(mload(0x00), 1))) {
+                success := and(success, and(iszero(returndatasize()), gt(extcodesize(token), 0)))
+            }
+            mstore(0x40, fmp)
+        }
     }
 
     /// @notice Cobra lo que `msg.sender` tiene acreditado.
@@ -429,6 +524,14 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
     {
         Room storage r = rooms[id];
         return (r.seats, r.stake, r.paidCount, r.fundDeadline, r.playDeadline, r.status);
+    }
+
+    /// @notice La comisión con la que se abrió la sala: la que se cobra al
+    ///         liquidar, aunque `feeBps` cambie después (0 si la sala no existe).
+    ///         Va aparte de `roomOf` a propósito: así `roomOf` conserva la forma
+    ///         que ya leen los agentes publicados.
+    function frozenFeeBpsOf(bytes32 id) external view returns (uint16) {
+        return rooms[id].frozenFeeBps;
     }
 
     /// @notice Asientos que YA depositaron (en el orden de la lista). Una sola

@@ -382,6 +382,7 @@ test("la casa NUNCA completa una mesa de plata: el lobby de 2 USDC vence solo y 
   // casa jugando con plata de terceros contra terceros. La guarda
   // (`room.stake !== 0`) ya estaba en fillLobbies; este test la fija.
   const { setAlephChainForTest } = await import("../src/aleph-chain.js");
+  await (await import("./escrow-ok.js")).alephEscrowVerified();
   setAlephChainForTest({
     readRoom: async () => ({ status: 0, paidCount: 0, depositors: [] }),
     feeBps: async () => 1500,

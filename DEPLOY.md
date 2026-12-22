@@ -80,8 +80,10 @@ misma cuenta y el mismo `ARBITER_PRIVATE_KEY` del Paso 2, no una wallet nueva.
 > acreditado en vez de trabar la partida, y el asiento del 1v1 ata el stake y los
 > plazos. Contra un contrato v1 los depósitos y las liquidaciones revierten
 > ([`docs/REDEPLOY-contratos-v2.md`](docs/REDEPLOY-contratos-v2.md), con las
-> direcciones). El `Escrow1v1` revisado en la pre-auditoría todavía no está en
-> testnet: [`docs/REDEPLOY-escrow1v1-preauditoria.md`](docs/REDEPLOY-escrow1v1-preauditoria.md).
+> direcciones). El `Escrow1v1` revisado en la pre-auditoría está en testnet desde el
+> 2026-11-18 ([runbook](docs/REDEPLOY-escrow1v1-preauditoria.md)). El `EscrowAleph`
+> revisado todavía no:
+> [`docs/REDEPLOY-escrow-aleph-revision.md`](docs/REDEPLOY-escrow-aleph-revision.md).
 
 ## Paso 2 — Publicar el árbitro (backend)
 
@@ -319,8 +321,10 @@ mainnet, `ALEPH_CHAIN_ID=84532` y `ALEPH_RPC_URL` de Base Sepolia (con el
 `ALEPH_ESCROW_ADDRESS` de testnet; la llave del árbitro necesita ETH de prueba
 también ahí, y el monitor de gas mira solo la red del 1v1), o `ALEPH_STAKES=0`
 para dejar solo la mesa
-gratis. Con las mesas de plata de Aleph apuntando a mainnet, el árbitro no
-arranca.
+gratis. Cuando el 1v1 ya esté andando, Aleph va con su propio deploy
+(`deploy-base-mainnet-aleph.sh`), que hoy se niega hasta que se decida sobre su
+contrato: pasos en
+[`docs/DIA-DEL-DEPLOY-MAINNET.md`](docs/DIA-DEL-DEPLOY-MAINNET.md#después-las-mesas-de-plata-de-aleph).
 
 A diferencia de testnet, mainnet usa el **USDC real de Base**
 (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, verificado on-chain) y exige
@@ -348,6 +352,8 @@ A diferencia de testnet, mainnet usa el **USDC real de Base**
       y tabla firmada con vencimiento.** Desplegado en testnet el 2026-09-24
       ([runbook](docs/REDEPLOY-contratos-v2.md)). Mainnet arranca sin las mesas
       de plata de Aleph (`docs/MAINNET.md`, decisión 6).
+- [ ] **`EscrowAleph` revisado en testnet** (comisión congelada, topes y presupuesto
+      de gas): [runbook](docs/REDEPLOY-escrow-aleph-revision.md).
 - [x] **Flappy en vivo: cada compromiso guardado antes de revelar.** Hecho: cada
       intento tiene su registro chico en `arcade:live` (Redis), escrito ANTES de
       revelar valores nuevos o de contestar el final; si no se puede guardar, el

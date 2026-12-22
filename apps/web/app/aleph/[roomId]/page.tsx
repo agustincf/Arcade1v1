@@ -422,15 +422,24 @@ export default function AlephRoomPage({ params }: { params: Promise<{ roomId: st
                   <span className="text-sm text-(--color-muted-3)">
                     {t("aleph.room.settleExternal")}
                   </span>
+                ) : room.refundTx && /^0x[0-9a-f]{64}$/i.test(room.refundTx) ? (
+                  // Ya no llegaba a pagar la tabla antes de que el contrato
+                  // abriera el reembolso, y el árbitro devolvió cada stake.
+                  <a
+                    href={txUrl(room.refundTx, room.chainId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                  >
+                    {t("aleph.room.refundTx")} ↗
+                  </a>
                 ) : (
                   // Sin hash propio y sin "external": genuinamente pendiente
                   // (reintentando), O el caso raro `settleOutcome === "refunded"`
-                  // (la ventana de pago venció antes y el contrato devolvió cada
-                  // stake en vez de pagar esta tabla). Las dos son mutuamente
-                  // excluyentes y no se pueden distinguir con lo que trae la
-                  // vista, así que el texto queda deliberadamente cubierto entre
-                  // las dos sin afirmar ninguna: nunca hay que decir que un pago
-                  // salió si en realidad la plata volvió como reembolso.
+                  // sin `refundTx` (la devolución la pidió otro). El texto queda
+                  // deliberadamente cubierto entre las dos sin afirmar ninguna:
+                  // nunca hay que decir que un pago salió si en realidad la plata
+                  // volvió como reembolso.
                   <span className="text-sm text-(--color-muted-3)">
                     {t("aleph.room.settlePending")}
                   </span>

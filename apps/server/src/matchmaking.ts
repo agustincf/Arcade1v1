@@ -314,7 +314,7 @@ export interface Match {
 }
 
 // Comision (basis points) para calcular el PnL neto que se le informa al jugador.
-const FEE_BPS = Number(process.env.FEE_BPS ?? 1500);
+export const FEE_BPS = Number(process.env.FEE_BPS ?? 1500);
 
 // AUTENTICACION OBLIGATORIA: la política está en config-guard.ts
 // (authRequiredFor), la misma que valida la guarda de arranque.

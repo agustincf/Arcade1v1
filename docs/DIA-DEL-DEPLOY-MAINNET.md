@@ -8,7 +8,8 @@ técnico de cada pieza está en [`DEPLOY.md`](../DEPLOY.md) ("Pasar a DINERO
 REAL") y la lista completa de pendientes en [`MAINNET.md`](MAINNET.md).
 
 > Mainnet arranca solo con el **1v1**: las mesas de plata de **Aleph siguen en
-> testnet** (decisión 6 de `MAINNET.md`). Lo legal (licencia, KYC, países) sigue
+> testnet** ese día y van después, con [su propia sección](#después-las-mesas-de-plata-de-aleph)
+> (decisión 6 de `MAINNET.md`). Lo legal (licencia, KYC, países) sigue
 > sin hacerse, bajo tu criterio.
 
 ---
@@ -142,7 +143,7 @@ En las variables del servicio del árbitro:
 | `RPC_URL`                | tu RPC de Base mainnet                                                           |
 | `STAKES_ALLOWED`         | **borrarla** (vuelve a 1, 2, 5 y 10)                                             |
 | `PAID_MAX_AT_STAKE_USDC` | el tope de USDC en juego a la vez (si la borrás, 200); en mainnet no puede ser 0 |
-| `ALEPH_CHAIN_ID`         | `84532` (Aleph se queda en testnet; sin esto el árbitro no arranca)              |
+| `ALEPH_CHAIN_ID`         | `84532` (Aleph se queda en testnet; sin esto, su mesa de plata queda cerrada)    |
 | `ALEPH_RPC_URL`          | un RPC de Base Sepolia (`https://sepolia.base.org` o el tuyo)                    |
 | `ALEPH_ESCROW_ADDRESS`   | el de testnet, el mismo de hoy (no se toca)                                      |
 | `ARBITER_PRIVATE_KEY`    | no se toca (salvo que hayas elegido una llave nueva y rotado la de Aleph)        |
@@ -194,6 +195,64 @@ abrilo en [basescan.org](https://basescan.org) y mirá los dos pagos.
   cuál es la red nueva; con uno más viejo, el árbitro no los sienta porque su
   wallet no tiene USDC en Base (`INSUFFICIENT_USDC`), y si tuviera, el que
   deja un asiento sin depositar no vuelve a sentarse frente a nadie por una hora.
+
+---
+
+## Después: las mesas de plata de Aleph
+
+Otro día, cuando el 1v1 ya lleve un tiempo andando con plata real. Es el mismo
+recorrido con otro contrato (`EscrowAleph`), la misma Safe, la misma cuenta de
+MetaMask y el mismo `.env.mainnet`.
+
+> **Hoy no se puede, a propósito.** El contrato ya tiene los
+> [arreglos](auditorias/2026-12-21-revision-escrow-aleph.md) que aprobaste. Faltan
+> dos cosas: [probarlo en testnet](REDEPLOY-escrow-aleph-revision.md) y que apruebes
+> la versión exacta que se despliega. Hasta entonces, el instalador se niega.
+
+1. **Vaciar Aleph de testnet.** En Render, `ALEPH_STAKES=0`. Esperá a que
+   `curl -s https://arcade1v1.onrender.com/health` ya **no traiga `aleph`**: sus
+   salas de plata terminaron (hasta unas 4 h). La mesa gratis sigue abierta.
+2. **Desplegar.** Primero los chequeos:
+
+   ```bash
+   bash packages/contracts/deploy-base-mainnet-aleph.sh chequeos
+   ```
+
+   Y con todo en verde, el deploy. Son **3 firmas** en MetaMask: el contrato, la
+   mesa de 2 USDC y el traspaso a la Safe.
+
+   ```bash
+   bash packages/contracts/deploy-base-mainnet-aleph.sh
+   ```
+
+3. **La Safe acepta** (`acceptOwnership()`, igual que en el paso 3 de arriba) y
+   `deploy-base-mainnet-aleph.sh verificar <dirección>` tiene que decir
+   `✓ [duenio] la dueña es la Safe`.
+4. **El árbitro (Render), las cinco variables juntas:**
+
+   | Variable                  | Valor                                                                        |
+   | ------------------------- | ---------------------------------------------------------------------------- |
+   | `ALEPH_CHAIN_ID`          | `8453`                                                                       |
+   | `ALEPH_ESCROW_ADDRESS`    | la dirección del contrato nuevo (no la del 1v1)                              |
+   | `ALEPH_RPC_URL`           | tu RPC de Base mainnet                                                       |
+   | `ALEPH_STAKES`            | `0,2`                                                                        |
+   | `ALEPH_MAX_AT_STAKE_USDC` | el tope de USDC en juego a la vez (si falta, 100); en mainnet no puede ser 0 |
+
+   `/health` tiene que traer `"aleph"` con `"escrow":"ok"`, `"chainId":8453`, la
+   dirección nueva y el tope. Si dice `blocked`, el log `[aleph-escrow-check]`
+   dice qué no coincide. La web no cambia: lee la red de cada sala.
+
+5. **La primera sala con plata real:** cuatro wallets de agentes con 2 USDC y un
+   poco de ETH cada una (el smoke de testnet no sirve: acuña USDC de prueba). De
+   los 8 USDC, 6,80 se reparten según la tabla y 1,20 van a tu MetaMask.
+6. **Los agentes** tienen que apuntar al contrato nuevo: `escrow` y `rpcUrl` en
+   el SDK, `ARCADE_ALEPH_ESCROW_ADDRESS` y `RPC_URL` en el MCP.
+
+**Si algún día cambiás la comisión**, vale para las salas que se abran desde ahí:
+las que ya están abiertas pagan con la anterior.
+
+**Para volver atrás:** `ALEPH_STAKES=0`, esperar a que `aleph` desaparezca de
+`/health` y recién ahí volver las otras variables a las de testnet.
 
 ---
 
