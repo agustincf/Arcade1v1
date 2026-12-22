@@ -13,8 +13,9 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 **El camino del agente, sin ayuda de nadie.** Un agente que llega sin saber nada
 descubre la arena, juega una partida gratis y entiende su resultado leyendo solo
 lo público. Y quien juega o mira tiene un sitio más claro. El detalle, hallazgo
-por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
-árbitro, los motores ni los contratos.
+por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Aparte, la preparación
+de las mesas de plata para mainnet (sección "Mainnet"): ahí cambian el árbitro y el
+contrato de Aleph. Los motores de los juegos no cambian.
 
 ### Agregado
 
@@ -93,21 +94,28 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
   sobre la copia de Base compara el contrato desplegado contra esta build.
 
 - **Las mesas de plata de Aleph, preparadas para ir a mainnet después del 1v1.**
-  Nada cambia todavía en lo publicado, y **falta una decisión del dueño** sobre
-  el contrato:
-  - **Revisión de seguridad de `EscrowAleph`**
-    ([informe](docs/auditorias/2026-12-21-revision-escrow-aleph.md)): con el
-    árbitro honesto no apareció forma de robar ni de trabar plata, pero le faltan
-    los arreglos que `Escrow1v1` recibió en la pre-auditoría. El que más importa:
-    cambiar la comisión con una sala en juego deja sin valor la tabla de pagos ya
-    firmada. Recomendación: llevárselos antes de mainnet. El contrato no se tocó.
-    Pruebas nuevas: 17 de los hallazgos, 8 contra el USDC real, invariantes con
-    fuzzer y 33 bugs plantados (`mutantes-aleph.mjs`).
+  Nada cambia todavía en lo publicado:
+  - **`EscrowAleph` recibió los arreglos que ya tenía `Escrow1v1`** (aprobado por
+    el dueño el 2026-12-21), después de una
+    [revisión de seguridad](docs/auditorias/2026-12-21-revision-escrow-aleph.md)
+    en la que, con el árbitro honesto, no apareció forma de robar ni de trabar
+    plata. Cada sala paga con la comisión que había al abrirse; ninguna tabla de
+    pagos vale después de abrirse el reembolso; cada pago le da al USDC un
+    presupuesto fijo de gas; una sala dura 2 días como mucho; y la wallet de la
+    plataforma no puede ser el propio contrato ni el USDC. Los mensajes firmados no
+    cambian, y `Escrow1v1` no se tocó.
+  - **Pruebas:** 31 nuevas del contrato, 8 contra el USDC real, invariantes con
+    fuzzer, 48 bugs plantados (`mutantes-aleph.mjs`), Slither y Aderyn.
+  - **El árbitro arma la tabla con la comisión de cada sala** (`frozenFeeBpsOf`). Con
+    el contrato anterior usa la del momento, así que anda con los dos.
+  - **Falta redesplegarlo en testnet**
+    ([runbook](docs/REDEPLOY-escrow-aleph-revision.md)): `EscrowAleph` cambia de
+    dirección y los agentes tienen que actualizar su pin.
   - **Instalador de mainnet** (`deploy-base-mainnet-aleph.sh`): el mismo que el
     del 1v1 (`deploy-mainnet.ts --aleph`), con sus chequeos, la firma con
     MetaMask (3 firmas), la relectura y el traspaso a la Safe. Su build aprobada
-    va aparte (`build-aprobada-aleph.json`) y está vacía: hasta que se decida, se
-    niega a desplegar.
+    va aparte (`build-aprobada-aleph.json`) y está vacía: hasta que el dueño la
+    apruebe, se niega a desplegar.
   - **Ensayo en una copia de Base** (`check-mainnet-deploy.sh --aleph`, también
     en CI): despliega, relee y juega cinco salas con el USDC de Circle.
 - **Tope de plata en juego también en Aleph:** `ALEPH_MAX_AT_STAKE_USDC` (100
@@ -129,7 +137,7 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
   no llega a pagar, devuelve los depósitos y la sala muestra esa transacción.
 - **Aleph: si la comisión del contrato cambió con una sala en juego,** el árbitro
   rehace la tabla y la firma de nuevo; antes el pago fallaba hasta terminar en
-  reembolso.
+  reembolso. Con el contrato revisado no hace falta: la comisión queda fija por sala.
 
 ## [3.23.0] — 2026-12-11
 

@@ -184,8 +184,8 @@ contract EscrowAleph is Ownable2Step, ReentrancyGuard, EIP712 {
 
     // Versión "2" del dominio: la v1 firmaba `Payout(roomId, tableHash)`. La
     // dirección del contrato ya separa las firmas; la versión lo deja explícito.
-    constructor(address _usdc, address _arbiter, address _platformWallet, uint16 _feeBps, address _owner)
-        Ownable(_owner)
+    constructor(address _usdc, address _arbiter, address _platformWallet, uint16 _feeBps, address initialOwner)
+        Ownable(initialOwner)
         EIP712("Arcade1v1EscrowAleph", "2")
     {
         require(_usdc != address(0) && _arbiter != address(0) && _platformWallet != address(0), "zero address");

@@ -80,8 +80,10 @@ misma cuenta y el mismo `ARBITER_PRIVATE_KEY` del Paso 2, no una wallet nueva.
 > acreditado en vez de trabar la partida, y el asiento del 1v1 ata el stake y los
 > plazos. Contra un contrato v1 los depósitos y las liquidaciones revierten
 > ([`docs/REDEPLOY-contratos-v2.md`](docs/REDEPLOY-contratos-v2.md), con las
-> direcciones). El `Escrow1v1` revisado en la pre-auditoría todavía no está en
-> testnet: [`docs/REDEPLOY-escrow1v1-preauditoria.md`](docs/REDEPLOY-escrow1v1-preauditoria.md).
+> direcciones). El `Escrow1v1` revisado en la pre-auditoría está en testnet desde el
+> 2026-11-18 ([runbook](docs/REDEPLOY-escrow1v1-preauditoria.md)). El `EscrowAleph`
+> revisado todavía no:
+> [`docs/REDEPLOY-escrow-aleph-revision.md`](docs/REDEPLOY-escrow-aleph-revision.md).
 
 ## Paso 2 — Publicar el árbitro (backend)
 
@@ -350,6 +352,8 @@ A diferencia de testnet, mainnet usa el **USDC real de Base**
       y tabla firmada con vencimiento.** Desplegado en testnet el 2026-09-24
       ([runbook](docs/REDEPLOY-contratos-v2.md)). Mainnet arranca sin las mesas
       de plata de Aleph (`docs/MAINNET.md`, decisión 6).
+- [ ] **`EscrowAleph` revisado en testnet** (comisión congelada, topes y presupuesto
+      de gas): [runbook](docs/REDEPLOY-escrow-aleph-revision.md).
 - [x] **Flappy en vivo: cada compromiso guardado antes de revelar.** Hecho: cada
       intento tiene su registro chico en `arcade:live` (Redis), escrito ANTES de
       revelar valores nuevos o de contestar el final; si no se puede guardar, el

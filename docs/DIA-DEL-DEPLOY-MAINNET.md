@@ -204,9 +204,10 @@ Otro día, cuando el 1v1 ya lleve un tiempo andando con plata real. Es el mismo
 recorrido con otro contrato (`EscrowAleph`), la misma Safe, la misma cuenta de
 MetaMask y el mismo `.env.mainnet`.
 
-> **Hoy no se puede, a propósito.** Falta tu decisión sobre el contrato: la
-> [revisión](auditorias/2026-12-21-revision-escrow-aleph.md) recomienda llevarle antes los arreglos que ya tiene el
-> del 1v1. Hasta que se apruebe una versión, el instalador se niega.
+> **Hoy no se puede, a propósito.** El contrato ya tiene los
+> [arreglos](auditorias/2026-12-21-revision-escrow-aleph.md) que aprobaste. Faltan
+> dos cosas: [probarlo en testnet](REDEPLOY-escrow-aleph-revision.md) y que apruebes
+> la versión exacta que se despliega. Hasta entonces, el instalador se niega.
 
 1. **Vaciar Aleph de testnet.** En Render, `ALEPH_STAKES=0`. Esperá a que
    `curl -s https://arcade1v1.onrender.com/health` ya **no traiga `aleph`**: sus
@@ -247,9 +248,8 @@ MetaMask y el mismo `.env.mainnet`.
 6. **Los agentes** tienen que apuntar al contrato nuevo: `escrow` y `rpcUrl` en
    el SDK, `ARCADE_ALEPH_ESCROW_ADDRESS` y `RPC_URL` en el MCP.
 
-**No cambies la comisión con salas de plata abiertas** (`paidOpen` de `aleph` en
-0 antes de tocarla): con el contrato de hoy, las que estén en juego se pagan con
-la comisión nueva.
+**Si algún día cambiás la comisión**, vale para las salas que se abran desde ahí:
+las que ya están abiertas pagan con la anterior.
 
 **Para volver atrás:** `ALEPH_STAKES=0`, esperar a que `aleph` desaparezca de
 `/health` y recién ahí volver las otras variables a las de testnet.

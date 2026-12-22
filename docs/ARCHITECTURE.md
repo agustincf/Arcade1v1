@@ -609,7 +609,8 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
 
 - **Money tables** (stage 4) — three modules, one per side of the deposit:
   `EscrowAleph.sol` (`packages/contracts/src`) custodies N stakes behind a
-  signed seat list and pays a signed payout table in one transaction;
+  signed seat list and pays a signed payout table in one transaction, with the
+  fee that was in force when the room opened;
   `aleph-chain.ts` plus the `funding` phase in `aleph.ts` (`apps/server`) read
   the chain, convert the units table to USDC and drive `settle`/`cancelRoom`;
   `alephDeposit` in `@arcade1v1/agent-sdk` (wrapped by the MCP's
