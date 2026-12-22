@@ -91,7 +91,10 @@ Pruebas:
   (sin la variable se saltean). Correrlo de nuevo cuando el proxy del USDC se
   actualice.
 - Mutacion: `node mutantes.mjs` planta 30 bugs realistas de a uno y exige que
-  la suite los detecte todos (~10 min).
+  la suite los detecte todos (~10 min). `node mutantes-aleph.mjs` hace lo mismo
+  con 33 bugs de `EscrowAleph`, que tiene su propia revisión interna
+  ([informe](../../docs/auditorias/2026-12-21-revision-escrow-aleph.md)), sus
+  invariantes y sus pruebas contra el USDC real.
 
 **Auditoria:** el paquete para el auditor externo es [`AUDIT.md`](AUDIT.md).
 
@@ -270,15 +273,23 @@ del SDK en la red 8453 depositan, cobran, empatan, y un ganador que el USDC de
 Circle bloquea cobra después (paso 7, `apps/server/src/sdk-1v1-onchain-e2e.ts`):
 
 ```bash
-bash check-mainnet-deploy.sh
+bash check-mainnet-deploy.sh           # Escrow1v1
+bash check-mainnet-deploy.sh --aleph   # EscrowAleph, con salas de 4 asientos
 ```
+
+**`EscrowAleph`** se despliega con el mismo instalador:
+`deploy-base-mainnet-aleph.sh`, con los mismos comandos y el mismo
+`.env.mainnet`. Son 3 firmas (el contrato, la mesa de 2 USDC y el traspaso,
+`script/DeployMainnetAleph.s.sol`). Su build va en
+[`build-aprobada-aleph.json`](build-aprobada-aleph.json), que está en `null`
+hasta que se decida sobre los hallazgos de su revisión (C17 de
+[`docs/MAINNET.md`](../../docs/MAINNET.md)): mientras tanto se niega a desplegar.
 
 > Estado: `Escrow1v1` revisado para la auditoría (ver arriba) y flujo completo verificado en
 > Anvil con el árbitro real (depósito, liquidación por el árbitro, ganador que se
 > le adelanta, ganador en la blacklist, reembolsos); `EscrowAleph` v2 probado
 > (63/63) y verificado en Anvil con el árbitro y el SDK reales. Las v1 tienen
-> smoke en Base Sepolia; las v2 se desplegaron el 2026-09-24, y el `Escrow1v1` revisado está pendiente. `DeployMainnet.s.sol` despliega solo
-> `Escrow1v1`: el de `EscrowAleph` a mainnet todavía no existe. Las direcciones de un entorno publicado y sus
+> smoke en Base Sepolia; las v2 se desplegaron el 2026-09-24, y el `Escrow1v1` revisado está pendiente. Las direcciones de un entorno publicado y sus
 > secretos no se guardan en Git (`.env`, `.env.mainnet` y `broadcast/` estan
 > en `.gitignore`), por lo que deben verificarse en la configuracion de ese
 > entorno.

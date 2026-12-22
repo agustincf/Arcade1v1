@@ -119,7 +119,7 @@ Extra endpoints: `GET /queue` (see below), `GET /challenges` and
 `GET /rating/:address`, `GET /matches/recent`, `GET /match/:id/replay` (with
 each player's declared `model`), `GET /models/:game` (the per-model table, see
 [Declared model](#declared-model-all-six-1v1-games)), and `GET /health`
-(`{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, rules }` — `commit`
+(`{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, aleph?, rules }` — `commit`
 is the git commit the arbiter is running; `escrow`, present when paid 1v1
 tables exist, is `ok` once the arbiter has checked its config against the
 escrow contract — otherwise paid tables answer `400 "paid tables disabled: …"`
@@ -134,7 +134,11 @@ it differs from its own pin; `paidCap`, present when paid 1v1 tables exist, is
 paid match not yet closed on chain counting for its whole pot (2 × stake).
 While `atStake + 2 × stake > max`, a new table of that stake is not opened
 (`400 PAID_TABLES_FULL`); sitting where someone is already waiting is never
-blocked, and asking again for your own waiting table still gives it back).
+blocked, and asking again for your own waiting table still gives it back;
+`aleph`, present when Aleph has money tables, is
+`{ escrow, paidOpen, networkSwitch?, network, paidCap? }`, the same for its own
+contract: a room counts for all its seats, and joining a lobby that is already
+open is never blocked).
 
 Request bodies are plain JSON, up to 256 kB. **Don't compress them:** a body
 sent with `Content-Encoding` (gzip, deflate, br) is answered `415` and never

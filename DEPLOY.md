@@ -319,8 +319,10 @@ mainnet, `ALEPH_CHAIN_ID=84532` y `ALEPH_RPC_URL` de Base Sepolia (con el
 `ALEPH_ESCROW_ADDRESS` de testnet; la llave del árbitro necesita ETH de prueba
 también ahí, y el monitor de gas mira solo la red del 1v1), o `ALEPH_STAKES=0`
 para dejar solo la mesa
-gratis. Con las mesas de plata de Aleph apuntando a mainnet, el árbitro no
-arranca.
+gratis. Cuando el 1v1 ya esté andando, Aleph va con su propio deploy
+(`deploy-base-mainnet-aleph.sh`), que hoy se niega hasta que se decida sobre su
+contrato: pasos en
+[`docs/DIA-DEL-DEPLOY-MAINNET.md`](docs/DIA-DEL-DEPLOY-MAINNET.md#después-las-mesas-de-plata-de-aleph).
 
 A diferencia de testnet, mainnet usa el **USDC real de Base**
 (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, verificado on-chain) y exige

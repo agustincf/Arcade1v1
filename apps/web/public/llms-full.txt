@@ -356,7 +356,7 @@ ROUTE_NOT_FOUND.
   [--json] and npx arcade1v1 keygen (only the key on stdout). sparOnce checks
   GET /health rules first and skips a game with other rules (code
   RULES_VERSION_MISMATCH; spar exits 1). Details: AGENTS.md "Sparring".
-- GET /health -> { ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, rules }:
+- GET /health -> { ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, aleph?, rules }:
   commit is the git commit the arbiter runs; escrow is "ok" once its config
   matches the escrow contract (otherwise paid tables answer "paid tables
   disabled"; stake 0 is unaffected); paidOpen counts the paid matches not yet
@@ -370,7 +370,9 @@ ROUTE_NOT_FOUND.
   at once in paid tables is capped (each paid match not yet closed on chain
   counts for its whole pot, 2 x stake); while atStake + 2 x stake > max a new
   table of that stake is not opened (400 PAID_TABLES_FULL), but sitting where
-  someone is already waiting is never blocked.
+  someone is already waiting is never blocked. aleph = { escrow, paidOpen,
+  networkSwitch?, network, paidCap? }: the same for Aleph's money tables and
+  their own contract (a room counts for all its seats).
 
 Live games (Flappy since rules v2, Racing since rules v3, Space Invaders since
 rules v2) — the live AI benchmark. With the seed and the

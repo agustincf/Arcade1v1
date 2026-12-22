@@ -8,10 +8,10 @@
 #       * pago completo (dos jugadores depositan, el árbitro firma, paga al ganador)
 #       * mesa de plata de Aleph (4 asientos depositan, el árbitro firma la tabla
 #         y el contrato paga a todos; después, un fondeo incompleto que se cancela)
-#   - aparte, no requerido para mergear: Escrow1v1 contra el USDC real de
-#     Circle en una copia de Base mainnet (test/fork/), y el ensayo del deploy
-#     a mainnet en esa copia (check-mainnet-deploy.sh), con partidas de
-#     agentes del SDK sobre el contrato que deja ese deploy
+#   - aparte, no requerido para mergear: los dos escrows contra el USDC real de
+#     Circle en una copia de Base mainnet (test/fork/), y el ensayo del deploy a
+#     mainnet de cada uno en esa copia (check-mainnet-deploy.sh), con partidas y
+#     salas de agentes del SDK sobre el contrato que deja ese deploy
 name: CI
 
 on:
@@ -118,7 +118,7 @@ jobs:
       - name: Pago de una mesa de plata de Aleph en cadena local (anvil)
         run: bash packages/contracts/check-aleph-e2e.sh
 
-  # Escrow1v1 contra el USDC REAL de Circle (blacklist, pausa, proxy, costo del
+  # Los dos escrows contra el USDC REAL de Circle (blacklist, pausa, proxy, costo del
   # transfer), en una copia de Base mainnet en un bloque fijo: test/fork/.
   # Job aparte y NO requerido para mergear (main exige solo los dos de arriba):
   # depende de un nodo público, y si el nodo se cae no tiene que trabar un merge.
@@ -163,5 +163,11 @@ jobs:
       # partidas de plata de agentes del SDK sobre ese contrato (red 8453).
       - name: Ensayo del deploy a mainnet (copia de Base)
         run: bash packages/contracts/check-mainnet-deploy.sh
+        env:
+          BASE_RPC_URL: https://mainnet.base.org
+
+      # Lo mismo para EscrowAleph: su instalador, y salas de 4 asientos encima.
+      - name: Ensayo del deploy de EscrowAleph a mainnet (copia de Base)
+        run: bash packages/contracts/check-mainnet-deploy.sh --aleph
         env:
           BASE_RPC_URL: https://mainnet.base.org

@@ -92,6 +92,45 @@ por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Sin cambios en el
   0.8.24). Con esto, `deploy-base-mainnet.sh` ya puede desplegar, y el ensayo
   sobre la copia de Base compara el contrato desplegado contra esta build.
 
+- **Las mesas de plata de Aleph, preparadas para ir a mainnet después del 1v1.**
+  Nada cambia todavía en lo publicado, y **falta una decisión del dueño** sobre
+  el contrato:
+  - **Revisión de seguridad de `EscrowAleph`**
+    ([informe](docs/auditorias/2026-12-21-revision-escrow-aleph.md)): con el
+    árbitro honesto no apareció forma de robar ni de trabar plata, pero le faltan
+    los arreglos que `Escrow1v1` recibió en la pre-auditoría. El que más importa:
+    cambiar la comisión con una sala en juego deja sin valor la tabla de pagos ya
+    firmada. Recomendación: llevárselos antes de mainnet. El contrato no se tocó.
+    Pruebas nuevas: 17 de los hallazgos, 8 contra el USDC real, invariantes con
+    fuzzer y 33 bugs plantados (`mutantes-aleph.mjs`).
+  - **Instalador de mainnet** (`deploy-base-mainnet-aleph.sh`): el mismo que el
+    del 1v1 (`deploy-mainnet.ts --aleph`), con sus chequeos, la firma con
+    MetaMask (3 firmas), la relectura y el traspaso a la Safe. Su build aprobada
+    va aparte (`build-aprobada-aleph.json`) y está vacía: hasta que se decida, se
+    niega a desplegar.
+  - **Ensayo en una copia de Base** (`check-mainnet-deploy.sh --aleph`, también
+    en CI): despliega, relee y juega cinco salas con el USDC de Circle.
+- **Tope de plata en juego también en Aleph:** `ALEPH_MAX_AT_STAKE_USDC` (100
+  USDC si falta). Una sala cuenta por todos sus asientos hasta que cierra en la
+  cadena; si abrir una mesa nueva pasara el tope, `400 PAID_TABLES_FULL`.
+- **El árbitro comprueba el contrato de Aleph antes de sentar a nadie con plata**
+  (red, árbitro, comisión y mesa), como ya hacía con el 1v1, y si cambia de red
+  con salas de la anterior abiertas, espera a que terminen. `/health` lo muestra
+  en `aleph { escrow, paidOpen, networkSwitch?, network, paidCap? }`.
+- **El árbitro ya puede arrancar con Aleph en Base mainnet**, si pasa los
+  chequeos que reemplazan al bloqueo: un contrato distinto del 1v1, el tope
+  puesto, y plazos que alcancen para una sala entera y no pasen de 2 días.
+
+### Corregido
+
+- **Aleph: la firma de la tabla de pagos ya no vale después de que el contrato
+  abre el reembolso.** Con el árbitro caído varias horas, el pago y el reembolso
+  podían valer a la vez y quien había perdido podía adelantarse. Si el árbitro ya
+  no llega a pagar, devuelve los depósitos y la sala muestra esa transacción.
+- **Aleph: si la comisión del contrato cambió con una sala en juego,** el árbitro
+  rehace la tabla y la firma de nuevo; antes el pago fallaba hasta terminar en
+  reembolso.
+
 ## [3.23.0] — 2026-12-11
 
 **Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener

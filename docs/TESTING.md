@@ -187,6 +187,13 @@ Since the pre-audit of `Escrow1v1` (2026-10, see
   realistic bugs one at a time and requires the suite (minus the fork tests)
   to catch every one.
 
+`EscrowAleph` has the same layers since its review of 2026-12-21
+([report](auditorias/2026-12-21-revision-escrow-aleph.md)):
+`EscrowAleph.revision.t.sol` (17 tests; the `test_Hallazgo_*` ones show what the
+contract does today, so they must change if it gets the fixes),
+`test/invariant/EscrowAleph.invariant.t.sol`, `test/fork/EscrowAleph.fork.t.sol`
+and `mutantes-aleph.mjs` (33 bugs).
+
 ```bash
 cd packages/contracts
 forge test -vv
@@ -251,6 +258,15 @@ monorepo's Node dependencies installed (`npm install` at the repo root).
   contract.
   ```bash
   bash packages/contracts/check-aleph-deploy.sh
+  ```
+- **`check-mainnet-deploy.sh [--aleph]`** — Rehearses the mainnet deploy of
+  `Escrow1v1` (or `EscrowAleph`) on a Base mainnet fork with Circle's real USDC:
+  the installer's checks, the deploy, the read-back, the Safe accepting
+  ownership, and then real games on that contract with the arbiter on chain
+  `8453`. Needs a Base RPC (`BASE_RPC_URL`, the public one by default); each one
+  uses its own port, so both can run at once.
+  ```bash
+  bash packages/contracts/check-mainnet-deploy.sh --aleph
   ```
 - **`check-aleph-e2e.sh`** — Full Aleph money-table path on a local `anvil`
   chain with the real arbiter: deploys `BlacklistUSDC` + `EscrowAleph`, has 4
