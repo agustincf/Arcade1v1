@@ -31,7 +31,8 @@ contract DeployMainnetAleph is Script {
         address deployer = msg.sender;
         require(deployer != DEFAULT_SENDER, "falta --sender (la cuenta de MetaMask que firma)");
         require(arbiter != address(0) && platform != address(0), "arbiter/platform requeridos");
-        // El constructor de EscrowAleph no lo controla (AL-06): la comision ahi no se recupera.
+        // La comision ahi no se recupera. El constructor tambien lo rechaza
+        // ("bad wallet"); aca el mensaje nombra la variable a corregir.
         require(platform != USDC_BASE, "PLATFORM_WALLET es el USDC");
         require(safe.code.length > 0, "SAFE_ADDRESS no es un contrato (tiene que ser la Safe)");
 

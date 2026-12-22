@@ -1068,20 +1068,21 @@ async function settleOnchain(room: AlephRoom, now: number): Promise<boolean> {
   const rec = room.chain!;
   if (rec.nextAttemptAt !== undefined && now < rec.nextAttemptAt) return false;
   // LA TABLA NO PUEDE VALER A LA VEZ QUE EL REEMBOLSO (AL-02). El contrato abre
-  // `refundExpired` a cualquiera pasado `playDeadline + REFUND_GRACE`, y no topea
-  // el vencimiento de la firma: con una tabla que venciera después, el pago y el
-  // reembolso valdrían juntos y ganaría quien llegue primero (el que perdió
-  // elige el reembolso). Mismo criterio que el 1v1 (`resultDeadlineOf`).
+  // `refundExpired` a cualquiera pasado `playDeadline + REFUND_GRACE`: con una
+  // tabla que venciera después, el pago y el reembolso valdrían juntos y ganaría
+  // quien llegue primero (el que perdió elige el reembolso). El contrato rechaza
+  // esas tablas ("deadline too late"); el anterior a la revisión de 2026-12, no.
+  // Mismo criterio que el 1v1 (`resultDeadlineOf`).
   const refundOpensMs = refundOpensAt(room);
   if (now > refundOpensMs - PAYOUT_RESIGN_MARGIN_MS) return refundTooLate(room, now);
   rec.attempts += 1;
   const seats = room.seats as Hex[];
   try {
     const chain = alephChain();
-    // LA TABLA SE ARMA UNA SOLA VEZ POR SALA. La comisión se lee del CONTRATO:
-    // si difiriera del env, la suma no cerraría y el settle revertiría.
+    // LA TABLA SE ARMA UNA SOLA VEZ POR SALA. La comisión de la sala se lee del
+    // CONTRATO: con otra, la suma no cerraría y el settle revertiría.
     if (!rec.payoutsUsdc) {
-      const feeBps = await chain.feeBps();
+      const feeBps = await chain.feeBps(room.id);
       const { amounts } = usdcPayoutTable(seats, room.payouts!, stakeToUnits(room.stake), feeBps);
       rec.feeBps = feeBps;
       rec.payoutsUsdc = Object.fromEntries(seats.map((a, i) => [a, amounts[i].toString()]));
@@ -1159,21 +1160,22 @@ async function settleOnchain(room: AlephRoom, now: number): Promise<boolean> {
       rec.lastError = msg;
     }
     if (!closed) rec.nextAttemptAt = now + backoffMs(rec.attempts);
-    if (/bad sum/i.test(msg)) await dropTableIfFeeChanged(rec, now);
+    if (/bad sum/i.test(msg)) await dropTableIfFeeChanged(room, now);
   }
   return true;
 }
 
-/** "bad sum" con la comisión del contrato CAMBIADA (AL-01): EscrowAleph cobra la
- *  de hoy, no la de cuando se armó la sala, y con la tabla vieja la suma no
- *  cierra nunca más: el premio terminaba en reembolso. Se tira la tabla y la
- *  vuelta siguiente la arma y la firma con la comisión vigente. Es la única
- *  excepción a "una tabla por sala", y no crea dos órdenes de pago que valgan a
- *  la vez: el contrato acepta la tabla de UNA sola comisión, la que tenga
- *  puesta. Si la comisión es la misma, la tabla no se toca. */
-async function dropTableIfFeeChanged(rec: AlephChainRecord, now: number): Promise<void> {
+/** "bad sum" con la comisión de la sala CAMBIADA (AL-01). El contrato la congela
+ *  al abrir, así que con él esto no pasa; el anterior a la revisión de 2026-12
+ *  cobra la de hoy, y con la tabla vieja la suma no cierra nunca más: el premio
+ *  terminaba en reembolso. Se tira la tabla y la vuelta siguiente la arma y la
+ *  firma con la comisión que vale. Es la única excepción a "una tabla por sala",
+ *  y no crea dos órdenes de pago que valgan a la vez: el contrato acepta la tabla
+ *  de UNA sola comisión. Si la comisión es la misma, la tabla no se toca. */
+async function dropTableIfFeeChanged(room: AlephRoom, now: number): Promise<void> {
+  const rec = room.chain!;
   try {
-    const feeBps = await alephChain().feeBps();
+    const feeBps = await alephChain().feeBps(room.id);
     if (feeBps === rec.feeBps) return;
     rec.feeBps = rec.payoutsUsdc = rec.payoutSig = rec.payoutDeadline = undefined;
     rec.nextAttemptAt = now;

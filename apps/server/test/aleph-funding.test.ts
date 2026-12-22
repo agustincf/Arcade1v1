@@ -97,7 +97,10 @@ function fakeChain() {
     calls,
     /** Lecturas de la comisión: una por tabla ARMADA (y por lo tanto firmada). */
     feeReads: 0,
-    /** La comisión del contrato: el dueño la puede cambiar con salas en juego. */
+    /** De qué sala se preguntó la comisión, en cada lectura. */
+    feeRooms: [] as string[],
+    /** La comisión que cobra el contrato. En el anterior al redespliegue de
+     *  2026-12 es la vigente: el dueño la puede cambiar con salas en juego. */
     fee: 1500,
     /** Lecturas de sala: una sala ya cerrada no se vuelve a leer nunca más. */
     roomReads: 0,
@@ -130,8 +133,9 @@ function fakeChain() {
         ? { status: r.status, paidCount: r.depositors.length, depositors: [...r.depositors] }
         : { status: ALEPH_ESCROW_STATUS.None, paidCount: 0, depositors: [] };
     },
-    async feeBps() {
+    async feeBps(roomId: Hex) {
       f.feeReads++;
+      f.feeRooms.push(roomId);
       return f.fee;
     },
     async usdcAddress() {
@@ -635,6 +639,7 @@ test("al liquidar: tabla en USDC que cierra exacto, firma publicada, settle envi
   // llegó una hora después, con la primera ya vencida, así que se firmó de
   // nuevo la MISMA tabla con otro plazo (y la comisión no se volvió a leer).
   assert.equal(chain.feeReads, 1, "la comisión se lee una vez: una sola tabla");
+  assert.deepEqual(chain.feeRooms, [roomId], "y es la de ESTA sala: cada una congeló la suya");
   assert.deepEqual(settles[0].args[2], sent[2], "el reintento manda la misma tabla");
   assert.notEqual(sent[4], firstSig, "con una firma nueva: la primera ya había vencido");
   assert.equal(sent[4], v.payoutSig, "se manda exactamente la firma que se publica");

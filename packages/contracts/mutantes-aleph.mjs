@@ -207,7 +207,7 @@ function correr() {
       "test",
       "--fail-fast",
       "--match-contract",
-      "EscrowAleph",
+      "EscrowAleph|PresupuestoAleph",
       "--no-match-path",
       "test/fork/*",
     ];

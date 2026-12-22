@@ -10,10 +10,12 @@
 // USDC antes de liquidar, los otros cobran igual, su parte queda acreditada y la
 // cobra con `alephWithdraw` del SDK cuando sale de la blacklist (EscrowAleph v2).
 // Al final: el `open` de un asiento todavía pendiente en el pool no tira abajo
-// el depósito de otro. Antes de todo: los digests EIP-712 del árbitro (viem)
-// coinciden bit a bit con los del contrato, el margen de reembolso es el que el
-// árbitro usa para topear sus firmas, y el chequeo del escrow (el que abre las
-// mesas de plata) aprueba el contrato leyéndolo de la cadena.
+// el depósito de otro. En la primera sala, además, el dueño cambia la comisión
+// con los depósitos adentro: se paga con la que la sala congeló al abrirse. Antes
+// de todo: los digests EIP-712 del árbitro (viem) coinciden bit a bit con los del
+// contrato, los dos plazos del contrato que el árbitro lleva escritos son esos, y
+// el chequeo del escrow (el que abre las mesas de plata) aprueba el contrato
+// leyéndolo de la cadena.
 //
 // Corre en dos redes, como sdk-1v1-onchain-e2e.ts:
 //  - anvil propio (31337), con un USDC de prueba con blacklist
@@ -62,8 +64,7 @@ import {
   type AlephAction,
 } from "@arcade1v1/game-sdk/aleph";
 import { createAgent, type AlephRoomView } from "@arcade1v1/agent-sdk";
-import { escrowAbi } from "./abi.js";
-import { ALEPH_REFUND_GRACE_S } from "./aleph-limits.js";
+import { ALEPH_MAX_ROOM_DURATION_MS, ALEPH_REFUND_GRACE_S } from "./aleph-limits.js";
 import {
   getAlephRoom,
   alephChainTick,
@@ -134,6 +135,13 @@ const seatsHashOfAbi = [
     stateMutability: "pure",
   },
 ] as const;
+
+// Lo que hace el dueño del contrato: el árbitro no lo usa, por eso no está en el
+// ABI del game-sdk.
+const ownerAbi = parseAbi([
+  "function owner() view returns (address)",
+  "function setFeeBps(uint16)",
+]);
 
 // Control de anvil (minado automático y mempool): lo usan los escenarios 3 y 5.
 const anvil = createTestClient({ mode: "anvil", chain: CHAIN, transport: http(RPC) });
@@ -373,18 +381,30 @@ async function digestCheck() {
   console.log("✓ seatsHash, seatDigest, tableHash y payoutDigest coinciden");
 }
 
-/** El reembolso que abre el contrato lo calcula también el árbitro, para no
- *  firmar tablas que valgan después (AL-02 de la revisión). Si el contrato
- *  cambiara su margen, ese tope quedaría mal sin que nada lo diga. */
-async function graceCheck() {
-  const grace = await pub.readContract({
-    address: ESCROW,
-    abi: escrowAbi,
-    functionName: "REFUND_GRACE",
-  });
-  if (Number(grace) !== ALEPH_REFUND_GRACE_S)
+/** Dos plazos del contrato que el árbitro lleva escritos. El margen del reembolso
+ *  topea sus firmas (con otro, el contrato las rechazaría o competirían con el
+ *  reembolso) y la duración máxima corta en el arranque una ventana de juego con
+ *  la que nadie podría depositar. */
+async function limitsCheck() {
+  const read = async (functionName: "REFUND_GRACE" | "MAX_ROOM_DURATION") =>
+    Number(await pub.readContract({ address: ESCROW, abi: escrowAlephAbi, functionName }));
+  const grace = await read("REFUND_GRACE");
+  if (grace !== ALEPH_REFUND_GRACE_S)
     fail(`REFUND_GRACE del contrato (${grace}) != ALEPH_REFUND_GRACE_S (${ALEPH_REFUND_GRACE_S})`);
-  console.log("✓ REFUND_GRACE del contrato coincide con el del árbitro:", Number(grace), "s");
+  const longest = (await read("MAX_ROOM_DURATION")) * 1000;
+  if (longest !== ALEPH_MAX_ROOM_DURATION_MS)
+    fail(`MAX_ROOM_DURATION (${longest} ms) != ${ALEPH_MAX_ROOM_DURATION_MS} ms, el del árbitro`);
+  console.log(
+    `✓ REFUND_GRACE (${grace} s) y MAX_ROOM_DURATION (${longest} ms) son los del árbitro`,
+  );
+}
+
+/** El dueño del contrato cambia la comisión: la cuenta #0 en anvil; en la copia de
+ *  Base, la Safe (suplantada). */
+async function setFee(bps: number) {
+  if (!FORK) return send(owner, ESCROW, ownerAbi, "setFeeBps", [bps]);
+  const safe = await pub.readContract({ address: ESCROW, abi: ownerAbi, functionName: "owner" });
+  await sendAs(safe, ESCROW, ownerAbi, "setFeeBps", [bps]);
 }
 
 /** Sin comprobar el contrato, el árbitro no sienta a nadie en una mesa de plata;
@@ -465,14 +485,20 @@ async function happyPath() {
   v = await playToSettled(roomId);
   console.log("✓ liquidada en unidades:", JSON.stringify(v.payouts));
 
+  // Con la sala fondeada, el dueño cambia la comisión: esta sala paga con la que
+  // congeló al abrirse, y el árbitro arma la tabla con esa.
+  const feeBps = await pub.readContract({
+    address: ESCROW,
+    abi: escrowAlephAbi,
+    functionName: "feeBps",
+  });
+  await setFee(feeBps + 500);
   await alephChainTick();
+  await setFee(feeBps);
   v = (await getAlephRoom(roomId))!;
   if (!v.settleTx || !/^0x[0-9a-f]{64}$/i.test(v.settleTx)) fail(`sin settleTx: ${v.settleTx}`);
   console.log("✓ settle enviado:", v.settleTx);
 
-  const feeBps = Number(
-    await pub.readContract({ address: ESCROW, abi: escrowAlephAbi, functionName: "feeBps" }),
-  );
   const t = usdcPayoutTable(
     seats.map((s) => low(s.address)),
     v.payouts!,
@@ -491,6 +517,7 @@ async function happyPath() {
     if ((await owed(a)) !== 0n) fail(`${a} quedó con saldo acreditado sin motivo`);
   }
   console.log("✓ cada asiento cobró su fila; plataforma =", usd(p), "(comisión + polvo); escrow 0");
+  console.log(`✓ con la comisión de cuando se abrió la sala (${feeBps} bps), no la de ese momento`);
 
   const log = alephLog(roomId);
   if (!log.usdc?.signature || !log.usdc.table)
@@ -790,7 +817,7 @@ async function pendingOpenScenario() {
 
 async function main() {
   await digestCheck();
-  await graceCheck();
+  await limitsCheck();
   await escrowCheckOpensTables();
   await prepare();
   await happyPath();

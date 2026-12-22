@@ -157,7 +157,7 @@ test("lo que el árbitro espera del contrato de Aleph: su red, su dirección y s
   assert.deepEqual(e.stakes, [2, 5], "sin la gratis");
 });
 
-test("si la comisión del contrato cambió (AL-01), no se sienta a nadie nuevo en mesas de plata", async () => {
+test("si la comisión del contrato no es la del árbitro, no se sienta a nadie nuevo en mesas de plata", async () => {
   await V.alephEscrowCheck.verify(V.alephEscrowExpect(), facts({ feeBps: 1000 }));
   await assert.rejects(
     sit(2),

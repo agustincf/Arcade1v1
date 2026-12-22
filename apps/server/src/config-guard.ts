@@ -118,7 +118,7 @@ function alephMoneyErrors(env: NodeJS.ProcessEnv): string[] {
   if (alephFundingMs(env) + window > ALEPH_MAX_ROOM_DURATION_MS) {
     errors.push(
       `ALEPH_FUNDING_MS + ALEPH_PLAY_WINDOW_MS pasa los ${ALEPH_MAX_ROOM_DURATION_MS} ms (2 días): si el árbitro ` +
-        "se cayera, los depósitos quedarían trabados todo ese tiempo. EscrowAleph no tiene ese límite adentro.",
+        "se cayera, los depósitos quedarían trabados todo ese tiempo. EscrowAleph no deja abrir una sala así.",
     );
   }
   return errors;

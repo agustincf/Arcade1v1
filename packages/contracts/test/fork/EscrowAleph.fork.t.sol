@@ -215,11 +215,15 @@ contract EscrowAlephForkFrioTest is EscrowAlephForkBase {
         _armar();
     }
 
-    /// Sin contar los 21.000 de la transacción ni el calldata. Con este número
-    /// se calcula cuánto ETH necesita el árbitro (docs/DIA-DEL-DEPLOY-MAINNET.md).
-    function test_Fork_ElSettleDeOchoPideMenosDe600kDeGas() public onFork {
+    /// Lo que hay que ofrecer, no lo que se gasta: el último pago exige tener
+    /// entero su presupuesto (`PAY_GAS`), y lo que el USDC no usa vuelve. Sin
+    /// contar los 21.000 de la transacción ni el calldata.
+    function test_Fork_ElSettleDeOchoPideMenosDe650kDeGas() public onFork {
         uint256 g = _gasMinimo(_settleData());
         console2.log("gas minimo de un settle de 8 asientos (frio):", g);
-        assertLt(g, 600_000);
+        assertLt(g, 650_000);
+        (bool ok, bytes memory ret) = address(esc).call(_settleData());
+        assertTrue(ok, string(ret));
+        console2.log("y gasta:", vm.lastCallGas().gasTotalUsed);
     }
 }
