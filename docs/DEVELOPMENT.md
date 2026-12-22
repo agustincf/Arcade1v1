@@ -159,13 +159,14 @@ the wallet QR. The rest close `npm audit` advisories in the wallet libraries
 that wagmi 2 pulls in (C17 in [`MAINNET.md`](MAINNET.md)); the web stays on
 wagmi 2 because RainbowKit (the connect modal) does not support wagmi 3 yet.
 
-| Override                                          | Pulled in by                              | Why it is safe                                                                                   |
-| ------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `axios` `^1.20.0`                                 | Coinbase `@coinbase/cdp-sdk`              | same major; it pinned 1.16.0                                                                     |
-| `follow-redirects` `^1.16.2`                      | `axios`                                   | patch release                                                                                    |
-| `uuid` `^11.1.1`                                  | MetaMask SDK, `@metamask/utils`, Coinbase | they only call `v4` and `validate`, unchanged in 11                                              |
-| `viem` → `ws` `^8.21.0`                           | an old viem copy inside WalletConnect     | same major; scoped to viem so WalletConnect's own `ws` 7 (Node only, not affected) is left alone |
-| `@walletconnect/utils` → `query-string` `^10.0.0` | WalletConnect 2.21                        | declared but never imported by its builds; 10 no longer depends on `decode-uri-component`        |
+| Override                                          | Pulled in by                                                             | Why it is safe                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `axios` `^1.20.0`                                 | Coinbase `@coinbase/cdp-sdk`                                             | same major; it pinned 1.16.0                                                                                                                     |
+| `follow-redirects` `^1.16.2`                      | `axios`                                                                  | patch release                                                                                                                                    |
+| `uuid` `^11.1.1`                                  | MetaMask SDK, `@metamask/utils`, Coinbase                                | they only call `v4` and `validate`, unchanged in 11                                                                                              |
+| `viem` → `ws` `^8.23.0`                           | the arbiter's and the SDK's `viem`, and an old copy inside WalletConnect | same major; it pinned 8.21.0 (GHSA-37g9-w4hg-h9qr, memory exhaustion). WalletConnect's own `ws` 7 has its fix inside its range (7.5.14 or later) |
+| `engine.io-client` → `ws` `^8.23.0`               | MetaMask SDK (`socket.io-client`)                                        | same major; it asks for `~8.21.0`. In the browser it uses the native WebSocket                                                                   |
+| `@walletconnect/utils` → `query-string` `^10.0.0` | WalletConnect 2.21                                                       | declared but never imported by its builds; 10 no longer depends on `decode-uri-component`                                                        |
 
 Rules:
 
