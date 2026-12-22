@@ -356,7 +356,9 @@ export type AlephRoomView = {
    *  que llegó por una transacción de otro. */
   settleTx?: string;
   settleOutcome?: AlephSettleOutcome;
-  /** `dissolved`, stake > 0: el hash del `cancelRoom` del árbitro. Sin este
+  /** `dissolved`, stake > 0: el hash del `cancelRoom` del árbitro (también en
+   *  una `settled` con `settleOutcome: "refunded"`, si ya no llegaba a pagar la
+   *  tabla antes del reembolso y devolvió cada stake). Sin este
    *  pero con `refundOutcome`, la plata también está resuelta (alguien más la
    *  pidió, nadie llegó a depositar, o la sala ya estaba liquidada). */
   refundTx?: string;

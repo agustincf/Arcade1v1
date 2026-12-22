@@ -205,6 +205,23 @@ export function openapiSpec(): Schema {
                 "USDC at stake now: the whole pot (2 × stake) of each paid match not yet closed on chain.",
               ),
             }),
+            aleph: {
+              ...obj({
+                escrow: str("ok when Aleph's money tables are open."),
+                paidOpen: int("Money rooms not yet closed on chain."),
+                network: obj({
+                  chainId: int("Aleph's network: it may not be the 1v1's."),
+                  escrow: str("The EscrowAleph the money tables deposit into."),
+                }),
+                paidCap: obj({
+                  max: num("Cap on the USDC at stake at once in Aleph's money tables."),
+                  atStake: num(
+                    "USDC at stake now: a lobby counts as a full table, a closed room as its seats × stake.",
+                  ),
+                }),
+              }),
+              description: "Only when this arbiter has Aleph money tables.",
+            },
             rules: { type: "object", additionalProperties: { type: "integer" } },
           }),
         }),

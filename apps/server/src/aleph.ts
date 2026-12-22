@@ -42,7 +42,7 @@ import {
   alephViewAuthMessage,
   MATCHMAKE_AUTH_TTL_MS,
 } from "@arcade1v1/game-sdk/auth";
-import { AUTH_REQUIRED } from "./matchmaking.js";
+import { AUTH_REQUIRED, FEE_BPS } from "./matchmaking.js";
 import { applyMultiResult, type RatingUpdate } from "./ratings.js";
 import { jsonStore } from "./persist.js";
 import { recordMatchCreated, recordMatchSettled } from "./stats.js";
@@ -54,24 +54,33 @@ import {
   alephSeatsHash,
   alephTableHash,
   alephPayoutSignedByArbiter,
+  arbiterAddress,
 } from "./sign.js";
 import {
   alephChain,
   alephOnchainEnabled,
   alephEscrowAddress,
   alephChainId,
+  alephReadClient,
   AlephTxRevertedError,
 } from "./aleph-chain.js";
+import { createEscrowCheck, escrowReader, type EscrowExpect } from "./escrow-check.js";
+import { alephNetworkSwitch } from "./network-switch.js";
+import {
+  ALEPH_REFUND_GRACE_S,
+  alephFundingMs,
+  alephMaxAtStake,
+  alephMaxSeats,
+  alephPhaseMs,
+  alephPlayWindowMs,
+  envPositive as envNum,
+} from "./aleph-limits.js";
 
 /** Error esperable (pedido inválido, sala cerrada, firma mala…): las rutas lo
  *  devuelven como 400. Cualquier otro error es un bug y va como 500 + log. */
 export class AlephError extends Error {}
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
-const envNum = (key: string, def: number) => {
-  const n = Number(process.env[key]);
-  return Number.isFinite(n) && n > 0 ? n : def;
-};
 
 // Perillas de entorno (ver docs/CONFIGURATION.md). Los asientos se pueden
 // achicar dentro de [4, 8], nunca agrandar: son reglas del motor.
@@ -80,13 +89,9 @@ export const ALEPH_MIN_SEATS = clamp(
   ALEPH_RULES.MIN_SEATS,
   ALEPH_RULES.MAX_SEATS,
 );
-export const ALEPH_MAX_SEATS = clamp(
-  envNum("ALEPH_MAX_SEATS", ALEPH_RULES.MAX_SEATS),
-  ALEPH_MIN_SEATS,
-  ALEPH_RULES.MAX_SEATS,
-);
+export const ALEPH_MAX_SEATS = alephMaxSeats();
 export const ALEPH_LOBBY_MS = envNum("ALEPH_LOBBY_MS", 10 * 60_000);
-export const ALEPH_PHASE_MS = envNum("ALEPH_PHASE_MS", 2 * 60_000);
+export const ALEPH_PHASE_MS = alephPhaseMs();
 export const ALEPH_TICK_MS = envNum("ALEPH_TICK_MS", 5_000);
 export const ALEPH_MAX_ROOMS = envNum("ALEPH_MAX_ROOMS", 50);
 /** Cuánto vive una sala terminada. Eran 7 días y, con pocas salas por semana,
@@ -96,7 +101,7 @@ export const ALEPH_MAX_ROOMS = envNum("ALEPH_MAX_ROOMS", 50);
 export const ALEPH_FINISHED_TTL_MS = envNum("ALEPH_FINISHED_TTL_MS", 90 * 24 * 60 * 60_000);
 export const ALEPH_MAX_SETTLED_KEPT = envNum("ALEPH_MAX_SETTLED_KEPT", 50);
 /** Plazo para que los N asientos depositen, una vez cerrado el lobby. */
-export const ALEPH_FUNDING_MS = envNum("ALEPH_FUNDING_MS", 10 * 60_000);
+export const ALEPH_FUNDING_MS = alephFundingMs();
 /** Margen DESPUÉS del plazo de fondeo tras el cual el árbitro disuelve la sala
  *  aunque no haya podido leer la cadena ni una vez (ver `settleRoomDue`). Con
  *  el tick cada 5 s son ~24 intentos: alcanza de sobra para que el camino
@@ -105,7 +110,7 @@ export const ALEPH_FUNDING_GRACE_MS = envNum("ALEPH_FUNDING_GRACE_MS", 2 * 60_00
 /** Ventana de juego que lleva el pase (playDeadline on-chain). El mazo tiene a
  *  lo sumo N+2 etapas, ~22 fases de 2 min: 3 h sobra, y pasada esa ventana más
  *  la gracia del contrato cualquiera puede pedir el reembolso. */
-export const ALEPH_PLAY_WINDOW_MS = envNum("ALEPH_PLAY_WINDOW_MS", 3 * 60 * 60_000);
+export const ALEPH_PLAY_WINDOW_MS = alephPlayWindowMs();
 /** Vida de la firma de una tabla de pagos (EscrowAleph v2: la firma VENCE). Si
  *  el `settle` no sale antes, se vuelve a firmar la MISMA tabla con otro plazo.
  *  Mientras está vigente, cualquiera puede presentarla con la firma publicada;
@@ -245,7 +250,7 @@ export type AlephRoomView = {
   payoutDeadline?: number; // `settled`, stake > 0: hasta cuándo vale (segundos)
   settleTx?: Hex; // `settled`, stake > 0: el hash, cuando lo mandó el árbitro
   settleOutcome?: AlephSettleOutcome; // `settled`, stake > 0: cerrada sin hash propio
-  refundTx?: Hex; // `dissolved`, stake > 0: el hash del `cancelRoom` del árbitro
+  refundTx?: Hex; // stake > 0: el hash del `cancelRoom` del árbitro (`dissolved`, o `settled` si pagó tarde)
   refundOutcome?: AlephRefundOutcome; // `dissolved`, stake > 0: cerrado sin hash propio
   seats: { address: string; status: SeatStatus; pocket: number; model?: string }[];
 } & Partial<Omit<AlephView, "seats">>;
@@ -332,6 +337,82 @@ export function stateOf(room: AlephRoom): AlephState {
     states.set(room.id, s);
   }
   return s;
+}
+
+// ---- Las mesas de plata: contra la cadena, y cuánta hay en juego ---------------
+
+/** Lo que este árbitro espera de EscrowAleph (como `escrowExpect` del 1v1): la
+ *  red y la llave con que firma, la comisión y las mesas de plata que ofrece. */
+export function alephEscrowExpect(): EscrowExpect {
+  return {
+    chainId: alephChainId(),
+    escrow: alephEscrowAddress(),
+    arbiter: arbiterAddress(),
+    feeBps: FEE_BPS,
+    stakes: ALEPH_STAKES.filter((s) => s > 0),
+  };
+}
+
+/** El chequeo de EscrowAleph contra la cadena, el mismo que el del 1v1
+ *  (escrow-check.ts) con su propio veredicto: con la red, el rol o la comisión
+ *  equivocados la gente depositaba y ninguna firma servía después para pagar.
+ *  Lo que no coincide cierra las mesas de PLATA; la gratis sigue. */
+export const alephEscrowCheck = createEscrowCheck(
+  "aleph-escrow-check",
+  escrowReader(alephReadClient),
+);
+
+/** Motivo por el que una mesa de plata no puede sentar a nadie ahora, o null. */
+export function alephTableClosed(stake: number): string | null {
+  const sw = alephNetworkSwitch.pending();
+  if (sw) {
+    return `paid tables disabled: ${sw.open} Aleph money rooms from the previous network are still open; they close by themselves within ~4 hours`;
+  }
+  return alephEscrowCheck.closed(stake);
+}
+
+/** ¿Esta sala de plata todavía puede tener plata en el contrato, o la va a
+ *  tener? Vale desde el lobby (sus asientos pueden depositar en minutos) hasta
+ *  que la cadena confirma el pago o el reembolso. */
+const alephPaidStillOpen = (room: AlephRoom): boolean =>
+  room.stake > 0 &&
+  (room.status === "lobby" ||
+    room.status === "funding" ||
+    room.status === "playing" ||
+    chainPending(room));
+
+/** Las salas de plata que todavía no cerraron en la cadena (sus ids). Tiene que
+ *  estar vacío antes de cambiar de red o de comisión. */
+export function openAlephPaidRooms(): Hex[] {
+  return [...rooms.values()].filter(alephPaidStillOpen).map((r) => r.id);
+}
+
+/** USDC en juego ahora en mesas de plata de Aleph. Un lobby cuenta por la mesa
+ *  LLENA (se puede llenar sin abrir nada nuevo); ya cerrado, por sus asientos. */
+export function alephAtStake(): number {
+  let total = 0;
+  for (const r of rooms.values()) {
+    if (alephPaidStillOpen(r)) {
+      total += r.stake * (r.status === "lobby" ? ALEPH_MAX_SEATS : r.seats.length);
+    }
+  }
+  return total;
+}
+
+/** Abrir un lobby de `stake` pasaría el tope de plata en juego
+ *  (ALEPH_MAX_AT_STAKE_USDC): el mensaje del error, o null si entra. Solo frena
+ *  ABRIR: sentarse en un lobby que ya existe no suma, su mesa ya se contó. */
+function alephTableFull(stake: number): string | null {
+  const max = alephMaxAtStake();
+  if (stake === 0 || max <= 0) return null;
+  const at = alephAtStake();
+  const pot = stake * ALEPH_MAX_SEATS;
+  if (at + pot <= max) return null;
+  return (
+    `paid tables are full: ${at} of ${max} USDC are at stake in Aleph right now and a new ` +
+    `${stake} USDC room adds up to ${pot}; join a lobby where someone is waiting, ` +
+    `or try again when a room closes`
+  );
 }
 
 // ---- Lobby ------------------------------------------------------------------
@@ -439,6 +520,11 @@ export async function joinAleph(
   settleDue(now);
   const mine = liveRoomOf(address);
   if (mine) return withDeposit(mine, roomView(mine, address), address);
+  // Recién acá: quien ya tiene asiento lo recupera siempre, y uno nuevo solo se
+  // da si el contrato es el que este árbitro cree (vale también para sentarse en
+  // un lobby abierto: su pase saldría firmado para ese contrato).
+  const closed = stake > 0 ? alephTableClosed(stake) : null;
+  if (closed) throw new AlephError(closed);
 
   const openId = openLobby.get(stake);
   let room = openId ? rooms.get(openId) : undefined;
@@ -448,6 +534,8 @@ export async function joinAleph(
   }
   if (!room) {
     if (liveCount() >= ALEPH_MAX_ROOMS) throw new AlephError("room limit reached, try again later");
+    const full = alephTableFull(stake);
+    if (full) throw new AlephError(full);
     room = {
       id: randomHex32(),
       stake,
@@ -566,6 +654,16 @@ function settleRoomDue(room: AlephRoom, now: number): boolean {
     // Con el kill switch apagado NUNCA arranca una sala nueva, tenga los
     // asientos que tenga: el lobby que vence se disuelve. Las salas ya en
     // curso siguen cerrando fases por plazo hasta liquidarse.
+    // Una mesa de PLATA, además, no pide depósitos si el contrato no es el que
+    // el árbitro cree: se disuelve sin que nadie haya puesto nada. Si todavía no
+    // lo pudo mirar (recién arrancó), espera un rato: el primer chequeo tarda
+    // segundos, y sin esto cada deploy se llevaba puesto el lobby que vencía.
+    if (room.stake > 0 && alephTableClosed(room.stake)) {
+      const esperando = now < room.createdAt + ALEPH_LOBBY_MS + ALEPH_FUNDING_GRACE_MS;
+      if (alephEscrowCheck.gate().status === "unverified" && esperando) return false;
+      dissolveRoom(room, now);
+      return true;
+    }
     if (room.seats.length >= ALEPH_MIN_SEATS && alephEnabled()) closeLobby(room, now);
     else dissolveRoom(room, now);
     return true;
@@ -969,6 +1067,13 @@ async function syncFunding(room: AlephRoom, now: number): Promise<boolean> {
 async function settleOnchain(room: AlephRoom, now: number): Promise<boolean> {
   const rec = room.chain!;
   if (rec.nextAttemptAt !== undefined && now < rec.nextAttemptAt) return false;
+  // LA TABLA NO PUEDE VALER A LA VEZ QUE EL REEMBOLSO (AL-02). El contrato abre
+  // `refundExpired` a cualquiera pasado `playDeadline + REFUND_GRACE`, y no topea
+  // el vencimiento de la firma: con una tabla que venciera después, el pago y el
+  // reembolso valdrían juntos y ganaría quien llegue primero (el que perdió
+  // elige el reembolso). Mismo criterio que el 1v1 (`resultDeadlineOf`).
+  const refundOpensMs = refundOpensAt(room);
+  if (now > refundOpensMs - PAYOUT_RESIGN_MARGIN_MS) return refundTooLate(room, now);
   rec.attempts += 1;
   const seats = room.seats as Hex[];
   try {
@@ -1000,7 +1105,7 @@ async function settleOnchain(room: AlephRoom, now: number): Promise<boolean> {
         rec.payoutSig,
       ))
     ) {
-      const deadline = Math.floor((now + ALEPH_PAYOUT_TTL_MS) / 1000);
+      const deadline = Math.floor(Math.min(now + ALEPH_PAYOUT_TTL_MS, refundOpensMs) / 1000);
       rec.payoutSig = await signAlephPayout(room.id, tableHash, BigInt(deadline));
       rec.payoutDeadline = deadline;
     }
@@ -1054,6 +1159,55 @@ async function settleOnchain(room: AlephRoom, now: number): Promise<boolean> {
       rec.lastError = msg;
     }
     if (!closed) rec.nextAttemptAt = now + backoffMs(rec.attempts);
+    if (/bad sum/i.test(msg)) await dropTableIfFeeChanged(rec, now);
+  }
+  return true;
+}
+
+/** "bad sum" con la comisión del contrato CAMBIADA (AL-01): EscrowAleph cobra la
+ *  de hoy, no la de cuando se armó la sala, y con la tabla vieja la suma no
+ *  cierra nunca más: el premio terminaba en reembolso. Se tira la tabla y la
+ *  vuelta siguiente la arma y la firma con la comisión vigente. Es la única
+ *  excepción a "una tabla por sala", y no crea dos órdenes de pago que valgan a
+ *  la vez: el contrato acepta la tabla de UNA sola comisión, la que tenga
+ *  puesta. Si la comisión es la misma, la tabla no se toca. */
+async function dropTableIfFeeChanged(rec: AlephChainRecord, now: number): Promise<void> {
+  try {
+    const feeBps = await alephChain().feeBps();
+    if (feeBps === rec.feeBps) return;
+    rec.feeBps = rec.payoutsUsdc = rec.payoutSig = rec.payoutDeadline = undefined;
+    rec.nextAttemptAt = now;
+  } catch {
+    // No se pudo leer: el reintento con backoff vuelve a chocar y a preguntar.
+  }
+}
+
+/** Cuándo (ms) abre el contrato `refundExpired` para esta sala. */
+const refundOpensAt = (room: AlephRoom): number =>
+  room.playDeadline === undefined
+    ? Infinity
+    : (Math.floor(room.playDeadline / 1000) + ALEPH_REFUND_GRACE_S) * 1000;
+
+/** El árbitro llegó tarde a pagar (estuvo caído más que toda la ventana): en vez
+ *  de firmar una tabla que compita con el reembolso, reembolsa él. */
+async function refundTooLate(room: AlephRoom, now: number): Promise<boolean> {
+  const rec = room.chain!;
+  rec.attempts += 1;
+  try {
+    const { status } = await alephChain().readRoom(room.id);
+    if (status === ALEPH_ESCROW_STATUS.Settled) rec.settleOutcome = "external";
+    else {
+      // `None`: la sala no existe en este contrato (es de antes de un cambio de
+      // red). Tampoco hay nada que pagar acá, y sin cerrarla se reintentaba
+      // para siempre.
+      const nada = status === ALEPH_ESCROW_STATUS.Refunded || status === ALEPH_ESCROW_STATUS.None;
+      if (!nada) rec.refundTx = await alephChain().cancelRoom(room.id);
+      rec.settleOutcome = "refunded";
+    }
+    rec.lastError = undefined;
+  } catch (e) {
+    rec.lastError = (e as Error).message;
+    rec.nextAttemptAt = now + backoffMs(rec.attempts);
   }
   return true;
 }
@@ -1198,6 +1352,7 @@ export function roomView(room: AlephRoom, address?: string): AlephRoomView {
       Object.assign(out, durableSig(room));
       out.settleTx = room.chain.settleTx;
       out.settleOutcome = room.chain.settleOutcome;
+      if (room.chain.refundTx) out.refundTx = room.chain.refundTx;
     }
   }
   return out;

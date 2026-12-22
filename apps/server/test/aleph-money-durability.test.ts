@@ -69,6 +69,7 @@ process.env.ALEPH_MAX_SEATS = "4";
 process.env.ALEPH_MAX_SETTLED_KEPT = "2"; // el tope, chiquito, para poder ejercerlo
 const V = await import("../src/aleph.js");
 const C = await import("../src/aleph-chain.js");
+await (await import("./escrow-ok.js")).alephEscrowVerified();
 
 const T0 = 1_800_000_000_000;
 const wallet = () => {

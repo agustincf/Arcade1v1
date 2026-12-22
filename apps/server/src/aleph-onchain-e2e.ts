@@ -11,7 +11,17 @@
 // cobra con `alephWithdraw` del SDK cuando sale de la blacklist (EscrowAleph v2).
 // Al final: el `open` de un asiento todavía pendiente en el pool no tira abajo
 // el depósito de otro. Antes de todo: los digests EIP-712 del árbitro (viem)
-// coinciden bit a bit con los del contrato.
+// coinciden bit a bit con los del contrato, el margen de reembolso es el que el
+// árbitro usa para topear sus firmas, y el chequeo del escrow (el que abre las
+// mesas de plata) aprueba el contrato leyéndolo de la cadena.
+//
+// Corre en dos redes, como sdk-1v1-onchain-e2e.ts:
+//  - anvil propio (31337), con un USDC de prueba con blacklist
+//    (packages/contracts/check-aleph-e2e.sh);
+//  - una COPIA DE BASE MAINNET (8453, anvil --fork-url), sobre el EscrowAleph
+//    que deja el instalador de mainnet (la mesa ya habilitada, la Safe de dueña)
+//    y el USDC REAL de Circle: lo acuña y lo bloquea quien puede en Circle, con
+//    cuentas suplantadas (packages/contracts/check-mainnet-deploy-aleph.sh).
 //
 // Los asientos entran por HTTP (el camino de un agente de verdad) y el reloj
 // del árbitro se sigue empujando in-process para el vencimiento del escenario 2:
@@ -21,8 +31,8 @@
 // prueban que el árbitro es coherente consigo mismo, no que un contrato de
 // verdad acepte lo que produce. Esto es lo único que cruza esa costura.
 //
-// Variables (las pone check-aleph-e2e.sh): RPC_URL, CHAIN_ID=31337,
-// ALEPH_ESCROW_ADDRESS, USDC_ADDR, ARBITER_PRIVATE_KEY, ALEPH_STAKES=0,2,
+// Variables (las pone el script que lo lanza): RPC_URL, CHAIN_ID (31337 u 8453),
+// ALEPH_ESCROW_ADDRESS, USDC_ADDR (solo en anvil), ARBITER_PRIVATE_KEY, ALEPH_STAKES=0,2,
 // ALEPH_MAX_SEATS=4, ALEPH_FUNDING_MS (corto, para el escenario de vencimiento).
 //
 // A propósito SIN "dotenv/config": todo lo que hace falta lo pasa el wrapper por
@@ -38,10 +48,13 @@ import {
   parseEther,
   parseGwei,
   hashTypedData,
+  keccak256,
+  parseAbi,
+  toHex,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { foundry } from "viem/chains";
+import { base, foundry } from "viem/chains";
 import {
   escrowAlephAbi,
   erc20MinimalAbi,
@@ -49,7 +62,16 @@ import {
   type AlephAction,
 } from "@arcade1v1/game-sdk/aleph";
 import { createAgent, type AlephRoomView } from "@arcade1v1/agent-sdk";
-import { getAlephRoom, alephChainTick, alephLog, ALEPH_FUNDING_MS } from "./aleph.js";
+import { escrowAbi } from "./abi.js";
+import { ALEPH_REFUND_GRACE_S } from "./aleph-limits.js";
+import {
+  getAlephRoom,
+  alephChainTick,
+  alephEscrowCheck,
+  alephEscrowExpect,
+  alephLog,
+  ALEPH_FUNDING_MS,
+} from "./aleph.js";
 import { alephRouter } from "./aleph-routes.js";
 import {
   alephDomain,
@@ -60,24 +82,46 @@ import {
 } from "./sign.js";
 
 const RPC = process.env.RPC_URL || "http://localhost:8545";
-const USDC = process.env.USDC_ADDR as Hex;
 const ESCROW = process.env.ALEPH_ESCROW_ADDRESS as Hex;
 const STAKE = 2_000_000n;
+const CHAIN_ID = Number(process.env.CHAIN_ID || 31337);
+/** La copia de Base mainnet (check-mainnet-deploy-aleph.sh): USDC de Circle. */
+const FORK = CHAIN_ID === 8453;
+if (!FORK && CHAIN_ID !== 31337) throw new Error(`CHAIN_ID ${CHAIN_ID}: solo 31337 o 8453`);
+const CHAIN = FORK ? base : foundry;
+/** Cada cuánto se pregunta por un recibo: anvil mina al instante, y con los 4 s
+ *  de viem esta prueba se pasaba casi todo el tiempo esperando. */
+const pollingInterval = 200;
+const pub = createPublicClient({ chain: CHAIN, transport: http(RPC), pollingInterval });
+const readAddress = (name: "usdc" | "platformWallet") =>
+  pub.readContract({
+    address: ESCROW,
+    abi: parseAbi([
+      "function usdc() view returns (address)",
+      "function platformWallet() view returns (address)",
+    ]),
+    functionName: name,
+  });
+const USDC = FORK ? await readAddress("usdc") : (process.env.USDC_ADDR as Hex);
+const PLATFORM = await readAddress("platformWallet");
 
 // Cuentas estándar de anvil (públicas, sin valor). La #1 es el árbitro (la misma
 // que usan offline-env.ts y check-aleph-deploy.sh) y la #3 la plataforma (la
 // misma que check-payment-e2e.sh): por eso los asientos son la #2, #4, #5 y #6.
 // Que un asiento fuera TAMBIÉN la plataforma haría que su fila y la comisión
 // cayeran en la misma balance, y las dos comprobaciones del final dejarían de
-// significar nada.
+// significar nada. En la copia de Base esas cuentas tienen código (una
+// delegación EIP-7702 en la Base real): ahí los asientos son claves NUEVAS,
+// derivadas de un rótulo, que en el bloque fijo de la copia siguen vacías.
 const OWNER_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
-const SEAT_KEYS = [
+const forkKey = (label: string) => keccak256(toHex(`arcade1v1/aleph-mainnet-fork/${label}`));
+const ANVIL_SEAT_KEYS: Hex[] = [
   "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a",
   "0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a",
   "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba",
   "0x92db14e403b83dfe3df233f83dfa3a0d7096f21ca9b0d6d6b8d88b2b4ec1564e",
-] as const;
-const PLATFORM = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as Hex;
+];
+const SEAT_KEYS = FORK ? [0, 1, 2, 3].map((i) => forkKey(`asiento-${i}`)) : ANVIL_SEAT_KEYS;
 
 // `seatsHashOf` no está en el ABI del game-sdk (el árbitro no lo necesita: el
 // hash lo calcula él). Acá sí, para cruzar `alephSeatsHash` contra el contrato.
@@ -91,13 +135,12 @@ const seatsHashOfAbi = [
   },
 ] as const;
 
-const pub = createPublicClient({ chain: foundry, transport: http(RPC) });
 // Control de anvil (minado automático y mempool): lo usan los escenarios 3 y 5.
-const anvil = createTestClient({ mode: "anvil", chain: foundry, transport: http(RPC) });
+const anvil = createTestClient({ mode: "anvil", chain: CHAIN, transport: http(RPC) });
 const wallet = (k: string) =>
   createWalletClient({
     account: privateKeyToAccount(k as Hex),
-    chain: foundry,
+    chain: CHAIN,
     transport: http(RPC),
   });
 const owner = wallet(OWNER_KEY);
@@ -134,7 +177,7 @@ async function send(
     functionName: fn,
     args,
     account: c.account,
-    chain: foundry,
+    chain: CHAIN,
   } as never);
   await pub.waitForTransactionReceipt({ hash });
 }
@@ -169,6 +212,54 @@ const blacklistAbi = [
     stateMutability: "nonpayable",
   },
 ] as const;
+
+// Lo que usa este ensayo del FiatToken de Circle (el USDC real), en la copia.
+const fiatTokenAbi = parseAbi([
+  "function masterMinter() view returns (address)",
+  "function blacklister() view returns (address)",
+  "function configureMinter(address, uint256) returns (bool)",
+  "function mint(address, uint256) returns (bool)",
+  "function blacklist(address)",
+  "function unBlacklist(address)",
+]);
+/** La cuenta que el masterMinter de Circle habilita para acuñar en la copia. */
+const FORK_MINTER = privateKeyToAccount(forkKey("acunadora")).address;
+const impersonated = createWalletClient({ chain: CHAIN, transport: http(RPC) });
+
+/** Manda una transacción COMO `from`, sin su llave (anvil la suplanta). */
+async function sendAs(from: Hex, address: Hex, abi: unknown, fn: string, args: unknown[]) {
+  await anvil.impersonateAccount({ address: from });
+  await anvil.setBalance({ address: from, value: parseEther("1") });
+  const hash = await impersonated.writeContract({
+    address,
+    abi,
+    functionName: fn,
+    args,
+    account: from,
+    chain: CHAIN,
+  } as never);
+  const r = await pub.waitForTransactionReceipt({ hash });
+  await anvil.stopImpersonatingAccount({ address: from });
+  if (r.status !== "success") throw new Error(`${fn} revirtió (tx ${hash})`);
+}
+
+/** Le da `amount` micro-USDC a `to`: el de prueba se acuña libre; el de Circle,
+ *  con la cuenta acuñadora que habilitó su masterMinter. */
+async function fund(to: Hex, amount: bigint) {
+  if (!FORK) return send(owner, USDC, erc20MinimalAbi, "mint", [to, amount]);
+  await sendAs(FORK_MINTER, USDC, fiatTokenAbi, "mint", [to, amount]);
+}
+
+/** Pone o saca a `who` de la lista negra del USDC (en Circle, su blacklister). */
+async function setBlacklisted(who: Hex, on: boolean) {
+  if (!FORK) return send(owner, USDC, blacklistAbi, "blacklist", [who, on]);
+  const blacklister = await pub.readContract({
+    address: USDC,
+    abi: fiatTokenAbi,
+    functionName: "blacklister",
+  });
+  await sendAs(blacklister, USDC, fiatTokenAbi, on ? "blacklist" : "unBlacklist", [who]);
+}
 
 function fail(msg: string): never {
   console.log(`\n❌ ${msg}`);
@@ -282,16 +373,65 @@ async function digestCheck() {
   console.log("✓ seatsHash, seatDigest, tableHash y payoutDigest coinciden");
 }
 
-async function prepare() {
-  await send(owner, ESCROW, escrowAlephAbi, "setAllowedStake", [STAKE, true]);
-  await owner.sendTransaction({
-    to: privateKeyToAccount(process.env.ARBITER_PRIVATE_KEY as Hex).address,
-    value: parseEther("1"),
-    chain: foundry,
+/** El reembolso que abre el contrato lo calcula también el árbitro, para no
+ *  firmar tablas que valgan después (AL-02 de la revisión). Si el contrato
+ *  cambiara su margen, ese tope quedaría mal sin que nada lo diga. */
+async function graceCheck() {
+  const grace = await pub.readContract({
+    address: ESCROW,
+    abi: escrowAbi,
+    functionName: "REFUND_GRACE",
   });
+  if (Number(grace) !== ALEPH_REFUND_GRACE_S)
+    fail(`REFUND_GRACE del contrato (${grace}) != ALEPH_REFUND_GRACE_S (${ALEPH_REFUND_GRACE_S})`);
+  console.log("✓ REFUND_GRACE del contrato coincide con el del árbitro:", Number(grace), "s");
+}
+
+/** Sin comprobar el contrato, el árbitro no sienta a nadie en una mesa de plata;
+ *  con la mesa sin habilitar en el contrato, tampoco. */
+async function escrowCheckOpensTables() {
+  const refused = (why: RegExp) =>
+    agents[0].alephJoin(2).then(
+      () => fail(`la mesa de plata sentó a alguien; tenía que negarse (${why})`),
+      (e: Error) => {
+        if (!why.test(e.message)) fail(`se negó por otra cosa: ${e.message}`);
+      },
+    );
+  await refused(/paid tables disabled/);
+  if (!FORK) {
+    await alephEscrowCheck.verify(alephEscrowExpect());
+    await refused(/paid table/);
+    await send(owner, ESCROW, escrowAlephAbi, "setAllowedStake", [STAKE, true]);
+  }
+  const gate = await alephEscrowCheck.verify(alephEscrowExpect());
+  if (gate.status !== "ok" || gate.closedStakes.length)
+    fail(`el chequeo del escrow de Aleph no pasó: ${JSON.stringify(gate)}`);
+  console.log("✓ mesa de plata cerrada hasta que el árbitro comprobó el contrato en la cadena");
+}
+
+async function prepare() {
+  if (FORK) {
+    // El gas de los asientos sale de la nada; el del árbitro lo pone el script.
+    for (const s of seats) await anvil.setBalance({ address: s.address, value: parseEther("1") });
+    const masterMinter = await pub.readContract({
+      address: USDC,
+      abi: fiatTokenAbi,
+      functionName: "masterMinter",
+    });
+    await sendAs(masterMinter, USDC, fiatTokenAbi, "configureMinter", [
+      FORK_MINTER,
+      1_000_000_000n,
+    ]);
+  } else {
+    await owner.sendTransaction({
+      to: privateKeyToAccount(process.env.ARBITER_PRIVATE_KEY as Hex).address,
+      value: parseEther("1"),
+      chain: CHAIN,
+    });
+  }
   // Solo el USDC: el `approve` lo manda cada agente desde `alephDeposit` (con
   // permiso por EXACTAMENTE un stake), que es lo que hay que probar acá.
-  for (const s of seats) await send(owner, USDC, erc20MinimalAbi, "mint", [s.address, STAKE]);
+  for (const s of seats) await fund(s.address, STAKE);
 }
 
 async function happyPath() {
@@ -365,7 +505,7 @@ async function unfundedScenario() {
   // Los mismos 4 asientos (ya liberados). Solo dos depositan. El `approve` de
   // la ronda anterior lo consumió el escrow: acá el SDK vuelve a aprobar.
   for (const s of seats.slice(0, 2)) {
-    await send(owner, USDC, erc20MinimalAbi, "mint", [s.address, STAKE]);
+    await fund(s.address, STAKE);
   }
   const before = await Promise.all(seats.map((s) => bal(s.address)));
   let seated;
@@ -433,7 +573,7 @@ async function frontRunScenario() {
   console.log(
     "\n--- 3) Otro presenta la tabla mientras viaja el settle del árbitro: un revert minado no es un pago ---",
   );
-  for (const s of seats) await send(owner, USDC, erc20MinimalAbi, "mint", [s.address, STAKE]);
+  for (const s of seats) await fund(s.address, STAKE);
   let seated;
   for (const a of agents) seated = await a.alephJoin(2);
   if (seated!.status !== "funding") fail(`esperaba funding, hay ${seated!.status}`);
@@ -478,7 +618,7 @@ async function frontRunScenario() {
         BigInt(signed.payoutDeadline!),
         signed.payoutSig!,
       ],
-      chain: foundry,
+      chain: CHAIN,
       // Gas y fees fijos: nada se estima contra un bloque donde ya espera el
       // settle del árbitro, y la propina alcanza de sobra para minarse primero.
       gas: 1_000_000n,
@@ -523,7 +663,7 @@ async function frontRunScenario() {
  *  perderla) y se la cobra cuando sale. */
 async function blacklistedSeatScenario() {
   console.log("\n--- 4) Un asiento en la blacklist del USDC no traba la mesa y cobra al salir ---");
-  for (const s of seats) await send(owner, USDC, erc20MinimalAbi, "mint", [s.address, STAKE]);
+  for (const s of seats) await fund(s.address, STAKE);
   let seated;
   for (const a of agents) seated = await a.alephJoin(2);
   if (seated!.status !== "funding") fail(`esperaba funding, hay ${seated!.status}`);
@@ -536,7 +676,7 @@ async function blacklistedSeatScenario() {
   const escrowBefore = await bal(ESCROW);
 
   const banned = low(seats[1].address);
-  await send(owner, USDC, blacklistAbi, "blacklist", [banned, true]);
+  await setBlacklisted(banned, true);
   await alephChainTick();
   const v = (await getAlephRoom(roomId))!;
   if (!v.settleTx) fail("la liquidación no salió con un asiento en la blacklist");
@@ -568,7 +708,7 @@ async function blacklistedSeatScenario() {
   if ((await owed(banned)) !== rows[1]) fail("un retiro fallido tocó el crédito");
   console.log("✓ en la blacklist, alephWithdraw falla y el crédito queda intacto");
 
-  await send(owner, USDC, blacklistAbi, "blacklist", [banned, false]);
+  await setBlacklisted(banned, false);
   const w = await agents[1].alephWithdraw();
   if (w.amount !== rows[1] || !w.txHash)
     fail(`alephWithdraw devolvió ${JSON.stringify(String(w.amount))}`);
@@ -594,7 +734,7 @@ async function blacklistedSeatScenario() {
  *  Va último: deja la sala fondeada y sin jugar. */
 async function pendingOpenScenario() {
   console.log("\n--- 5) El open de otro asiento todavía pendiente no tira abajo un depósito ---");
-  for (const s of seats) await send(owner, USDC, erc20MinimalAbi, "mint", [s.address, STAKE]);
+  for (const s of seats) await fund(s.address, STAKE);
   let seated;
   for (const a of agents) seated = await a.alephJoin(2);
   if (seated!.status !== "funding") fail(`esperaba funding, hay ${seated!.status}`);
@@ -650,6 +790,8 @@ async function pendingOpenScenario() {
 
 async function main() {
   await digestCheck();
+  await graceCheck();
+  await escrowCheckOpensTables();
   await prepare();
   await happyPath();
   await unfundedScenario();

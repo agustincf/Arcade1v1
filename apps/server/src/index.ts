@@ -32,7 +32,15 @@ import { errorCodes, jsonErrorHandler, routeNotFound } from "./error-codes.js";
 import { openapiSpec } from "./openapi.js";
 import { matchRouter } from "./match-routes.js";
 import { healthBody } from "./health.js";
-import { restoreAleph, startAlephTicker, stopAlephTicker } from "./aleph.js";
+import {
+  alephEscrowCheck,
+  alephEscrowExpect,
+  openAlephPaidRooms,
+  restoreAleph,
+  startAlephTicker,
+  stopAlephTicker,
+} from "./aleph.js";
+import { alephOnchainEnabled } from "./aleph-chain.js";
 import { restoreAlephHouse } from "./aleph-house-seats.js";
 import { restoreAlephModels } from "./aleph-models.js";
 import { restoreModels1v1 } from "./models-1v1.js";
@@ -55,7 +63,12 @@ import { moneyAuthErrors, productionConfigErrors, parseTrustProxy } from "./conf
 import { startEscrowCheck, stopEscrowCheck } from "./escrow-check.js";
 import { onchainEnabled } from "./onchain.js";
 import { redisGet, redisSet } from "./redis.js";
-import { networkSwitchPending, networkTag, reviewNetworkSwitch } from "./network-switch.js";
+import {
+  alephNetworkSwitch,
+  networkSwitchPending,
+  networkTag,
+  reviewNetworkSwitch,
+} from "./network-switch.js";
 import { agentsRouter, agentsPostLimit } from "./agents-routes.js";
 import { gasSnapshot, startGasMonitor, stopGasMonitor } from "./gas-monitor.js";
 import { startAgentRunner, stopAgentRunner } from "./agent-runner.js";
@@ -217,7 +230,7 @@ app.get("/", (_req, res) =>
     endpoints: {
       "GET /openapi.json": "this API as OpenAPI 3.1 (also https://arcade1v1.com/openapi.json)",
       "GET /health":
-        "{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, rules }: liveness, the commit it runs and each game's rules version",
+        "{ ok, commit, mode, escrow?, paidOpen?, networkSwitch?, network?, paidCap?, aleph?, rules }: liveness, the commit it runs and each game's rules version; `aleph` carries the same paid-table fields for Aleph's money tables (another contract, its own cap)",
       "GET /queue":
         "{ now, tables: [{ game, stake, live, waiting, seats, since }] }: who is waiting at each table (no addresses). To play any game, pick a table here and /matchmake it",
       "GET /stats":
@@ -385,6 +398,7 @@ app.use(jsonErrorHandler);
 //  - agents: los agentes hosteados juegan solos.
 //  - escrow-check: cruza el escrow del 1v1 con la cadena cada minuto; las mesas
 //    pagas están cerradas hasta que coincide (escrow-check.ts).
+//  - aleph-escrow-check: lo mismo con el contrato de las mesas de plata de Aleph.
 registerJob({ name: "gas", start: () => void startGasMonitor(), stop: stopGasMonitor });
 registerJob({ name: "aleph-ticker", start: startAlephTicker, stop: stopAlephTicker });
 registerJob({ name: "aleph-house", start: startAlephHouse, stop: stopAlephHouse });
@@ -397,28 +411,52 @@ if (onchainEnabled()) {
     stop: stopEscrowCheck,
   });
 }
+if (alephOnchainEnabled()) {
+  registerJob({
+    name: "aleph-escrow-check",
+    start: () => alephEscrowCheck.start(alephEscrowExpect),
+    stop: alephEscrowCheck.stop,
+  });
+}
 
-// CAMBIO DE RED DEL 1v1 (network-switch.ts): la red de trabajo queda anotada en
-// Redis (con escrow, Redis es obligatorio). Si el árbitro arrancó con otra y
-// quedan partidas de plata de la anterior, se vuelve a mirar cada minuto hasta
-// que terminen; ahí anota la nueva y abre las mesas de plata.
-const networkSwitchOn = onchainEnabled() && persistenceBackend === "redis";
-const networkSwitchDeps = () => ({
-  current: networkTag(escrowExpect().chainId, escrowExpect().escrow),
+// CAMBIO DE RED (network-switch.ts), del 1v1 y de Aleph por separado: la red de
+// trabajo de cada contrato queda anotada en Redis (con escrow, Redis es
+// obligatorio). Si el árbitro arrancó con otra y quedan partidas o salas de plata
+// de la anterior, se vuelve a mirar cada minuto hasta que terminen; ahí anota la
+// nueva y abre las mesas de plata.
+const switchDeps = (e: { chainId: number; escrow: string }, openPaid: () => string[]) => ({
+  current: networkTag(e.chainId, e.escrow),
   read: redisGet,
   write: redisSet,
-  openPaid: openPaidMatches,
+  openPaid,
 });
+const networkSwitches: { pending: () => unknown; review: () => Promise<void> }[] = [];
+if (persistenceBackend === "redis") {
+  if (onchainEnabled()) {
+    networkSwitches.push({
+      pending: networkSwitchPending,
+      review: () => reviewNetworkSwitch(switchDeps(escrowExpect(), openPaidMatches)),
+    });
+  }
+  if (alephOnchainEnabled()) {
+    networkSwitches.push({
+      pending: alephNetworkSwitch.pending,
+      review: () => alephNetworkSwitch.review(switchDeps(alephEscrowExpect(), openAlephPaidRooms)),
+    });
+  }
+}
 let networkSwitchTimer: NodeJS.Timeout | undefined;
-if (networkSwitchOn) {
+if (networkSwitches.length) {
   registerJob({
     name: "network-switch",
     start: () => {
       networkSwitchTimer = setInterval(() => {
-        if (!networkSwitchPending()) return;
-        reviewNetworkSwitch(networkSwitchDeps()).catch((e) =>
-          console.error("[cambio-de-red] no se pudo revisar:", (e as Error).message),
-        );
+        for (const s of networkSwitches) {
+          if (!s.pending()) continue;
+          s.review().catch((e) =>
+            console.error("[cambio-de-red] no se pudo revisar:", (e as Error).message),
+          );
+        }
       }, 60_000);
       networkSwitchTimer.unref?.();
     },
@@ -471,10 +509,10 @@ try {
     restoreAlephModels(),
     restoreModels1v1(),
   ]);
-  // Con las partidas ya cargadas: ¿cambió la red del 1v1 con mesas de plata
-  // todavía abiertas? (network-switch.ts). Un error de Redis aborta el arranque,
-  // como cualquier restauración.
-  if (networkSwitchOn) await reviewNetworkSwitch(networkSwitchDeps());
+  // Con las partidas y las salas ya cargadas: ¿cambió la red del 1v1 o la de
+  // Aleph con mesas de plata todavía abiertas? (network-switch.ts). Un error de
+  // Redis aborta el arranque, como cualquier restauración.
+  for (const s of networkSwitches) await s.review();
 
   // Embudo (v4.1): el settle clasifica cada partida por origen (casa/mixta/
   // terceros). El checker vive acá para no crear el ciclo matchmaking→agents.

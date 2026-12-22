@@ -8,6 +8,16 @@
 
 import { persistenceBackendFor } from "./persist.js";
 import { alephChainIdFromEnv, chainIdFromEnv } from "./env.js";
+import {
+  ALEPH_MAX_ROOM_DURATION_MS,
+  alephFundingMs,
+  alephMaxAtStake,
+  alephMaxPhases,
+  alephMaxSeats,
+  alephMoneyStakes,
+  alephPhaseMs,
+  alephPlayWindowMs,
+} from "./aleph-limits.js";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -54,6 +64,66 @@ export function moneyAuthErrors(env: NodeJS.ProcessEnv = process.env): string[] 
   ];
 }
 
+/** Las mesas de plata de Aleph: los mismos cuidados que el 1v1 tiene en su
+ *  configuración o en su contrato. Hasta el 2026-12-21 acá había un bloqueo
+ *  entero de Base mainnet; en su lugar quedan estos chequeos, más los que
+ *  corren contra la cadena (aleph.ts, `alephEscrowCheck`) y el instalador, que
+ *  no despliega EscrowAleph en mainnet sin una build aprobada
+ *  (packages/contracts/deploy-mainnet.ts). */
+function alephMoneyErrors(env: NodeJS.ProcessEnv): string[] {
+  const errors: string[] = [];
+  const escrow = (env.ALEPH_ESCROW_ADDRESS || "").trim().toLowerCase();
+  if (escrow === (env.ESCROW_ADDRESS || "").trim().toLowerCase()) {
+    errors.push(
+      "ALEPH_ESCROW_ADDRESS es la misma dirección que ESCROW_ADDRESS: son dos contratos distintos " +
+        "(EscrowAleph y Escrow1v1), y ningún pase de Aleph valdría en el del 1v1.",
+    );
+  }
+
+  // El tope de USDC en juego (aleph-limits.ts). Mal escrito caería en silencio
+  // al default; en mainnet no se puede apagar, y uno menor que una sala llena
+  // de la mesa más grande la dejaría cerrada para siempre.
+  const capRaw = (env.ALEPH_MAX_AT_STAKE_USDC ?? "").trim();
+  const cap = alephMaxAtStake(env);
+  const seats = alephMaxSeats(env);
+  const biggest = Math.max(0, ...alephMoneyStakes(env));
+  if (capRaw !== "" && !/^[0-9]+(\.[0-9]+)?$/.test(capRaw)) {
+    errors.push(
+      `ALEPH_MAX_AT_STAKE_USDC inválido ("${capRaw}"): debe ser un número de USDC (ej. 100), o 0 para no ` +
+        "poner tope fuera de mainnet.",
+    );
+  } else if (cap === 0 && alephChainIdFromEnv(env) === 8453) {
+    errors.push(
+      "ALEPH_MAX_AT_STAKE_USDC=0 deja sin tope la plata en juego en Aleph, y en Base mainnet el tope es " +
+        "obligatorio (acota lo que un error del contrato podría exponer). Poné un monto, o borrá la variable (100).",
+    );
+  } else if (cap > 0 && cap < seats * biggest) {
+    errors.push(
+      `ALEPH_MAX_AT_STAKE_USDC (${cap}) es menor que una sala llena de la mesa más grande ` +
+        `(${seats} × ${biggest} USDC): esa mesa no se podría abrir nunca. Subilo, o sacá la mesa de ALEPH_STAKES.`,
+    );
+  }
+
+  // Los plazos que van firmados en los pases. Una sala que dura más que su
+  // plazo termina reembolsada aunque se haya jugado entera; y una con plazos
+  // larguísimos deja los depósitos trabados si el árbitro se cae.
+  const window = alephPlayWindowMs(env);
+  const longest = alephMaxPhases(seats) * alephPhaseMs(env);
+  if (window < longest) {
+    errors.push(
+      `ALEPH_PLAY_WINDOW_MS (${window}) no alcanza para una sala entera: con ALEPH_PHASE_MS=${alephPhaseMs(env)} ` +
+        `puede durar ${longest} ms, y pasado el plazo del contrato el premio termina en reembolso.`,
+    );
+  }
+  if (alephFundingMs(env) + window > ALEPH_MAX_ROOM_DURATION_MS) {
+    errors.push(
+      `ALEPH_FUNDING_MS + ALEPH_PLAY_WINDOW_MS pasa los ${ALEPH_MAX_ROOM_DURATION_MS} ms (2 días): si el árbitro ` +
+        "se cayera, los depósitos quedarían trabados todo ese tiempo. EscrowAleph no tiene ese límite adentro.",
+    );
+  }
+  return errors;
+}
+
 export function productionConfigErrors(env: NodeJS.ProcessEnv = process.env): string[] {
   if (env.NODE_ENV !== "production") return [];
 
@@ -79,8 +149,8 @@ export function productionConfigErrors(env: NodeJS.ProcessEnv = process.env): st
         "sin el contrato de Aleph, toda mesa de plata se rechaza.",
     );
   }
-  // LA RED DE ALEPH (decisión 6 de docs/MAINNET.md): mainnet arranca solo con
-  // el 1v1, y las mesas de plata de Aleph siguen en testnet con su propia red.
+  // LA RED DE ALEPH (decisión 6 de docs/MAINNET.md): mainnet arranca con el 1v1
+  // y Aleph va después, así que mientras tanto cada uno puede estar en su red.
   const alephChainRaw = (env.ALEPH_CHAIN_ID || "").trim();
   if (alephChainRaw && !(/^[0-9]+$/.test(alephChainRaw) && Number(alephChainRaw) > 0)) {
     errors.push(
@@ -89,13 +159,7 @@ export function productionConfigErrors(env: NodeJS.ProcessEnv = process.env): st
     );
   }
   const alephChain = alephChainIdFromEnv(env);
-  if (moneyStakes && alephOn && alephChain === 8453) {
-    errors.push(
-      "Las mesas de plata de Aleph irían a Base mainnet (ALEPH_CHAIN_ID, o CHAIN_ID si falta, es 8453): " +
-        "EscrowAleph no está auditado y mainnet arranca solo con el 1v1 (decisión 6 de docs/MAINNET.md). " +
-        "Poné ALEPH_CHAIN_ID=84532 y ALEPH_RPC_URL de Base Sepolia, o dejá ALEPH_STAKES=0.",
-    );
-  }
+  if (moneyStakes && alephOn) errors.push(...alephMoneyErrors(env));
   if (
     moneyStakes &&
     alephOn &&

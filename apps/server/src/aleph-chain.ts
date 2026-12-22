@@ -6,8 +6,8 @@
 //
 // Se activa con ALEPH_ESCROW_ADDRESS (contrato aparte del 1v1: ESCROW_ADDRESS).
 // Su red puede ser OTRA que la del 1v1 (ALEPH_CHAIN_ID y ALEPH_RPC_URL; si
-// faltan, las del 1v1): mainnet arranca solo con el 1v1 y las mesas de plata de
-// Aleph siguen en testnet (decisión 6 de docs/MAINNET.md). Misma wallet del
+// faltan, las del 1v1): mainnet arranca con el 1v1 y las mesas de plata de
+// Aleph van después (decisión 6 de docs/MAINNET.md). Misma wallet del
 // árbitro en las dos redes, y la misma COLA de escrituras de onchain.ts: con
 // una red sola comparten el nonce, y con dos solo se ordenan de a una.
 import {
@@ -33,7 +33,7 @@ let alephPub: ReturnType<typeof readClient> | null = null;
 let alephWallet: ReturnType<typeof writeClients>["wallet"] | null = null;
 
 /** El cliente de lectura de la red de Aleph. */
-function alephReadClient(): ReturnType<typeof readClient> {
+export function alephReadClient(): ReturnType<typeof readClient> {
   if (!ownNetwork()) return readClient();
   alephPub ??= createPublicClient({
     chain: chainFor(alephChainIdFromEnv()),

@@ -18,7 +18,12 @@
 // (`escrow: "blocked"`, `networkSwitch`) y el log lista cuáles reembolsar a mano
 // en la red vieja. Cuando no queda ninguna, anota la red nueva y abre.
 
+//
+// Aleph tiene su propio contrato y puede cambiar de red otro día: usa la misma
+// red de seguridad con su propia anotación (`alephNetworkSwitch`).
+
 export const NETWORK_KEY = "arcade:network1v1";
+export const ALEPH_NETWORK_KEY = "arcade:networkAleph";
 
 /** La red de trabajo como texto estable: cadena y contrato (minúsculas). */
 export const networkTag = (chainId: number, escrow: string) => `${chainId}:${escrow.toLowerCase()}`;
@@ -33,44 +38,66 @@ export interface NetworkSwitchDeps {
   log?: (msg: string) => void;
 }
 
-let pending: { from: string; to: string; open: number } | null = null;
-
-/** El cambio de red en curso, si lo hay: mientras exista, las mesas de plata
- *  están cerradas (ver `paidTableClosed`, escrow-check.ts). */
-export const networkSwitchPending = () => pending;
-
-/** Compara la red anotada con la actual y decide. Se llama al arrancar (después
- *  de restaurar las partidas) y después en cada vuelta, hasta que el cambio se
- *  complete. Un error de Redis se propaga: al arrancar, aborta como cualquier
- *  otra restauración; en una vuelta, se reintenta en la siguiente. */
-export async function reviewNetworkSwitch(d: NetworkSwitchDeps): Promise<void> {
-  const log = d.log ?? console.log;
-  const stored = await d.read(NETWORK_KEY);
-  if (stored === d.current) {
-    pending = null;
-    return;
-  }
-  const open = d.openPaid();
-  if (stored === null || open.length === 0) {
-    await d.write(NETWORK_KEY, d.current);
-    if (stored !== null)
-      log(`[cambio-de-red] completo: de ${stored} a ${d.current}; las mesas de plata abren`);
-    pending = null;
-    return;
-  }
-  const first = !pending || pending.from !== stored || pending.open !== open.length;
-  pending = { from: stored, to: d.current, open: open.length };
-  if (first)
-    log(
-      `[cambio-de-red] el árbitro pasó de ${stored} a ${d.current} con ${open.length} ` +
-        `partida(s) de plata de la red anterior sin cerrar: las mesas de plata siguen ` +
-        `cerradas hasta que terminen solas (hasta ~3 h). Sus depósitos quedan en el ` +
-        `contrato viejo: reembolsarlos ahí (refundUnfunded/refundExpired). ` +
-        `Partidas: ${open.join(", ")}`,
-    );
+export interface NetworkSwitchState {
+  from: string;
+  to: string;
+  open: number;
 }
 
-/** Para las pruebas: vuelve al estado inicial. */
-export function resetNetworkSwitchForTest(): void {
-  pending = null;
+export interface NetworkSwitch {
+  /** El cambio en curso, si lo hay: mientras exista, las mesas de plata de ese
+   *  contrato están cerradas. */
+  pending(): NetworkSwitchState | null;
+  /** Compara la red anotada con la actual y decide. Se llama al arrancar
+   *  (después de restaurar las partidas) y después en cada vuelta, hasta que el
+   *  cambio se complete. Un error de Redis se propaga: al arrancar, aborta como
+   *  cualquier otra restauración; en una vuelta, se reintenta en la siguiente. */
+  review(d: NetworkSwitchDeps): Promise<void>;
+  /** Para las pruebas: vuelve al estado inicial. */
+  reset(): void;
 }
+
+/** `what`: qué queda abierto. `hours`: cuánto tardan en cerrarse solas. */
+export function createNetworkSwitch(key: string, what: string, hours: number): NetworkSwitch {
+  let pending: NetworkSwitchState | null = null;
+  return {
+    pending: () => pending,
+    reset: () => void (pending = null),
+    async review(d) {
+      const log = d.log ?? console.log;
+      const stored = await d.read(key);
+      if (stored === d.current) {
+        pending = null;
+        return;
+      }
+      const open = d.openPaid();
+      if (stored === null || open.length === 0) {
+        await d.write(key, d.current);
+        if (stored !== null)
+          log(`[cambio-de-red] completo: de ${stored} a ${d.current}; las mesas de plata abren`);
+        pending = null;
+        return;
+      }
+      const first = !pending || pending.from !== stored || pending.open !== open.length;
+      pending = { from: stored, to: d.current, open: open.length };
+      if (first)
+        log(
+          `[cambio-de-red] el árbitro pasó de ${stored} a ${d.current} con ${open.length} ` +
+            `${what} de plata de la red anterior sin cerrar: las mesas de plata siguen ` +
+            `cerradas hasta que terminen solas (hasta ~${hours} h). Sus depósitos quedan en el ` +
+            `contrato viejo: reembolsarlos ahí (refundUnfunded/refundExpired). ` +
+            `Cuáles: ${open.join(", ")}`,
+        );
+    },
+  };
+}
+
+const switch1v1 = createNetworkSwitch(NETWORK_KEY, "partida(s)", 3);
+
+/** El cambio de red del 1v1 en curso (ver `paidTableClosed`, escrow-check.ts). */
+export const networkSwitchPending = switch1v1.pending;
+export const reviewNetworkSwitch = switch1v1.review;
+export const resetNetworkSwitchForTest = switch1v1.reset;
+
+/** El de las mesas de plata de Aleph (ver `alephTableClosed`, aleph.ts). */
+export const alephNetworkSwitch = createNetworkSwitch(ALEPH_NETWORK_KEY, "sala(s)", 4);
