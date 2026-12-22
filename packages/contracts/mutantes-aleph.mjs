@@ -6,7 +6,9 @@
 // quedar detectados. A diferencia de aquel, trabaja sobre una COPIA en una
 // carpeta temporal: src/EscrowAleph.sol no se toca nunca.
 //
-// Uso:  node packages/contracts/mutantes-aleph.mjs   (tarda ~4 min)
+// Uso:  node packages/contracts/mutantes-aleph.mjs               (tarda ~6 min)
+//       node packages/contracts/mutantes-aleph.mjs --parte 1/3   (un tercio: las
+//       tres partes se pueden correr a la vez, cada una en su copia)
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -25,7 +27,18 @@ const ORIGINAL = readFileSync(SRC, "utf8");
 // [nombre, texto original, texto mutado]. El original tiene que aparecer UNA vez.
 const MUTANTES = [
   // --- pagos y comisión ---
-  ["settle no descuenta la comisión", "pot - (pot * feeBps) / 10000;", "pot;"],
+  ["settle no descuenta la comisión", "pot - (pot * r.frozenFeeBps) / BPS;", "pot;"],
+  [
+    "settle cobra la comisión vigente y no la congelada",
+    "(pot * r.frozenFeeBps) / BPS;",
+    "(pot * feeBps) / BPS;",
+  ],
+  ["open no congela la comisión", "        r.frozenFeeBps = feeBps;\n", ""],
+  [
+    "frozenFeeBpsOf contesta la comisión vigente",
+    "        return rooms[id].frozenFeeBps;",
+    "        return rooms[id].status == Status.None ? 0 : feeBps;",
+  ],
   ["settle acepta repartir de más", "require(sum <= net && net - sum < n", "require(sum <= pot"],
   ["settle deja quedarse con todo a la plataforma", "sum <= net && net - sum < n", "sum <= net"],
   ["el polvo puede llegar a N", "net - sum < n", "net - sum <= n"],
@@ -36,10 +49,29 @@ const MUTANTES = [
   ],
   [
     "_pay acredita siempre, sin intentar pagar",
-    "if (usdc.trySafeTransfer(to, amount)) return;",
+    "if (_tryTransfer(to, amount)) return;",
+    "if (false && _tryTransfer(to, amount)) return;",
+  ],
+  [
+    "_pay sin el chequeo del presupuesto de gas",
+    'require(gasleft() >= (PAY_GAS * 64) / 63 + 5_000, "insufficient gas");',
     "",
   ],
-  ["_pay sin la guarda de gas", 'require(gasleft() >= gasBefore / 63, "insufficient gas");', ""],
+  [
+    "_pay con un margen corto (2_000)",
+    "(PAY_GAS * 64) / 63 + 5_000",
+    "(PAY_GAS * 64) / 63 + 2_000",
+  ],
+  [
+    "_pay le da al token todo el gas (sin presupuesto)",
+    "success := call(g, token, 0, 0x00, 0x44, 0x00, 0x20)",
+    "success := call(gas(), token, 0, 0x00, 0x44, 0x00, 0x20)",
+  ],
+  [
+    "_tryTransfer copia la respuesta entera (return bomb)",
+    "success := call(g, token, 0, 0x00, 0x44, 0x00, 0x20)",
+    "success := call(g, token, 0, 0x00, 0x44, 0x00, 0x20)\n            returndatacopy(fmp, 0x00, returndatasize())",
+  ],
   ["_pay pierde el crédito", "        owed[to] += amount;\n", ""],
   ["el crédito pisa al anterior", "owed[to] += amount;", "owed[to] = amount;"],
   ["withdraw no pone el crédito en cero", "        owed[account] = 0;\n", ""],
@@ -53,9 +85,29 @@ const MUTANTES = [
   ["settle ignora el vencimiento", 'require(block.timestamp <= deadline, "payout expired");', ""],
   ["settle con < en vez de <=", "block.timestamp <= deadline,", "block.timestamp < deadline,"],
   [
+    "settle sin tope al vencimiento de la tabla",
+    '        require(uint256(deadline) <= uint256(r.playDeadline) + REFUND_GRACE, "deadline too late");\n',
+    "",
+  ],
+  [
+    "el tope del vencimiento con < en vez de <=",
+    "uint256(deadline) <= uint256(r.playDeadline) + REFUND_GRACE",
+    "uint256(deadline) < uint256(r.playDeadline) + REFUND_GRACE",
+  ],
+  [
+    "open sin tope de duración",
+    '        require(uint256(playDeadline) <= block.timestamp + MAX_ROOM_DURATION, "deadlines too far");\n',
+    "",
+  ],
+  [
+    "el tope de duración con < en vez de <=",
+    "uint256(playDeadline) <= block.timestamp + MAX_ROOM_DURATION",
+    "uint256(playDeadline) < block.timestamp + MAX_ROOM_DURATION",
+  ],
+  [
     "refundExpired sin la gracia",
-    "uint256(r.playDeadline) + REFUND_GRACE",
-    "uint256(r.playDeadline)",
+    "block.timestamp > uint256(r.playDeadline) + REFUND_GRACE",
+    "block.timestamp > uint256(r.playDeadline)",
   ],
   [
     "refundUnfunded en el mismo segundo que deposit",
@@ -113,7 +165,33 @@ const MUTANTES = [
     "setPlatformWallet(address w) external onlyOwner",
     "setPlatformWallet(address w) external",
   ],
+  [
+    "setPlatformWallet acepta el escrow o el token",
+    '        require(w != address(this) && w != address(usdc), "bad wallet");\n',
+    "",
+  ],
+  [
+    "el constructor acepta el escrow o el token como wallet",
+    '        require(_platformWallet != address(this) && _platformWallet != _usdc, "bad wallet");\n',
+    "",
+  ],
+  ["setAllowedStake acepta una mesa de 0", '        require(amount > 0, "zero stake");\n', ""],
+  ["el constructor no deja la comisión en los eventos", "        emit FeeUpdated(_feeBps);\n", ""],
+  [
+    "el asiento no va indexado en Deposited",
+    "event Deposited(bytes32 indexed id, address indexed player);",
+    "event Deposited(bytes32 indexed id, address player);",
+  ],
 ];
+
+// `--parte i/n`: solo los mutantes i, i+n, i+2n…
+const arg = process.argv.indexOf("--parte");
+const [parte, partes] = arg === -1 ? [1, 1] : (process.argv[arg + 1] ?? "").split("/").map(Number);
+if (!(partes >= 1 && parte >= 1 && parte <= partes)) {
+  rmSync(COPIA, { recursive: true, force: true });
+  throw new Error("--parte espera i/n, con i entre 1 y n");
+}
+const TANDA = MUTANTES.filter((_, i) => i % partes === parte - 1);
 
 const env = {
   ...process.env,
@@ -145,7 +223,7 @@ let detectados = 0;
 try {
   // Sin mutar tiene que estar en verde: si no, "detectado" no querría decir nada.
   if (correr() !== "SOBREVIVE") throw new Error("los tests fallan con el contrato sin mutar");
-  for (const [nombre, viejo, nuevo] of MUTANTES) {
+  for (const [nombre, viejo, nuevo] of TANDA) {
     const veces = ORIGINAL.split(viejo).length - 1;
     if (veces !== 1) {
       console.log(`??          ${nombre}: el texto a mutar aparece ${veces} veces`);
@@ -162,5 +240,5 @@ try {
 } finally {
   rmSync(COPIA, { recursive: true, force: true });
 }
-console.log(`\n${detectados}/${MUTANTES.length} detectados`);
-process.exit(detectados === MUTANTES.length ? 0 : 1);
+console.log(`\n${detectados}/${TANDA.length} detectados`);
+process.exit(detectados === TANDA.length ? 0 : 1);

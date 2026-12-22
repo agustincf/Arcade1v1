@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {EscrowAleph} from "../src/EscrowAleph.sol";
 import {MockUSDC} from "./MockUSDC.sol";
-import {GasHungryUSDC} from "./GasHungryUSDC.sol";
-import {DelegatingProxy, HungryImpl, AllGasRejectUSDC} from "./ProxyUSDC.sol";
+import {DelegatingProxy, HungryImpl, AllGasRejectUSDC, ReturnBombUSDC} from "./ProxyUSDC.sol";
 
 /// @notice La revisión de EscrowAleph (2026-12-21), en tests. Informe:
 ///         docs/auditorias/2026-12-21-revision-escrow-aleph.md.
 ///
-///         OJO con los `test_Hallazgo_*`: prueban lo que el contrato hace HOY,
-///         no lo que debería hacer. Existen para que cada hallazgo del informe
-///         esté demostrado y no solo dicho. El día que `EscrowAleph` reciba los
-///         arreglos que ya tiene `Escrow1v1`, estos tests fallan: ahí se dan
-///         vuelta y quedan como prueba de regresión (el modelo es
+///         Los `test_AL0x_*` son los hallazgos, ya arreglados: exigen el
+///         comportamiento corregido y fallan con el contrato de antes. Son los
+///         mismos arreglos que `Escrow1v1` recibió en octubre (el modelo es
 ///         `Escrow1v1.preauditoria.t.sol`).
 ///
 ///         Los `test_Vale_*` son propiedades que la revisión atacó y resisten.
@@ -44,204 +41,350 @@ contract EscrowAlephRevisionTest is Test {
     }
 
     // ===================================================================== //
-    // AL-01. La comisión no queda congelada en la sala                        //
+    // AL-01. La comisión queda congelada al abrir la sala                     //
     // ===================================================================== //
-    // `settle` calcula el neto con el `feeBps` del momento. La tabla que firma
-    // el árbitro se arma con la comisión de cuando terminó la partida: si el
-    // dueño la cambia en el medio, la suma deja de dar y la sala no se puede
-    // liquidar, ni subiendo la comisión ni bajándola.
+    // Antes `settle` calculaba el neto con el `feeBps` del momento: si el dueño
+    // la cambiaba con la sala en juego, la tabla ya firmada daba "bad sum" y,
+    // pasada la gracia, el premio terminaba en reembolso.
 
-    function test_Hallazgo_CambiarLaComisionTrabaLasLiquidacionesYaFirmadas() public {
-        (EscrowAleph esc,) = _fondeada();
+    function test_AL01_CambiarLaComisionNoTocaUnaSalaYaAbierta() public {
+        (EscrowAleph esc, MockUSDC tok) = _fondeada();
         (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(esc);
+        assertEq(tabla[0], NET, "seats[0] gano todo");
         uint256 snap = vm.snapshotState();
 
-        uint16[2] memory nuevas = [uint16(1400), uint16(1600)];
-        for (uint256 i = 0; i < 2; i++) {
+        // Ni subirla, ni bajarla, ni sacarla.
+        uint16[4] memory nuevas = [uint16(0), uint16(1400), uint16(1600), uint16(2000)];
+        for (uint256 i = 0; i < nuevas.length; i++) {
             vm.revertToState(snap);
             vm.prank(owner);
             esc.setFeeBps(nuevas[i]);
-            vm.expectRevert(bytes("bad sum"));
             esc.settle(ID, seats, tabla, dl, sig);
+            assertEq(tok.balanceOf(seats[0]), NET, "cobra con la comision con la que entro (15%)");
+            assertEq(tok.balanceOf(platform), POT - NET, "y la plataforma, la misma");
         }
     }
 
-    /// Hasta dónde llega: si nadie vuelve la comisión a su lugar ni se firma
-    /// otra tabla, pasada la gracia quien perdió pide el reembolso, y quien
-    /// ganó recibe su stake en vez del premio.
-    function test_Hallazgo_ConLaComisionCambiadaElPremioTerminaEnReembolso() public {
-        (EscrowAleph esc, MockUSDC tok) = _fondeada();
-        (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(esc);
-        assertEq(tabla[0], NET, "seats[0] habia ganado todo");
-        vm.prank(owner);
-        esc.setFeeBps(1000); // hasta una rebaja lo rompe
-
-        vm.expectRevert(bytes("bad sum"));
-        esc.settle(ID, seats, tabla, dl, sig);
-
-        vm.warp(uint256(playDl) + GRACE + 1);
-        vm.prank(seats[1]); // perdió
-        esc.refundExpired(ID);
-        assertEq(tok.balanceOf(seats[0]), STAKE, "quien gano recibe su stake, no el premio");
-        assertEq(tok.balanceOf(seats[1]), STAKE, "quien perdio recupera lo suyo");
-    }
-
-    /// La otra cara: una sala que se fondeó con 15 % se liquida con 20 %.
-    function test_Hallazgo_LaComisionNuevaSeCobraEnSalasYaFondeadas() public {
-        (EscrowAleph esc, MockUSDC tok) = _fondeada();
+    /// Una tabla armada con la comisión nueva no sirve para una sala vieja: el
+    /// árbitro tiene que leer la congelada (`frozenFeeBpsOf`).
+    function test_AL01_LaTablaConLaComisionNuevaNoSirveEnUnaSalaVieja() public {
+        (EscrowAleph esc,) = _fondeada();
         vm.prank(owner);
         esc.setFeeBps(2000);
+        uint256[] memory tabla = _todoPara(0, POT - (POT * 2000) / 10_000);
+        uint64 dl = uint64(block.timestamp + 15 minutes);
+        bytes memory sig = _payout(esc, tabla, dl);
+        vm.expectRevert(bytes("bad sum"));
+        esc.settle(ID, seats, tabla, dl, sig);
+        assertEq(esc.frozenFeeBpsOf(ID), FEE, "la que vale es la de cuando se abrio");
+    }
+
+    /// Se congela al ABRIR, no al completarse: todos los asientos juegan con la
+    /// comisión que regía cuando entró el primero.
+    function test_AL01_SeCongelaAlAbrirYNoAlCompletarse() public {
+        MockUSDC tok = new MockUSDC();
+        EscrowAleph esc = _deploy(address(tok));
+        _abrir(esc, address(tok));
+        vm.prank(owner);
+        esc.setFeeBps(2000); // en el medio del fondeo
+        for (uint256 i = 1; i < N; i++) _depositar(esc, address(tok), i);
+        assertEq(esc.frozenFeeBpsOf(ID), FEE);
+        uint256[] memory tabla = _todoPara(0, NET);
+        uint64 dl = uint64(block.timestamp + 15 minutes);
+        esc.settle(ID, seats, tabla, dl, _payout(esc, tabla, dl));
+        assertEq(tok.balanceOf(seats[0]), NET);
+    }
+
+    function test_AL01_LaComisionNuevaRigeEnLasSalasQueSeAbranDespues() public {
+        MockUSDC tok = new MockUSDC();
+        EscrowAleph esc = _deploy(address(tok));
+        assertEq(esc.frozenFeeBpsOf(ID), 0, "una sala que no existe");
+        vm.prank(owner);
+        esc.setFeeBps(2000);
+        _fondear(esc, address(tok));
+        assertEq(esc.frozenFeeBpsOf(ID), 2000);
         uint256 net20 = POT - (POT * 2000) / 10_000;
         uint256[] memory tabla = _todoPara(0, net20);
         uint64 dl = uint64(block.timestamp + 15 minutes);
-        bytes memory sig = _payout(esc, tabla, dl);
-        esc.settle(ID, seats, tabla, dl, sig);
+        esc.settle(ID, seats, tabla, dl, _payout(esc, tabla, dl));
         assertEq(tok.balanceOf(seats[0]), net20);
-        assertLt(tok.balanceOf(seats[0]), NET, "cobro menos de lo que prometia la mesa al entrar");
     }
 
     // ===================================================================== //
-    // AL-02. La tabla firmada puede vencer DESPUÉS de abrirse el reembolso     //
+    // AL-02. La tabla firmada no sobrevive a la apertura del reembolso        //
     // ===================================================================== //
-    // Es F-03 del 1v1. El contrato no compara el vencimiento con
-    // `playDeadline + REFUND_GRACE`: si el árbitro firma tarde (estuvo caído),
-    // valen a la vez el pago y el reembolso, y gana quien llegue primero.
+    // Es F-03 del 1v1. Antes el contrato no comparaba el vencimiento con
+    // `playDeadline + REFUND_GRACE`: si el árbitro firmaba tarde, valían a la
+    // vez el pago y el reembolso, y quien perdió podía adelantarse.
 
-    function test_Hallazgo_PagoYReembolsoValenALaVezSiElArbitroFirmaTarde() public {
-        (EscrowAleph esc, MockUSDC tok) = _fondeada();
-        vm.warp(uint256(playDl) + GRACE + 1); // el árbitro volvió tarde
+    function test_AL02_SettleRechazaUnaTablaQueVenceDespuesDelReembolso() public {
+        (EscrowAleph esc,) = _fondeada();
         uint256[] memory tabla = _todoPara(0, NET);
-        uint64 dl = uint64(block.timestamp + 30 minutes);
-        bytes memory sig = _payout(esc, tabla, dl);
-        uint256 snap = vm.snapshotState();
-
-        // Mismo bloque, camino A: se presenta el pago.
-        esc.settle(ID, seats, tabla, dl, sig);
-        assertEq(tok.balanceOf(seats[0]), NET);
-
-        // Mismo bloque, camino B: quien perdió ve la firma y se adelanta.
-        vm.revertToState(snap);
-        vm.prank(seats[1]);
-        esc.refundExpired(ID);
-        assertEq(tok.balanceOf(seats[1]), STAKE, "la derrota se volvio reembolso");
-        vm.expectRevert(bytes("not funded"));
-        esc.settle(ID, seats, tabla, dl, sig);
+        uint64 tarde = playDl + GRACE + 1;
+        bytes memory sig = _payout(esc, tabla, tarde);
+        vm.expectRevert(bytes("deadline too late"));
+        esc.settle(ID, seats, tabla, tarde, sig);
+        // Ni siquiera en un segundo en que la firma "todavía valdría".
+        vm.warp(uint256(playDl) + GRACE);
+        vm.expectRevert(bytes("deadline too late"));
+        esc.settle(ID, seats, tabla, tarde, sig);
     }
 
-    function testFuzz_Hallazgo_CualquierVencimientoVale(uint64 dl) public {
+    function testFuzz_AL02_NingunVencimientoPasaElTope(uint64 dl) public {
         (EscrowAleph esc,) = _fondeada();
         dl = uint64(bound(dl, uint256(playDl) + GRACE + 1, type(uint64).max));
         uint256[] memory tabla = _todoPara(0, NET);
-        esc.settle(ID, seats, tabla, dl, _payout(esc, tabla, dl));
-        assertEq(uint8(_status(esc)), uint8(EscrowAleph.Status.Settled));
+        bytes memory sig = _payout(esc, tabla, dl);
+        vm.expectRevert(bytes("deadline too late"));
+        esc.settle(ID, seats, tabla, dl, sig);
+        assertEq(uint8(_status(esc)), uint8(EscrowAleph.Status.Funded));
+    }
+
+    /// En el último segundo de la gracia vale el pago y no el reembolso; un
+    /// segundo después, al revés. Nunca los dos.
+    function test_AL02_PagoYReembolsoNuncaValenALaVez() public {
+        (EscrowAleph esc, MockUSDC tok) = _fondeada();
+        uint256[] memory tabla = _todoPara(0, NET);
+        uint64 dl = playDl + GRACE; // el vencimiento más largo que se acepta
+        bytes memory sig = _payout(esc, tabla, dl);
+        vm.warp(dl);
+        uint256 snap = vm.snapshotState();
+
+        vm.prank(seats[1]); // perdió
+        vm.expectRevert(bytes("not expired"));
+        esc.refundExpired(ID);
+        esc.settle(ID, seats, tabla, dl, sig);
+        assertEq(tok.balanceOf(seats[0]), NET);
+
+        vm.revertToState(snap);
+        vm.warp(uint256(dl) + 1);
+        vm.expectRevert(bytes("payout expired"));
+        esc.settle(ID, seats, tabla, dl, sig);
+        esc.refundExpired(ID);
+        assertEq(tok.balanceOf(seats[1]), STAKE);
     }
 
     // ===================================================================== //
-    // AL-03. La guarda de gas de `_pay` no vale detrás de un proxy            //
+    // AL-03. Cada pago le da al USDC un presupuesto fijo de gas               //
     // ===================================================================== //
-    // Es F-01 y RT3-01 del 1v1. El USDC real es un proxy: si su implementación
-    // se queda sin gas, al escrow le vuelve ~1/32 y la guarda (1/63) lo toma
-    // por un rechazo. Hoy no se alcanza, porque un transfer cuesta ~41k.
+    // Es F-01 y RT3-01 del 1v1. La guarda anterior (1/63 del gas previo) no
+    // valía detrás de un proxy como el del USDC: con un transfer caro, quien
+    // llamaba elegía si el pago de otro se pagaba o quedaba acreditado.
 
-    /// Con lo que cuesta HOY un transfer (y con más del doble) no hay forma de
-    /// forzar un crédito eligiendo el gas.
-    function test_Vale_ConElCostoDeHoyNadieFuerzaUnCredito() public {
+    function test_AL03_PayGasEsPublicoYDeja7xDeMargen() public {
+        EscrowAleph esc = _deploy(address(new MockUSDC()));
+        assertEq(esc.PAY_GAS(), 300_000);
+        // Medido contra el USDC real (test/fork/): ~41k a una dirección nueva.
+        assertGe(esc.PAY_GAS(), 7 * 41_060);
+    }
+
+    function test_AL03_UnPagoQueEntraEnElPresupuestoSeCobraConCualquierGas() public {
         (EscrowAleph esc, HungryImpl tok) = _fondeadaDetrasDeProxy();
-        tok.setHungry(seats[0], 100_000);
+        tok.setHungry(seats[0], 150_000);
         (uint256 pagados, uint256 acreditados) = _barrido(esc, 100_000, 2_000_000, 10_000);
         assertGt(pagados, 0);
-        assertEq(acreditados, 0);
+        assertEq(acreditados, 0, "nadie fuerza un credito eligiendo el gas");
     }
 
-    /// Con un USDC futuro caro, un tercero que elige el gas convierte el premio
-    /// de una cuenta sana en un crédito (no se pierde: queda en `owed`).
-    function test_Hallazgo_ConUnUsdcCaroUnTerceroFuerzaElCredito() public {
+    /// Un USDC futuro que no entra en el presupuesto se acredita SIEMPRE, con
+    /// el gas que sea: no lo decide quien llama. Y no se pierde.
+    function test_AL03_UnPagoFueraDelPresupuestoSeAcreditaSiempreYSeCobraConWithdraw() public {
         (EscrowAleph esc, HungryImpl tok) = _fondeadaDetrasDeProxy();
-        tok.setHungry(seats[0], 1_500_000);
+        tok.setHungry(seats[0], 900_000);
         (uint256 pagados, uint256 acreditados) = _barrido(esc, 200_000, 3_000_000, 10_000);
-        assertGt(pagados, 0, "con gas de sobra cobra");
-        assertGt(acreditados, 0, "con gas justo queda acreditado: decide quien llama");
+        assertEq(pagados, 0, "nunca lo empuja");
+        assertGt(acreditados, 0, "credito determinista, no forzado");
+
+        (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(esc);
+        esc.settle(ID, seats, tabla, dl, sig);
+        assertEq(esc.owed(seats[0]), NET);
+        esc.withdrawFor(seats[0]); // withdraw no tiene tope de gas
+        assertEq(tok.balanceOf(seats[0]), NET);
+    }
+
+    function test_AL03_ConGasDeMenosRevierteEnteroYSinTocarNada() public {
+        (EscrowAleph esc, MockUSDC tok) = _fondeada();
+        (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(esc);
+        bytes memory data = abi.encodeCall(EscrowAleph.settle, (ID, seats, tabla, dl, sig));
+        (bool ok, bytes memory ret) = address(esc).call{gas: 200_000}(data);
+        assertFalse(ok);
+        assertEq(keccak256(ret), keccak256(abi.encodeWithSignature("Error(string)", "insufficient gas")));
+        assertEq(uint8(_status(esc)), uint8(EscrowAleph.Status.Funded), "la sala sigue lista");
+        assertEq(tok.balanceOf(address(esc)), POT, "nada salio");
+    }
+
+    /// Slither (return-bomb): el escrow copia a lo sumo 32 bytes de la respuesta
+    /// del token. Una respuesta enorme la paga el token, no quien llama.
+    function test_AL03_UnaRespuestaEnormeDelTokenNoLaPagaQuienLlama() public {
+        (EscrowAleph normal,) = _fondeada();
+        (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(normal);
+        uint256 g0 = gasleft();
+        normal.settle(ID, seats, tabla, dl, sig);
+        uint256 gasNormal = g0 - gasleft();
+
+        ReturnBombUSDC tok = new ReturnBombUSDC();
+        EscrowAleph esc = _deploy(address(tok));
+        _fondear(esc, address(tok));
+        (tabla, dl, sig) = _tablaFirmada(esc);
+        g0 = gasleft();
+        esc.settle(ID, seats, tabla, dl, sig);
+        uint256 gasBomba = g0 - gasleft();
+        assertEq(tok.balanceOf(seats[0]), NET, "pago bien (la primera palabra es true)");
+        // Dos pagos (la comisión y el premio): generar cada respuesta de 250 KB
+        // le cuesta al token ~140k; copiarla costaría otro tanto.
+        assertLt(gasBomba, gasNormal + 2 * 160_000, "copiar la respuesta no la paga quien llama");
     }
 
     // ===================================================================== //
-    // AL-04. Un rechazo que quema todo el gas traba la sala entera            //
+    // AL-04. Un rechazo que quema todo el gas no traba la sala                 //
     // ===================================================================== //
-    // Es F-02 del 1v1, y acá pesa más: arrastra a los otros 3 a 7 asientos.
-    // Solo pasa si el token rechaza con INVALID y SIN proxy en el medio; el
-    // USDC de hoy rechaza con un `require` y va detrás de un proxy.
+    // Es F-02 del 1v1, y acá pesaba más: arrastraba a los otros 3 a 7 asientos.
+    // Ninguna salida que le pagara al asiento rechazado andaba con ningún gas.
 
-    function test_Hallazgo_UnRechazoQueQuemaElGasTrabaTodasLasSalidas() public {
+    function test_AL04_UnRechazoQueQuemaElGasSeAcreditaYLosDemasCobran() public {
         AllGasRejectUSDC tok = new AllGasRejectUSDC();
         EscrowAleph esc = _deploy(address(tok));
         _fondear(esc, address(tok));
         tok.flag(seats[3], true);
+        uint256 snap = vm.snapshotState();
 
         uint256[] memory tabla = _enPartesIguales();
         uint64 dl = uint64(block.timestamp + 15 minutes);
-        bytes memory sig = _payout(esc, tabla, dl);
-        vm.expectRevert(bytes("insufficient gas"));
-        esc.settle(ID, seats, tabla, dl, sig);
+        esc.settle(ID, seats, tabla, dl, _payout(esc, tabla, dl));
+        for (uint256 i = 0; i < 3; i++) assertEq(tok.balanceOf(seats[i]), NET / N, "cobra su parte");
+        assertEq(esc.owed(seats[3]), NET / N, "el rechazado queda acreditado");
+        assertEq(tok.balanceOf(platform), POT - NET, "la comision se cobra igual");
 
+        vm.revertToState(snap);
         vm.prank(arbiter);
-        vm.expectRevert(bytes("insufficient gas"));
         esc.cancelRoom(ID);
+        _reembolsadaMenosElUltimo(esc, tok);
 
+        vm.revertToState(snap);
         vm.warp(uint256(playDl) + GRACE + 1);
-        vm.expectRevert(bytes("insufficient gas"));
         esc.refundExpired(ID);
-        assertEq(tok.balanceOf(address(esc)), POT, "el pozo entero sigue adentro");
+        _reembolsadaMenosElUltimo(esc, tok);
+    }
+
+    function _reembolsadaMenosElUltimo(EscrowAleph esc, MockUSDC tok) internal view {
+        for (uint256 i = 0; i < 3; i++) assertEq(tok.balanceOf(seats[i]), STAKE, "recupera lo suyo");
+        assertEq(esc.owed(seats[3]), STAKE, "el rechazado queda acreditado");
     }
 
     // ===================================================================== //
-    // AL-05. Una sala no tiene duración máxima                                //
+    // AL-05. Una sala no dura más que MAX_ROOM_DURATION                        //
     // ===================================================================== //
     // Es F-04 del 1v1. Un pase mal firmado (un bug, una variable con un cero de
-    // más, una llave filtrada) puede poner plazos de años: solo el árbitro o el
-    // dueño lo destraban.
+    // más, una llave filtrada) podía poner plazos de años, y solo el árbitro o
+    // el dueño lo destrababan.
 
-    function test_Hallazgo_UnPlazoAbsurdoSoloLoDestrabaElDuenoOElArbitro() public {
+    function test_AL05_OpenRechazaUnaSalaMasLargaQueElTope() public {
         MockUSDC tok = new MockUSDC();
         EscrowAleph esc = _deploy(address(tok));
-        fundDl = type(uint64).max - 1;
-        playDl = type(uint64).max;
-        _abrir(esc, address(tok));
-
-        vm.warp(block.timestamp + 3650 days); // diez años
-        vm.startPrank(seats[0]);
-        vm.expectRevert(bytes("not expired"));
-        esc.refundUnfunded(ID);
-        vm.expectRevert(bytes("not funded"));
-        esc.refundExpired(ID);
-        vm.expectRevert(bytes("not allowed"));
-        esc.cancelRoom(ID);
-        vm.stopPrank();
-
-        vm.prank(owner);
-        esc.cancelRoom(ID);
-        assertEq(tok.balanceOf(seats[0]), STAKE, "la Safe lo devuelve");
+        assertEq(esc.MAX_ROOM_DURATION(), 2 days);
+        uint64[2] memory lejos = [uint64(block.timestamp + 2 days + 1), type(uint64).max];
+        for (uint256 i = 0; i < lejos.length; i++) {
+            playDl = lejos[i];
+            _saldo(esc, address(tok), seats[0]);
+            bytes memory pase = _seat(esc, seats, seats[0]);
+            vm.prank(seats[0]);
+            vm.expectRevert(bytes("deadlines too far"));
+            esc.open(ID, seats, STAKE, fundDl, playDl, pase);
+        }
     }
 
-    // ===================================================================== //
-    // AL-06. La wallet de la plataforma puede ser el escrow o el USDC         //
-    // ===================================================================== //
-    // Es F-06 del 1v1. Un error de configuración deja la comisión varada: la
-    // plata de los jugadores no se toca.
-
-    function test_Hallazgo_LaComisionQuedaVaradaSiLaWalletEsElEscrow() public {
-        (EscrowAleph esc, MockUSDC tok) = _fondeada();
-        vm.prank(owner);
-        esc.setPlatformWallet(address(esc)); // el contrato no lo rechaza
-        (uint256[] memory tabla, uint64 dl, bytes memory sig) = _tablaFirmada(esc);
-        esc.settle(ID, seats, tabla, dl, sig);
-        assertEq(tok.balanceOf(seats[0]), NET, "el premio sale igual");
-        assertEq(tok.balanceOf(address(esc)), POT - NET, "la comision quedo adentro");
-        assertEq(esc.owed(address(esc)), 0, "y nadie la puede retirar");
-    }
-
-    function test_Hallazgo_ElConstructorAceptaElUsdcComoWallet() public {
+    /// Lo peor que puede hacer un pase mal firmado: trabar los depósitos hasta
+    /// el tope más la gracia. Después, cualquiera los devuelve.
+    function test_AL05_ElPeorPaseTrabaComoMuchoElTopeMasLaGracia() public {
         MockUSDC tok = new MockUSDC();
-        EscrowAleph esc = new EscrowAleph(address(tok), arbiter, address(tok), FEE, owner);
-        assertEq(esc.platformWallet(), address(tok));
+        EscrowAleph esc = _deploy(address(tok));
+        playDl = uint64(block.timestamp + 2 days);
+        _fondear(esc, address(tok));
+        vm.warp(uint256(playDl) + GRACE + 1);
+        vm.prank(extrano);
+        esc.refundExpired(ID);
+        for (uint256 i = 0; i < N; i++) assertEq(tok.balanceOf(seats[i]), STAKE);
+    }
+
+    // ===================================================================== //
+    // AL-06. La wallet de la plataforma no puede ser el escrow ni el USDC      //
+    // ===================================================================== //
+    // Es F-06 del 1v1: la comisión quedaba varada.
+
+    function test_AL06_ElConstructorRechazaElPropioEscrowYElToken() public {
+        MockUSDC tok = new MockUSDC();
+        address futuro = vm.computeCreateAddress(address(this), vm.getNonce(address(this)));
+        vm.expectRevert(bytes("bad wallet"));
+        new EscrowAleph(address(tok), arbiter, futuro, FEE, owner);
+        vm.expectRevert(bytes("bad wallet"));
+        new EscrowAleph(address(tok), arbiter, address(tok), FEE, owner);
+    }
+
+    function test_AL06_SetPlatformWalletRechazaElEscrowYElToken() public {
+        MockUSDC tok = new MockUSDC();
+        EscrowAleph esc = _deploy(address(tok));
+        vm.startPrank(owner);
+        vm.expectRevert(bytes("bad wallet"));
+        esc.setPlatformWallet(address(esc));
+        vm.expectRevert(bytes("bad wallet"));
+        esc.setPlatformWallet(address(tok));
+        esc.setPlatformWallet(address(0xFEE6)); // una wallet normal, sí
+        vm.stopPrank();
+        assertEq(esc.platformWallet(), address(0xFEE6));
+    }
+
+    // ===================================================================== //
+    // AL-07. Higiene                                                           //
+    // ===================================================================== //
+
+    function test_AL07_UnaMesaDeCeroSeRechaza() public {
+        EscrowAleph esc = _deploy(address(new MockUSDC()));
+        vm.prank(owner);
+        vm.expectRevert(bytes("zero stake"));
+        esc.setAllowedStake(0, true);
+    }
+
+    /// La configuración inicial queda en los logs, igual que cada cambio: un
+    /// indexador reconstruye quién cobra la comisión desde los eventos.
+    function test_AL07_ElConstructorDejaLaConfiguracionEnLosEventos() public {
+        MockUSDC tok = new MockUSDC();
+        vm.recordLogs();
+        EscrowAleph esc = new EscrowAleph(address(tok), arbiter, platform, FEE, owner);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bool vioArbitro;
+        bool vioWallet;
+        bool vioComision;
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].emitter != address(esc)) continue;
+            bytes32 t0 = logs[i].topics[0];
+            if (t0 == keccak256("ArbiterUpdated(address)")) {
+                vioArbitro = address(uint160(uint256(logs[i].topics[1]))) == arbiter;
+            } else if (t0 == keccak256("PlatformWalletUpdated(address)")) {
+                vioWallet = address(uint160(uint256(logs[i].topics[1]))) == platform;
+            } else if (t0 == keccak256("FeeUpdated(uint16)")) {
+                vioComision = abi.decode(logs[i].data, (uint16)) == FEE;
+            }
+        }
+        assertTrue(vioArbitro && vioWallet && vioComision, "arbitro, wallet y comision iniciales");
+    }
+
+    /// El asiento va indexado: los depósitos de una dirección se filtran por
+    /// tópico, sin leer storage.
+    function test_AL07_ElAsientoVaIndexadoEnElEventoDeDeposito() public {
+        MockUSDC tok = new MockUSDC();
+        EscrowAleph esc = _deploy(address(tok));
+        vm.recordLogs();
+        _fondear(esc, address(tok));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 vistos;
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].topics[0] != keccak256("Deposited(bytes32,address)")) continue;
+            assertEq(logs[i].topics.length, 3, "id y asiento van por topico");
+            assertEq(logs[i].topics[1], ID);
+            assertEq(address(uint160(uint256(logs[i].topics[2]))), seats[vistos]);
+            vistos++;
+        }
+        assertEq(vistos, N, "uno por asiento");
     }
 
     // ===================================================================== //
@@ -337,9 +480,9 @@ contract EscrowAlephRevisionTest is Test {
         esc.settle(ID, seats, tabla, dl, sig);
     }
 
-    /// En todo momento hay UNA sola salida abierta para cualquiera, salvo la
-    /// superposición de AL-02: en el segundo justo del plazo todavía se deposita
-    /// y no se reembolsa; un segundo después, al revés.
+    /// En todo momento hay UNA sola salida abierta para cualquiera: en el segundo
+    /// justo del plazo todavía se deposita y no se reembolsa; un segundo
+    /// después, al revés. (Del otro borde, el del pago, se ocupa AL-02.)
     function test_Vale_DepositarYReembolsarNoSeSuperponen() public {
         MockUSDC tok = new MockUSDC();
         EscrowAleph esc = _deploy(address(tok));
