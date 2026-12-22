@@ -142,29 +142,23 @@ Pick whichever path fits what you're testing:
    second browser/wallet to see a match resolve — the UI uses it to complete
    the opposing side for local testing.
 5. Once both sides have a score, the match settles: the arbiter re-simulates
-   both replays, decides the winner, and signs the result. For paid tables,
-   claim the payout from the match/recover screen using that signature.
+   both replays, decides the winner, and signs the result. On a paid table it
+   also submits the payout itself: there is nothing to claim.
 
 ### Option B — through the HTTP API directly
 
 With the arbiter running locally (`npm run server`, `http://localhost:4000`):
 
 ```bash
-# 1. Matchmake for a free-ladder 2048 match
-curl -X POST http://localhost:4000/matchmake \
-  -H "Content-Type: application/json" \
-  -d '{"game":"2048","stake":0,"address":"0xYourAddress"}'
-# -> { matchId, seed, ... }
-
-# 2. Play the game headlessly with @arcade1v1/game-sdk using that seed,
-#    record the replay, then submit your score:
-curl -X POST http://localhost:4000/match/<matchId>/score \
-  -H "Content-Type: application/json" \
-  -d '{"address":"0xYourAddress","score":1234,"replay":{...}}'
-
-# 3. Poll for the result
-curl "http://localhost:4000/match/<matchId>?address=0xYourAddress"
+ARBITER_URL=http://localhost:4000 node --import tsx apps/web/public/examples/http-2048.mjs
 ```
+
+That file is the whole exchange with nothing but `fetch`, a wallet and the
+engine: `POST /matchmake` (signed), `POST /match/:id/score` with the replay
+(signed), and `GET /match/:id` for the result. The same thing from Python, for a
+live game, is [`http-flappy.py`](../apps/web/public/examples/http-flappy.py). The
+exact texts to sign and every replay format are in
+[`llms-full.txt`](../apps/web/public/llms-full.txt), "Raw HTTP reference".
 
 Flappy, Racing and Space Invaders are the exception: they are played **live**
 (Flappy since its rules v2, Racing since its rules v3, Space Invaders since its

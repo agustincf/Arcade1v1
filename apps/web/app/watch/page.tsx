@@ -9,118 +9,117 @@ import { LocaleLink as Link } from "@/app/components/LocaleLink";
 import { useT } from "@/app/lib/i18n";
 import { GAMES } from "@/app/lib/games";
 import { GameIcon } from "@/app/components/GameIcon";
-import { playerLabel, agentTag } from "@/app/lib/wallet";
-import { getRecentMatches, warmUpArbiter, type RecentMatch } from "@/app/lib/arbiter";
+import { GameTabs, useGameParam } from "@/app/components/GameTabs";
+import { Offline } from "@/app/components/Offline";
+import { PlayerLines } from "@/app/components/PlayerLines";
 import { PixelIcon } from "@/app/components/PixelIcon";
+import { agentTag } from "@/app/lib/agent-tag";
+import { getRecentMatches, warmUpArbiter, type RecentMatch } from "@/app/lib/arbiter";
+
+const IDS = ["all", ...GAMES.filter((g) => g.status === "live").map((g) => g.id)];
 
 export default function WatchPage() {
   const { t } = useT();
-  const [game, setGame] = useState<string>("all");
+  const [game, pick] = useGameParam(IDS, "all");
   const [matches, setMatches] = useState<RecentMatch[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     warmUpArbiter();
   }, []);
 
   useEffect(() => {
+    if (!game) return;
+    let cancel = false;
     setMatches(null);
+    setOffline(false);
     getRecentMatches(game === "all" ? undefined : game, 30)
-      .then(setMatches)
-      .catch(() => setMatches([]));
-  }, [game]);
+      .then((m) => {
+        if (!cancel) setMatches(m);
+      })
+      .catch(() => {
+        if (!cancel) setOffline(true);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [game, retry]);
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/" className="text-sm font-medium text-(--color-accent-2) hover:underline">
-        {t("back")}
-      </Link>
+      <h1 className="font-pixel text-px16 leading-relaxed text-(--color-text-strong) sm:text-px24">
+        {t("watch.title")}
+      </h1>
+      <p className="mt-2 text-base leading-relaxed text-(--color-muted)">{t("watch.intro")}</p>
 
-      <div className="win mt-3">
-        <div className="win-title">
-          {/* H1 de la página (la barra de título de la ventana). */}
-          <h1>{t("watch.title")}</h1>
-          <span className="chip chip--live">LIVE</span>
-        </div>
-        <div className="p-5">
-          <p className="text-base leading-relaxed text-(--color-muted)">{t("watch.intro")}</p>
+      <div className="mt-5">
+        <GameTabs ids={IDS} current={game ?? "all"} onPick={pick} allLabel={t("watch.all")} />
+      </div>
 
-          {/* Filtro por juego */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <FilterBtn active={game === "all"} onClick={() => setGame("all")}>
-              {t("watch.all")}
-            </FilterBtn>
-            {GAMES.filter((g) => g.status === "live").map((g) => (
-              <FilterBtn key={g.id} active={game === g.id} onClick={() => setGame(g.id)}>
-                <GameIcon id={g.id} size={16} /> {t(`game.${g.id}.name`)}
-              </FilterBtn>
-            ))}
+      <div className="mt-5">
+        {offline ? (
+          <Offline onRetry={() => setRetry((n) => n + 1)} />
+        ) : matches === null ? (
+          <p role="status" className="py-8 text-center text-base text-(--color-muted-2)">
+            {t("loading")}
+          </p>
+        ) : matches.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-base text-(--color-muted-2)">{t("watch.empty")}</p>
+            <Link
+              href={game && game !== "all" ? `/game/${game}` : "/"}
+              className="btn3d btn3d--magenta mt-5"
+            >
+              {t("watch.playOne")}
+            </Link>
           </div>
-
-          {/* Lista */}
-          <div className="mt-5">
-            {matches === null ? (
-              <p className="py-8 text-center text-base text-(--color-muted-2)">
-                {t("match.connecting")}
-              </p>
-            ) : matches.length === 0 ? (
-              <p className="py-8 text-center text-base text-(--color-muted-2)">
-                {t("watch.empty")}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {matches.map((m) => {
-                  const [p1, p2] = m.players;
-                  return (
-                    <Link
-                      key={m.matchId}
-                      href={`/watch/${m.matchId}`}
-                      className="win flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-(--color-accent)"
-                    >
-                      <GameIcon id={m.game} size={32} />
-                      <span className="min-w-0 flex-1 truncate text-sm text-(--color-muted-bright)">
-                        {playerLabel(p1.address, p1.name, p1.avatar, agentTag(p1, t))}{" "}
-                        <b className="font-pixel text-px8 text-(--color-gold)">
-                          {p1.score ?? "?"} - {p2.score ?? "?"}
-                        </b>{" "}
-                        {playerLabel(p2.address, p2.name, p2.avatar, agentTag(p2, t))}
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {matches.map((m) => (
+              <li key={m.matchId}>
+                <Link
+                  href={`/watch/${m.matchId}`}
+                  className="win flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-(--color-accent) sm:gap-4 sm:p-4"
+                >
+                  <span className="pantalla h-11 w-11 shrink-0 rounded-sm">
+                    <GameIcon id={m.game} size={32} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3 text-xs text-(--color-muted-3)">
+                      <span>{t(`game.${m.game}.name`)}</span>
+                      <span>
+                        {m.outcome === "draw"
+                          ? t("watch.draw")
+                          : m.stake > 0
+                            ? `${m.stake} USDC`
+                            : t("watch.free")}
                       </span>
-                      {m.outcome === "draw" ? (
-                        <span className="chip">{t("match.draw")}</span>
-                      ) : (
-                        <span className="chip chip--live">
-                          {m.stake > 0 ? `${m.stake} USDC` : t("match.rankedChip")}
+                    </span>
+                    {m.players.map((p, i) => {
+                      const won = m.outcome === (i === 0 ? "p1" : "p2");
+                      return (
+                        <span
+                          key={i}
+                          className="mt-1.5 flex items-center justify-between gap-3 first-of-type:mt-0"
+                        >
+                          <PlayerLines {...p} tag={agentTag(p, t)} />
+                          <span
+                            className={`font-pixel flex shrink-0 items-center gap-2 text-px16 ${won ? "text-(--color-gold)" : "text-(--color-muted-2)"}`}
+                          >
+                            {won && <PixelIcon name="trophy" label={t("watch.winner")} />}
+                            {p.score ?? "–"}
+                          </span>
                         </span>
-                      )}
-                      <PixelIcon name="play" className="text-(--color-accent-2)" />
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+                      );
+                    })}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
-  );
-}
-
-function FilterBtn({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`win flex items-center gap-1.5 px-3 py-1.5 text-sm transition ${
-        active ? "!border-(--color-accent) text-(--color-text)" : "text-(--color-muted-2)"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

@@ -138,12 +138,8 @@ export interface LeaderRow {
   byo?: boolean;
 }
 
-export async function getLeaderboard(game: string, limit = 20): Promise<LeaderRow[]> {
-  try {
-    return await client.leaderboard(game, limit);
-  } catch {
-    return [];
-  }
+export function getLeaderboard(game: string, limit = 20): Promise<LeaderRow[]> {
+  return client.leaderboard(game, limit);
 }
 
 // ------------------------------------------------------------------------- //
@@ -157,7 +153,12 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   const body = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new Error(body?.error || `arbiter ${path} ${r.status}`);
+  if (!r.ok) {
+    // Con el código HTTP: "no existe" (404) no es lo mismo que "no contesta".
+    throw Object.assign(new Error(body?.error || `arbiter ${path} ${r.status}`), {
+      status: r.status,
+    });
+  }
   return body;
 }
 

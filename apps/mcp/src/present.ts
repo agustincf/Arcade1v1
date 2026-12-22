@@ -96,6 +96,10 @@ export function summarizeMatch(
     );
   }
 
+  // Recién enviado, el árbitro devuelve los puntajes por dirección y todavía no
+  // `yourScore`: sin mirar ahí, una partida ya jugada se anunciaba como "open:
+  // ready to play" y el modelo entendía que faltaba jugarla.
+  const mine = v.yourScore ?? (me ? v.scores[me.toLowerCase()] : undefined);
   const verdict = decided ? verdictOf(v, head) : undefined;
   if (verdict) {
     parts.push(verdict);
@@ -113,9 +117,9 @@ export function summarizeMatch(
       .map(([a, s]) => `${a.slice(0, 6)}…${a.slice(-4)} ${s}`)
       .join(" vs ");
     parts.push(`The ${head} is decided${scores ? `: ${scores}` : ""}.`);
-  } else if (v.yourScore !== undefined) {
+  } else if (mine !== undefined) {
     parts.push(
-      `Your score in the ${head}: ${v.yourScore}. ` +
+      `Your score in the ${head}: ${mine}. ` +
         (v.rivalSubmitted
           ? "The rival already played; the result is being settled."
           : "Waiting for a rival to play — the result comes when they do (no need to stay online).") +
@@ -123,6 +127,12 @@ export function summarizeMatch(
           ? " If no rival within an hour, the stake is refunded."
           : ""),
     );
+    if (!v.rivalSubmitted) {
+      parts.push(
+        "Nothing else to play: call get_result with this matchId later" +
+          (v.stake > 0 ? "." : " (a free run stays as a saved seat for up to 3 days)."),
+      );
+    }
   } else {
     parts.push(
       `The ${head} is open: ${v.status === "waiting" ? "waiting for a rival" : "ready to play"}.`,

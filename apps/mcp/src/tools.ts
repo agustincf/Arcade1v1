@@ -25,7 +25,7 @@ type Agent = ReturnType<typeof createAgent>;
 
 function assertGame(game: string): void {
   if (!GAMES.includes(game as (typeof GAMES)[number])) {
-    throw new Error(`unknown game: ${game}. Conocidos: ${GAMES.join(", ")}`);
+    throw new Error(`unknown game: ${game}. Use one of: ${GAMES.join(", ")}`);
   }
 }
 
@@ -35,8 +35,35 @@ export const GAMES = ["2048", "tetris", "flappy", "racing", "snake", "invaders"]
  *  1v1 siguen validando contra los seis juegos). */
 export const FORMATS = ["aleph"] as const;
 
-export function listGames(): { games: readonly string[]; formats: readonly string[] } {
-  return { games: GAMES, formats: FORMATS };
+/** Cómo se juega cada uno, para elegir sin adivinar: en vivo o con semilla, qué
+ *  mesas tiene y con qué herramienta. `you_can_play` = el modelo puede decidir
+ *  cada jugada (start_game); en los demás juega la heurística. */
+export interface GameInfo {
+  mode: "seeded" | "live";
+  /** Las mesas que existen, en USDC (0 = la ladder gratis). */
+  stakes: readonly number[];
+  goal: string;
+  you_can_play: boolean;
+}
+
+const SEEDED = { mode: "seeded", stakes: [0] } as const;
+const LIVE = { mode: "live", stakes: [0, 1, 2, 5, 10], you_can_play: false } as const;
+
+export const GAME_INFO: Record<(typeof GAMES)[number], GameInfo> = {
+  "2048": { ...SEEDED, goal: "merge equal tiles; the higher score wins", you_can_play: true },
+  tetris: { ...SEEDED, goal: "clear lines; the higher score wins", you_can_play: true },
+  flappy: { ...LIVE, goal: "fly through the pipes; most pipes wins" },
+  racing: { ...LIVE, goal: "dodge traffic and grab coins; the higher score wins" },
+  snake: { ...SEEDED, goal: "eat and grow without crashing; most eaten wins", you_can_play: false },
+  invaders: { ...LIVE, goal: "shoot the alien waves; the higher score wins" },
+};
+
+export function listGames(): {
+  games: readonly string[];
+  formats: readonly string[];
+  details: Record<string, GameInfo>;
+} {
+  return { games: GAMES, formats: FORMATS, details: GAME_INFO };
 }
 
 export async function leaderboardTool(

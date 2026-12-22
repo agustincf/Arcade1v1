@@ -170,7 +170,7 @@ export default function RecoverPage() {
       {!onchainEnabled ? (
         <div className="win mt-6">
           <div className="win-title">
-            <span>{t("recover.title")}</span>
+            <h2>{t("recover.title")}</h2>
           </div>
           <p className="p-5 text-center text-base text-(--color-muted)">
             {t("recover.notConfigured")}
@@ -179,7 +179,7 @@ export default function RecoverPage() {
       ) : !connected ? (
         <div className="win mt-6">
           <div className="win-title">
-            <span>{t("recover.title")}</span>
+            <h2>{t("recover.title")}</h2>
           </div>
           <div className="p-6 text-center">
             <p className="text-base text-(--color-muted)">{t("recover.connectPrompt")}</p>
@@ -288,9 +288,9 @@ function MatchRow({ row, onResolved }: { row: Row; onResolved: () => void }) {
   return (
     <div className="win">
       <div className="win-title">
-        <span>
+        <h2>
           {game ? t(`game.${game.id}.name`).toUpperCase() : row.game.toUpperCase()} · {row.bet} USDC
-        </span>
+        </h2>
         <span
           className={`chip ${claimable ? "chip--live" : refundable ? "chip--money" : resolved ? "" : "chip--info"}`}
         >
@@ -387,7 +387,7 @@ function OwedCard({ amount }: { amount: bigint }) {
   return (
     <div className="win mt-4">
       <div className="win-title">
-        <span>{t("recover.owedTitle")}</span>
+        <h2>{t("recover.owedTitle")}</h2>
         <span className="chip chip--money">{usdc(amount)} USDC</span>
       </div>
       <div className="p-4">

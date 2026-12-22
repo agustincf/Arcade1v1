@@ -44,6 +44,18 @@ Node/TypeScript side), use:
 npm run check
 ```
 
+Every code block in the docs, and every file in `apps/web/public/examples/`, also
+runs, against a local arbiter it starts by itself (about a minute; the Python
+example needs `pip install eth-account`, and `PYTHON` picks the interpreter):
+
+```bash
+npm run docs:examples
+```
+
+A block that is not classified in `scripts/docs-examples.mjs` makes it fail, so a
+new example is either run or says why not. `-- --npm <folder>` runs them with the
+packages installed there: what an outside developer gets.
+
 This chains, in order: `typecheck` (all workspaces) → `lint` (ESLint) →
 `format:check` (Prettier) → `test` (the command above) → `selftest` (the
 arbiter's offline selftest, see below).

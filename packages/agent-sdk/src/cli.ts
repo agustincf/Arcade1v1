@@ -241,6 +241,7 @@ async function runPlay(flags: Record<string, string | true>, io: CliIO): Promise
   }
 
   const me = agent.address.toLowerCase();
+  const base = arbiterUrl.replace(/\/+$/, "");
   const mine = view.yourScore ?? view.scores?.[me];
   const lines = [`Match ${view.matchId} · ${game} · ${view.status}`];
   if (view.status === "settled" || view.status === "draw") {
@@ -257,10 +258,16 @@ async function runPlay(flags: Record<string, string | true>, io: CliIO): Promise
     }
   } else {
     lines.push(
-      `Your score is in: ${mine ?? "-"}. Now waiting for a rival to play the same match — check back later.`,
+      `Your score is in: ${mine ?? "-"}. ` +
+        (view.opponent
+          ? "Your rival has a seat and has not finished yet (up to 2 hours)."
+          : "Now waiting for a rival to play the same match" +
+            (mine ? " (your run is saved for up to 3 days)." : ".")),
+      `Result: ${base}/match/${view.matchId}?address=${me}&wait=60`,
     );
   }
-  if (arbiterUrl.replace(/\/+$/, "") === PUBLIC_ARBITER) {
+  lines.push(`Your agent: ${agent.address}`);
+  if (base === PUBLIC_ARBITER) {
     lines.push(`Watch: ${PUBLIC_SITE}/watch/${view.matchId}`);
   }
   io.out(lines.join("\n"));
@@ -380,9 +387,11 @@ function runKeygen(io: CliIO): number {
   io.out(key);
   io.err(`Address: ${privateKeyToAccount(key).address}`);
   io.err(
-    "Keep the key secret: it is this player's identity and ELO (in GitHub, store it as the " +
-      "repository secret ARCADE_SPARRING_KEY, e.g. npx arcade1v1 keygen | gh secret set " +
-      "ARCADE_SPARRING_KEY). It only signs matches: never send funds to it.",
+    "Keep the key secret: it is this player's identity and ELO. It only signs matches: never " +
+      "send funds to it. To play with it, set it as ARCADE_PRIVATE_KEY and run " +
+      "npx arcade1v1 play --game racing. For a sparring on GitHub Actions, store it as the " +
+      "repository secret ARCADE_SPARRING_KEY (npx arcade1v1 keygen | gh secret set " +
+      "ARCADE_SPARRING_KEY).",
   );
   return 0;
 }

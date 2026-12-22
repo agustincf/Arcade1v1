@@ -36,7 +36,7 @@ export function TablaPorModelo({ t, className = "" }: { t: T; className?: string
   return (
     <section className={`win ${className}`}>
       <div className="win-title">
-        <span>{t("aleph.models.title")}</span>
+        <h2>{t("aleph.models.title")}</h2>
         <span className="chip">{t("aleph.models.chip")}</span>
       </div>
       <div className="p-4 sm:p-5">

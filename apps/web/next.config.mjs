@@ -34,6 +34,29 @@ const nextConfig = {
         source,
         headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
       })),
+      // Los ejemplos para agentes: texto plano (se leen en el navegador y no se
+      // bajan solos), legibles desde cualquier origen.
+      {
+        source: "/examples/:file",
+        headers: [
+          { key: "Content-Type", value: "text/plain; charset=utf-8" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
+      // Las páginas que un agente lee primero avisan dónde está su versión en
+      // texto (y el proxy la sirve con Accept: text/markdown, ver proxy.ts).
+      ...["/", "/agents", "/agents/start", "/build"].map((source) => ({
+        source,
+        headers: [
+          {
+            key: "Link",
+            value:
+              '</llms.txt>; rel="alternate"; type="text/markdown", ' +
+              '</openapi.json>; rel="service-desc"; type="application/json", ' +
+              '</.well-known/api-catalog>; rel="api-catalog"',
+          },
+        ],
+      })),
       {
         source: "/(.*)",
         headers: [

@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LocaleLink as Link, useLocalePath } from "@/app/components/LocaleLink";
 import { getGame, hasPaidTables } from "@/app/lib/games";
@@ -9,6 +9,7 @@ import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { useT } from "@/app/lib/i18n";
 import { useWallet, useEnsureChain } from "@/app/lib/wallet";
+import { useHydrated } from "@/app/lib/hydrated";
 import { useEscrow } from "@/app/lib/useEscrow";
 import { onchainEnabled } from "@/app/lib/escrow";
 import { txUrl } from "@/app/lib/explorer";
@@ -142,6 +143,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   const needsWallet = !address && (needsDeposit || (rankedFree && !devMode));
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [rivalSeated, setRivalSeated] = useState(false);
+  // La práctica dibuja un tablero al azar: se arma recién en el navegador.
+  const mounted = useHydrated();
   const [youScore, setYouScore] = useState<number | null>(null);
   const [rivalScore, setRivalScore] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -418,6 +422,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
       try {
         const v = await getMatch(matchId, pidRef.current);
         if (!vivo) return;
+        setRivalSeated(!!v.opponent);
         if (v.status === "settled" || v.status === "draw") {
           applyResult(v);
           setWaiting(false);
@@ -514,6 +519,14 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claimState, address, settleTx]);
 
+  // Al empezar, el tablero sube hasta la cabecera: en un celular los botones
+  // para jugar quedaban debajo del borde de la pantalla.
+  const boardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = playing ? boardRef.current?.getBoundingClientRect() : null;
+    if (box && box.top > 0) boardRef.current?.scrollIntoView({ block: "start" });
+  }, [playing]);
+
   if (!game) return null;
 
   // Mesa de plata con el pago on-chain apagado, o en un juego que no tiene mesas
@@ -521,10 +534,10 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   // realidad no cobra ni paga nada.
   if (moneyBlocked || seededPaid) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-10">
+      <div className="mx-auto max-w-2xl">
         <div className="win">
           <div className="win-title">
-            <span>{t("match.tableUnavailable")}</span>
+            <h1>{t("match.tableUnavailable")}</h1>
           </div>
           <div className="p-6 text-center">
             <p className="text-base text-(--color-text)">
@@ -542,7 +555,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
             </div>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -979,20 +992,17 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
 
   return (
     <div className="mx-auto max-w-2xl">
-      <button
-        onClick={handleExit}
-        className="text-sm font-medium text-(--color-accent-2) hover:underline"
-      >
+      <button onClick={handleExit} className="volver">
         {t("match.exit")}
       </button>
 
       {/* Marcador */}
       <div className="win mt-3">
         <div className="win-title">
-          <span>
+          <h1>
             {t(`game.${game.id}.name`).toUpperCase()} ·{" "}
             {free ? t("match.modeFree") : rankedFree ? t("match.freeLadder") : `${bet} USDC`}
-          </span>
+          </h1>
           {free ? (
             <span className="chip chip--live">{t("match.gratis")}</span>
           ) : rankedFree ? (
@@ -1016,14 +1026,14 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
       </div>
 
       {/* Area de juego */}
-      <div className="win mt-4">
+      <div ref={boardRef} className="win mt-4 scroll-mt-16">
         <div className="win-title win-title--cyan">
-          <span>{t("match.playing")}</span>
+          <h2>{t("match.board")}</h2>
         </div>
         <div className="p-5">
           {error ? (
             <div className="py-8 text-center">
-              <p className="text-base font-medium text-(--color-lose)">
+              <p role="alert" className="text-base font-medium text-(--color-lose)">
                 {error === "sign"
                   ? t("match.signCancelled")
                   : error === "rules"
@@ -1067,7 +1077,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                 <p className="mt-4">
                   <button
                     onClick={() => window.location.assign(lp(`/game/${gameId}/match?free=1`))}
-                    className="text-sm font-medium text-(--color-accent-2) hover:underline"
+                    className="volver"
                   >
                     <PixelIcon name="gamepad" className="mr-2" />
                     {t("match.guestBtn")}
@@ -1075,6 +1085,10 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                 </p>
               )}
             </div>
+          ) : !mounted ? (
+            <p role="status" className="py-10 text-center text-base text-(--color-muted-2)">
+              {t("loading")}
+            </p>
           ) : seed === null && !live ? (
             <div className="py-10 text-center">
               {awaitingWallet ? (
@@ -1238,7 +1252,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
       </div>
 
       {!free && (
-        <p className="mt-3 text-center text-sm text-(--color-muted-3)">{t("match.pairNote")}</p>
+        <p className="mt-3 text-center text-sm leading-relaxed text-(--color-muted-3)">
+          {t(rankedFree ? "match.pairNoteFree" : "match.pairNote")}
+        </p>
       )}
 
       {/* Enviando el puntaje: hay que confirmar la firma (clave en móvil por QR) */}
@@ -1253,7 +1269,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
 
       {/* Esperando que el rival juegue (asincronico) */}
       {waiting && outcome === null && (
-        <Modal title={t("match.playing")}>
+        <Modal title={t(rivalSeated ? "watch.playing" : "watch.waiting")}>
           <div className="relative mx-auto h-14 w-14">
             <span className="absolute inset-0 animate-spin rounded-full border-4 border-(--color-border) border-t-(--color-accent) motion-reduce:animate-none" />
           </div>
@@ -1261,6 +1277,24 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
           <p className="mt-2 text-base text-(--color-muted-2)">
             {t("match.yourScore")}: <b className="text-(--color-gold)">{youScore}</b>
           </p>
+          {/* En la ladder gratis no hace falta quedarse: la corrida espera rival
+              hasta 3 días y el resultado aparece en la página de la partida. */}
+          {rankedFree && matchId && (
+            <>
+              <p className="mt-3 text-sm leading-relaxed text-(--color-muted)">
+                {t(
+                  rivalSeated
+                    ? "match.rivalSeated"
+                    : youScore === 0
+                      ? "match.waitingZero"
+                      : "match.waitingFree",
+                )}
+              </p>
+              <Link href={`/watch/${matchId}`} className="volver">
+                {t("match.publicLink")}
+              </Link>
+            </>
+          )}
           <div className="mt-5 flex flex-col gap-3">
             {/* El bot de práctica solo existe en desarrollo (en producción el
                 árbitro lo rechaza; no mostramos un botón muerto). */}
@@ -1284,9 +1318,9 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
               <GameIcon id={game.id} size={48} />
             </span>
           </div>
-          <h2 className="font-pixel mt-4 text-px16 uppercase text-(--color-accent-2)">
+          <h3 className="font-pixel mt-4 text-px16 uppercase text-(--color-accent-2)">
             {t("match.freeHead")}
-          </h2>
+          </h3>
           <p className="mt-3 text-base text-(--color-muted-bright)">{t("match.yourScore")}</p>
           <p className="font-pixel mt-1 text-px32 text-(--color-gold)">{youScore}</p>
           {/* Sin mesas de plata (2048, Tetris, Snake), el paso siguiente es la
@@ -1342,7 +1376,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                     : "text-(--color-text)"
             }
           />
-          <h2
+          <h3
             className={`font-pixel mt-4 text-px16 uppercase ${
               outcome === "win"
                 ? "text-(--color-win)"
@@ -1358,7 +1392,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                 : outcome === "lose"
                   ? t("match.lose")
                   : t("match.draw")}
-          </h2>
+          </h3>
           {secretMismatch && (
             <p className="mt-2 text-sm text-(--color-lose)">{t("match.liveSecretMismatch")}</p>
           )}
@@ -1409,8 +1443,15 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
               )}
               {rankedFree && (
                 <p className="mt-4 text-sm leading-relaxed text-(--color-muted)">
-                  {t("match.freeRankedNote")}
+                  {t(
+                    hasPaidTables(game.id) ? "match.freeRankedNote" : "match.freeRankedNoteSeeded",
+                  )}
                 </p>
+              )}
+              {matchId && !offline && (
+                <Link href={`/watch/${matchId}`} className="volver">
+                  {t("match.publicLink")}
+                </Link>
               )}
               {!rankedFree && (
                 <div className="win mt-5">
@@ -1514,14 +1555,14 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                     if (rankedFree) window.location.assign(lp(`/game/${gameId}/match?bet=0`));
                     else router.push(lp(`/game/${gameId}`));
                   }}
-                  className="text-sm font-medium text-(--color-muted-2) hover:text-(--color-muted-bright) hover:underline"
+                  className="min-h-11 px-2 text-sm font-medium text-(--color-muted-2) hover:text-(--color-muted-bright) hover:underline"
                 >
                   {t("match.rematch")}
                 </button>
               )}
               <button
                 onClick={() => router.push(lp("/"))}
-                className="text-sm font-medium text-(--color-muted-2) hover:text-(--color-muted-bright) hover:underline"
+                className="min-h-11 px-2 text-sm font-medium text-(--color-muted-2) hover:text-(--color-muted-bright) hover:underline"
               >
                 {t("home")}
               </button>
@@ -1572,16 +1613,45 @@ function Modal({ title, children }: { title: string; children: React.ReactNode }
   // `items-start` + `my-auto` centra cuando entra y deja scrollear cuando no.
   // No se cierra por Escape ni por backdrop a propósito: acá se muestra el
   // resultado de una partida con plata y la salida tiene que ser explícita.
+  //
+  // El foco entra al abrir, no se escapa con Tab y vuelve a donde estaba al
+  // cerrar. No es un <dialog> del navegador (Dialog.tsx) porque taparía la
+  // ventana de la wallet, que se abre desde acá.
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    return () => before?.focus?.();
+  }, []);
+  function keepFocus(e: React.KeyboardEvent) {
+    if (e.key !== "Tab" || !ref.current) return;
+    const items = ref.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+    const first = items[0];
+    const last = items[items.length - 1];
+    const now = document.activeElement;
+    if (!first) e.preventDefault();
+    else if (e.shiftKey && (now === first || now === ref.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && now === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto overscroll-contain bg-(--color-scrim) p-4">
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="win my-auto w-full max-w-sm"
+        aria-labelledby={id}
+        tabIndex={-1}
+        onKeyDown={keepFocus}
+        className="win my-auto w-full max-w-sm outline-none"
       >
         <div className="win-title">
-          <span>{title}</span>
+          <h2 id={id}>{title}</h2>
         </div>
         <div className="p-6 text-center">{children}</div>
       </div>

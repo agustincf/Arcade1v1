@@ -72,7 +72,7 @@ export function StartScreen({
   return (
     <GameOverlay>
       <div>{icon}</div>
-      <h3 className="font-pixel mt-3 text-px16 uppercase text-(--color-gold)">{title}</h3>
+      <h2 className="font-pixel mt-3 text-px16 uppercase text-(--color-gold)">{title}</h2>
       <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-(--color-text)">
         {instructions}
       </p>
@@ -103,7 +103,7 @@ export function GameOverScreen({
   const free = useSearchParams().get("free") === "1";
   return (
     <GameOverlay>
-      <h3 className="font-pixel text-base text-(--color-lose)">{headline}</h3>
+      <h2 className="font-pixel text-base text-(--color-lose)">{headline}</h2>
       <p className="mt-3 text-base text-(--color-muted-bright)">{t("g.yourScore")}</p>
       <p className="font-pixel mt-1 text-px32 text-(--color-accent-2)">{score}</p>
       <button onClick={onConfirm} className="btn3d btn3d--magenta mt-4">

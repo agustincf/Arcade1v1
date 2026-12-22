@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { ensureAudio, setMuted } from "@/app/lib/sound";
 import { PixelIcon } from "@/app/components/PixelIcon";
+import { useT } from "@/app/lib/i18n";
 
 export function SoundToggle() {
+  const { t } = useT();
   const [on, setOn] = useState(true);
 
   useEffect(() => {
@@ -34,10 +36,10 @@ export function SoundToggle() {
   return (
     <button
       onClick={toggle}
-      title={on ? "Silenciar efectos" : "Activar efectos"}
-      aria-label={on ? "Silenciar efectos de sonido" : "Activar efectos de sonido"}
-      aria-pressed={on}
-      className="rounded-md p-1.5 text-base opacity-60 transition hover:bg-(--color-surface-2) hover:opacity-100"
+      type="button"
+      title={t(on ? "sound.off" : "sound.on")}
+      aria-label={t(on ? "sound.off" : "sound.on")}
+      className="min-h-11 min-w-11 rounded-md text-base text-(--color-muted-2) transition hover:bg-(--color-surface-2) hover:text-(--color-text)"
     >
       <PixelIcon name={on ? "sound" : "mute"} className="align-middle" />
     </button>
