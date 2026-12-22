@@ -82,9 +82,6 @@ export interface AlephChain {
   readRoom(roomId: Hex): Promise<AlephOnchainRoom>;
   feeBps(): Promise<number>;
   usdcAddress(): Promise<Hex>;
-  /** El saldo de USDC de una wallet (micro-USDC) en la red de Aleph. Opcional
-   *  para las cadenas falsas de los tests: sin ella, el árbitro no lo mira. */
-  usdcBalance?(player: Hex): Promise<bigint>;
   /** Cancela (reembolsa a los que depositaron). Devuelve el hash. */
   cancelRoom(roomId: Hex): Promise<Hex>;
   /** Presenta la tabla firmada, con su vencimiento (segundos). Devuelve el hash. */
@@ -95,6 +92,9 @@ export interface AlephChain {
     deadline: bigint,
     signature: Hex,
   ): Promise<Hex>;
+  /** El saldo de USDC de una wallet (micro-USDC) en la red de Aleph. Opcional
+   *  para las cadenas falsas de los tests: sin ella, el árbitro no lo mira. */
+  usdcBalance?(player: Hex): Promise<bigint>;
 }
 
 let impl: AlephChain | undefined;
@@ -170,15 +170,6 @@ function realAlephChain(): AlephChain {
       return sendAlephWrite(pub, wallet, functionName, args);
     });
 
-  const usdcAddress = async (): Promise<Hex> => {
-    usdc ??= (await alephReadClient().readContract({
-      address: ESCROW,
-      abi: escrowAlephAbi,
-      functionName: "usdc",
-    })) as Hex;
-    return usdc;
-  };
-
   return {
     async readRoom(roomId) {
       const p = alephReadClient();
@@ -211,17 +202,24 @@ function realAlephChain(): AlephChain {
         }),
       );
     },
-    usdcAddress,
+    async usdcAddress() {
+      usdc ??= (await alephReadClient().readContract({
+        address: ESCROW,
+        abi: escrowAlephAbi,
+        functionName: "usdc",
+      })) as Hex;
+      return usdc;
+    },
+    cancelRoom: (roomId) => write("cancelRoom", [roomId]),
+    settle: (roomId, seats, amounts, deadline, signature) =>
+      write("settle", [roomId, seats, amounts, deadline, signature]),
     async usdcBalance(player) {
       return await alephReadClient().readContract({
-        address: await usdcAddress(),
+        address: await alephChain().usdcAddress(),
         abi: erc20Abi,
         functionName: "balanceOf",
         args: [player],
       });
     },
-    cancelRoom: (roomId) => write("cancelRoom", [roomId]),
-    settle: (roomId, seats, amounts, deadline, signature) =>
-      write("settle", [roomId, seats, amounts, deadline, signature]),
   };
 }
