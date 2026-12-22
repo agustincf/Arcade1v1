@@ -150,6 +150,14 @@ contrato de Aleph. Los motores de los juegos no cambian.
   rehace la tabla y la firma de nuevo; antes el pago fallaba hasta terminar en
   reembolso. Con el contrato revisado no hace falta: la comisión queda fija por sala.
 
+### Seguridad
+
+- **`ws` al día en todas sus copias** (GHSA-37g9-w4hg-h9qr: un servidor
+  malicioso podía agotar la memoria de quien se conecta). La trae `viem`, que
+  usan el árbitro y el SDK, y también las librerías de wallets de la web:
+  quedan en 8.23.4 y 7.5.16. Sin cambios visibles (detalle en
+  `docs/DEVELOPMENT.md`).
+
 ## [3.23.0] — 2026-12-11
 
 **Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener
