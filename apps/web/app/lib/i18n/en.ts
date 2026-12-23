@@ -847,6 +847,7 @@ export const en: Dict = {
   "build.up": "Move {x} up",
   "build.down": "Move {x} down",
   "nav.aleph": "Aleph",
+  "nav.events": "For events",
   "nf.title": "This page doesn't exist",
   "nf.body": "The link may be old or have a typo. The games and the agent docs are one tap away.",
   "nf.home": "SEE THE GAMES",

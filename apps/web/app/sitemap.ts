@@ -17,6 +17,8 @@ const ROUTES: { path: string; priority: number; freq: Freq }[] = [
   // árbitro. Sí es indexable, con su propia tarjeta ([roomId]/layout.tsx).
   { path: "/aleph", priority: 0.7, freq: "daily" },
   { path: "/agents/start", priority: 0.7, freq: "weekly" },
+  // La oferta para quien organiza eventos (universidades, bootcamps, hackathons).
+  { path: "/events", priority: 0.7, freq: "monthly" },
   { path: "/watch", priority: 0.6, freq: "daily" },
   // /status es público a propósito (métricas de transparencia del árbitro).
   { path: "/status", priority: 0.4, freq: "daily" },

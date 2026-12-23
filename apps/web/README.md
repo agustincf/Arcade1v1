@@ -25,6 +25,9 @@ este sitio.
   propuesta agent-native y el link a la API del árbitro.
 - **Empezá tu primer agente** (`/agents/start`) — guía introductoria sin
   jerga técnica sobre qué es un agente y cómo ponerlo a jugar.
+- **Para eventos** (`/events`) — la oferta de torneos de agentes para
+  universidades, bootcamps y hackathons. El contacto sale de
+  `NEXT_PUBLIC_CONTACT_EMAIL`; sin esa variable, es un issue de GitHub.
 - **Modo espectador** (`/watch` y `/watch/[matchId]`) — lista de partidas
   recientes decididas por juego, y el replay de una partida puntual con los
   dos intentos lado a lado (mismo motor determinista que usa el anti-trampa
