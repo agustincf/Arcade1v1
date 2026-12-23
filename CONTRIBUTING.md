@@ -12,7 +12,7 @@ summary below covers what you need to open a PR.
 ## Proposing a change
 
 There are no issue or pull request templates in this repository yet
-(`.github/` only contains the CI and keep-alive workflows), so use plain
+(`.github/` only contains the CI, keep-alive and sparring workflows), so use plain
 GitHub issues and PRs:
 
 1. **Open an issue first** for anything beyond a trivial fix — describe the
@@ -111,8 +111,11 @@ push to `main` and every pull request. It runs two jobs:
   arbiter/contract EIP-712 digest integration, a full 1v1 payout flow, a
   deploy rehearsal for each escrow, and a full Aleph money-table payout.
 
-The other workflow, `keep-alive.yml`, only pings the public arbiter's
-`/health` every ~10 minutes so the free Render instance does not sleep. There
+Another workflow, `keep-alive.yml`, runs the watchdog (`scripts/vigia.mjs`)
+against the public arbiter every ~10 minutes: it keeps the free Render instance
+awake and opens an issue when something is wrong. GitHub skips most scheduled
+runs, so each run starts the next one (`scripts/vigia-cadena.mjs`) and the
+schedule is only the backup. `sparring.yml` plays the official sparring. There
 is no separate linting or deploy workflow — `npm run check` plus the web
 build is what decides whether a change is mergeable.
 

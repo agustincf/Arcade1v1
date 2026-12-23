@@ -89,6 +89,18 @@ contrato de Aleph. Los motores de los juegos no cambian.
   HTML no veía nada, y la página saltaba al cargar. Ahora una barra arriba avisa
   que la próxima página está en camino.
 - `/status` muestra qué mide desde el arranque, con guiones hasta tener los números.
+- **El vigía corre cada ~10 minutos de verdad.** Dependía del cron de GitHub, que
+  se saltea casi todo: 95 corridas en 33 días en vez de ~4.700, con huecos de 7
+  horas y uno de 25 (medido el 2026-12-23). Ahora cada corrida lanza la siguiente
+  después de esperar 10 minutos en el entorno de GitHub `vigia-espera`, sin
+  cuentas, secretos ni costo. `scripts/vigia-cadena.mjs` cuida que haya una sola
+  cadena y la frena si falta la espera. El cron queda de respaldo.
+  - Con eso el árbitro ya no se duerme: usa hasta 744 de las 750 horas gratis por
+    mes de Render, así que no entra otro servicio gratis en la misma cuenta.
+- **La frecuencia del sparring, sin promesas:** `/agents`, `AGENTS.md`,
+  `llms-full.txt` y los README decían "cada 30 minutos"; GitHub también se saltea
+  ese cron y juega cada unas 6 horas. El archivo de la receta solo cambia su
+  comentario.
 
 ### Mainnet
 

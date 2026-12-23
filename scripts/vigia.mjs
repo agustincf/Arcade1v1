@@ -1,6 +1,7 @@
 // Vigía del árbitro y del USDC (O4 de docs/MAINNET.md). Lo corre
-// .github/workflows/keep-alive.yml cada ~10 minutos, y de paso despierta al
-// árbitro (el Render gratuito duerme sin tráfico).
+// .github/workflows/keep-alive.yml cada ~10 minutos (cada corrida lanza la
+// siguiente: scripts/vigia-cadena.mjs), y de paso despierta al árbitro (el Render
+// gratuito duerme sin tráfico).
 //
 // Mira cinco cosas y, si algo anda mal, abre un issue en GitHub (al dueño del
 // repo le llega por mail). Cuando se normaliza, comenta y lo cierra solo. Un
