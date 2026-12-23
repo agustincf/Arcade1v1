@@ -1,4 +1,4 @@
-// El protocolo EN VIVO del árbitro (Flappy): abrir un intento único, comprometer
+// El protocolo EN VIVO del árbitro (Pipe Pilot): abrir un intento único, comprometer
 // jugadas y recibir el azar justo, resincronizar, cerrar y liquidar. La
 // propiedad central se prueba jugando con el driver real contra el árbitro real:
 // nada revelado se usa más de LIVE_LEAD_TICKS después de lo comprometido.

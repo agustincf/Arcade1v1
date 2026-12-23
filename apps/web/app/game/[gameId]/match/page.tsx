@@ -56,6 +56,7 @@ import { RacingGame, type RacingResult } from "@/app/games/racing/RacingGame";
 import { Game2048Component, type Result2048 } from "@/app/games/g2048/Game2048";
 import { SnakeGame, type SnakeResult } from "@/app/games/snake/SnakeGame";
 import { InvadersGame, type InvadersResult } from "@/app/games/invaders/InvadersGame";
+import { gamePath } from "@/app/lib/gamePath";
 
 type Outcome = "win" | "lose" | "draw" | null;
 const rnd = () => Math.floor(Math.random() * 1e9);
@@ -111,7 +112,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   // juega. Antes se degradaba sola a gratis con la pantalla diciendo "5 USDC":
   // los dos jugadores creían estar apostando y no había depósito de por medio.
   const moneyBlocked = !free && moneyTableBlocked(bet, onchainEnabled);
-  // Plata en un juego con semilla (2048, Tetris, Snake), entrando por la URL:
+  // Plata en un juego con semilla (2048, Line Stacker, Snake), entrando por la URL:
   // esas mesas no existen (solo los juegos en vivo, `hasPaidTables`) y el
   // árbitro las rechaza. Pantalla honesta antes de pedir firma alguna.
   const seededPaid = !free && bet > 0 && !!game && !hasPaidTables(game.id);
@@ -205,7 +206,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
   const [claimState, setClaimState] = useState<"idle" | "claiming" | "done" | "error" | "refunded">(
     "idle",
   );
-  // PARTIDA EN VIVO (Flappy desde las reglas v2, Carrera desde las v3): no trae
+  // PARTIDA EN VIVO (Pipe Pilot desde las reglas v2, Carrera desde las v3): no trae
   // semilla. El intento se abre al empezar, con firma, y el puntaje lo confirma
   // el árbitro.
   const [live, setLive] = useState(false);
@@ -546,7 +547,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                 : t("match.tableUnavailableBody")}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href={`/game/${game.id}/match?bet=0`} className="btn3d btn3d--magenta">
+              <Link href={`${gamePath(game.id)}/match?bet=0`} className="btn3d btn3d--magenta">
                 {t("match.playFreeInstead")}
               </Link>
               <Link href="/" className="btn3d btn3d--cyan">
@@ -1076,7 +1077,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
               {rankedFree && (
                 <p className="mt-4">
                   <button
-                    onClick={() => window.location.assign(lp(`/game/${gameId}/match?free=1`))}
+                    onClick={() => window.location.assign(lp(`${gamePath(gameId)}/match?free=1`))}
                     className="volver"
                   >
                     <PixelIcon name="gamepad" className="mr-2" />
@@ -1323,7 +1324,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
           </h3>
           <p className="mt-3 text-base text-(--color-muted-bright)">{t("match.yourScore")}</p>
           <p className="font-pixel mt-1 text-px32 text-(--color-gold)">{youScore}</p>
-          {/* Sin mesas de plata (2048, Tetris, Snake), el paso siguiente es la
+          {/* Sin mesas de plata (2048, Line Stacker, Snake), el paso siguiente es la
               rankeada gratis, no "jugar por USDC". */}
           <p className="mt-3 text-base leading-relaxed text-(--color-muted)">
             {hasPaidTables(game.id) ? t("match.freeUpsell") : t("match.freeUpsellRanked")}
@@ -1331,7 +1332,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
           <div className="mt-5 flex flex-col gap-3">
             {hasPaidTables(game.id) ? (
               <button
-                onClick={() => router.push(lp(`/game/${gameId}`))}
+                onClick={() => router.push(lp(gamePath(gameId)))}
                 className="btn3d btn3d--magenta w-full"
               >
                 <PixelIcon name="bill" className="mr-2" />
@@ -1339,7 +1340,7 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
               </button>
             ) : (
               <button
-                onClick={() => window.location.assign(lp(`/game/${gameId}/match?bet=0`))}
+                onClick={() => window.location.assign(lp(`${gamePath(gameId)}/match?bet=0`))}
                 className="btn3d btn3d--magenta w-full"
               >
                 <PixelIcon name="play" className="mr-2" />
@@ -1552,8 +1553,8 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
               {!forfeit && (
                 <button
                   onClick={() => {
-                    if (rankedFree) window.location.assign(lp(`/game/${gameId}/match?bet=0`));
-                    else router.push(lp(`/game/${gameId}`));
+                    if (rankedFree) window.location.assign(lp(`${gamePath(gameId)}/match?bet=0`));
+                    else router.push(lp(gamePath(gameId)));
                   }}
                   className="min-h-11 px-2 text-sm font-medium text-(--color-muted-2) hover:text-(--color-muted-bright) hover:underline"
                 >
@@ -1574,8 +1575,8 @@ export default function MatchPage({ params }: { params: Promise<{ gameId: string
                   onClick={() => {
                     // Revancha gratis: recarga limpia de la misma URL (el estado
                     // del emparejamiento no es re-entrante). De plata: a la mesa.
-                    if (rankedFree) window.location.assign(lp(`/game/${gameId}/match?bet=0`));
-                    else router.push(lp(`/game/${gameId}`));
+                    if (rankedFree) window.location.assign(lp(`${gamePath(gameId)}/match?bet=0`));
+                    else router.push(lp(gamePath(gameId)));
                   }}
                   className="btn3d btn3d--magenta flex-1"
                 >

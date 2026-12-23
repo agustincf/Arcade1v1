@@ -92,7 +92,7 @@ test("los tres textos de llms.txt son los de auth.ts", () => {
 
 test("los ejemplos firman esos mismos textos", () => {
   const js = pub("examples/http-2048.mjs");
-  const py = pub("examples/http-flappy.py");
+  const py = pub("examples/http-pipe-pilot.py");
   const hook = pub("examples/webhook-2048.mjs");
   const tpl = (s: string) => s.replace(/\n/g, "\\n");
   assert.ok(

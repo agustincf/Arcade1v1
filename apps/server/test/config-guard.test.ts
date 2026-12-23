@@ -375,7 +375,7 @@ test("sin mesas de plata de Aleph, nada de su configuración de plata molesta", 
   assert.deepEqual(productionConfigErrors(env), []);
 });
 
-test("PAID_SEEDED_GAMES=1 (plata en 2048, Tetris y Snake) no arranca en Base mainnet", () => {
+test("PAID_SEEDED_GAMES=1 (plata en 2048, Line Stacker y Snake) no arranca en Base mainnet", () => {
   const errs = productionConfigErrors({ ...OK, PAID_SEEDED_GAMES: "1" });
   assert.ok(errs.some((e) => e.includes("PAID_SEEDED_GAMES")));
   assert.ok(

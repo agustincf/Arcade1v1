@@ -1,4 +1,4 @@
-// Una partida jugada A MANO por el modelo (2048 y Tetris): el registro guarda
+// Una partida jugada A MANO por el modelo (2048 y Line Stacker): el registro guarda
 // la semilla y las jugadas, el motor se reconstruye desde ahí, una jugada
 // imposible se rechaza sin tocar nada, y el replay que sale verifica en el
 // árbitro igual que el de cualquier estrategia.
@@ -76,7 +76,7 @@ test("2048: el texto muestra el tablero y las jugadas legales", () => {
   assert.equal(d.over, false);
 });
 
-test("Tetris: una pieza cae con su celda más a la izquierda en la columna pedida", () => {
+test("Line Stacker: una pieza cae con su celda más a la izquierda en la columna pedida", () => {
   let rec = newRecord("tetris", SEED);
   const [p0] = placementsOf(rec);
   const col = p0.columns[0];
@@ -93,7 +93,7 @@ test("Tetris: una pieza cae con su celda más a la izquierda en la columna pedid
   assert.equal(verifyTetris(replayOf(rec) as ReplayTetris), s.score);
 });
 
-test("Tetris: rotación o columna imposibles se rechazan sin tocar nada", () => {
+test("Line Stacker: rotación o columna imposibles se rechazan sin tocar nada", () => {
   const rec = newRecord("tetris", SEED);
   const before = JSON.stringify(rec);
   for (const bad of [
@@ -109,7 +109,7 @@ test("Tetris: rotación o columna imposibles se rechazan sin tocar nada", () => 
   assert.equal(JSON.stringify(rec), before);
 });
 
-test("Tetris: el texto nombra la pieza actual y la siguiente y lista las columnas por rotación", () => {
+test("Line Stacker: el texto nombra la pieza actual y la siguiente y lista las columnas por rotación", () => {
   const s = stateOf(newRecord("tetris", SEED));
   assert.match(s.text, /Falling piece: [IOTSZJL]/);
   assert.match(s.text, /Next piece: [IOTSZJL]/);
@@ -119,7 +119,7 @@ test("Tetris: el texto nombra la pieza actual y la siguiente y lista las columna
   assert.ok(s.legal.length > 0);
 });
 
-test("Tetris: jugar hasta el final termina con over y un replay verificable", () => {
+test("Line Stacker: jugar hasta el final termina con over y un replay verificable", () => {
   let rec = newRecord("tetris", SEED);
   // Política tonta: siempre la primera colocación legal (apila a la izquierda).
   for (let i = 0; i < 500 && !stateOf(rec).over; i++) {

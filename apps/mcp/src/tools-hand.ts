@@ -1,4 +1,4 @@
-// "JUGÁ VOS": el modelo juega 2048 o Tetris jugada por jugada, en la ladder
+// "JUGÁ VOS": el modelo juega 2048 o Line Stacker jugada por jugada, en la ladder
 // gratis, con su modelo declarado. Cuatro operaciones (server.ts las publica
 // como start_game, game_state, make_move y submit_game):
 //

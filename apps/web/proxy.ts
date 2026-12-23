@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { internalGamePath, renamedGameTarget } from "./app/lib/gamePath";
 
 // Portero (Next 16 "proxy" = middleware). Tres responsabilidades, en orden:
 //  1) Geobloqueo configurable (BLOCKED_COUNTRIES) — para cuando se opere con
@@ -80,7 +81,7 @@ function serve(req: NextRequest, lang: string, barePath: string) {
   headers.set("x-lang", lang);
   headers.set("x-bare-path", barePath);
   const url = req.nextUrl.clone();
-  url.pathname = barePath;
+  url.pathname = internalGamePath(barePath);
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
@@ -118,8 +119,17 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
   const seg = pathname.split("/")[1];
-  if ((LOCALES as readonly string[]).includes(seg)) {
-    const bare = pathname.slice(seg.length + 1) || "/"; // /es/build -> /build
+  const prefixed = (LOCALES as readonly string[]).includes(seg);
+  const bare = prefixed ? pathname.slice(seg.length + 1) || "/" : pathname; // /es/build -> /build
+  // Juegos que cambiaron de nombre (2026-12-23): la dirección vieja redirige
+  // para siempre a la nueva, con el mismo idioma y los mismos parámetros.
+  const renamed = renamedGameTarget(bare);
+  if (renamed !== null) {
+    const url = req.nextUrl.clone();
+    url.pathname = `${prefixed ? `/${seg}` : ""}${renamed}`;
+    return NextResponse.redirect(url, 301);
+  }
+  if (prefixed) {
     return serve(req, seg, bare);
   }
 

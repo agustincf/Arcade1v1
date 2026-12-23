@@ -289,7 +289,7 @@ test("al arrancar se leen todos en un pedido; lo ilegible se descarta y se borra
 });
 
 test("un registro viejo (el intento entero en un JSON) se lee igual, y el primer cambio lo pasa a tramos", async () => {
-  // Como los guarda el árbitro de hoy en producción (Flappy y Carrera).
+  // Como los guarda el árbitro de hoy en producción (Pipe Pilot y Carrera).
   stored().set(KEY, JSON.stringify(attempt(40)));
   await S.saveLiveAttempt(MATCH, OTHER, attempt(95));
   S.__resetLiveStoreForTest();
@@ -412,12 +412,12 @@ test("un intento con jugadas fuera de su tramo es ilegible (no se rearma con jug
 
 // ---- Cuánto sube una partida --------------------------------------------------
 // Medido sobre el cuerpo de cada pedido HTTP que escribe el registro, con un
-// intento del tamaño de una partida de Space Invaders en vivo (diseño:
+// intento del tamaño de una partida de Alien Waves en vivo (diseño:
 // docs/superpowers/specs/2026-11-18-invaders-en-vivo-design.md): ~5.700 ticks,
 // un compromiso cada 60 (un bloque) y ~850 jugadas. Con el registro viejo
 // (el intento entero en cada compromiso) eran ~780 KB de JSON por jugador.
 
-test("una partida del tamaño de Invaders sube del orden de su registro final, no el intento entero en cada compromiso", async (t) => {
+test("una partida del tamaño de Alien Waves sube del orden de su registro final, no el intento entero en cada compromiso", async (t) => {
   const ACTIONS = ["l1", "l0", "r1", "r0", "f1", "f0"];
   const TICKS = 5_700;
   const BLOCK = 60;
@@ -481,7 +481,7 @@ test("una partida del tamaño de Invaders sube del orden de su registro final, n
       `sube ${kb(uploaded)} jugando y ${kb(removeBytes)} al borrarlo (antes ${kb(legacy)} y ` +
       `${kb(Buffer.byteLength(JSON.stringify(["HDEL", "arcade:live", KEY])))})`,
   );
-  assert.ok(a.inputs!.length > 800, `${a.inputs!.length} jugadas, como una partida de Invaders`);
+  assert.ok(a.inputs!.length > 800, `${a.inputs!.length} jugadas, como una partida de Alien Waves`);
   assert.ok(uploaded < 5 * finalRecord, `sube ${kb(uploaded)}, del orden de ${kb(finalRecord)}`);
   assert.ok(legacy > 10 * uploaded, `al menos 10 veces menos que antes (${kb(legacy)})`);
 });

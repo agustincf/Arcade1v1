@@ -46,7 +46,7 @@ non-negotiable core, in English:
   TTL, or sweeper.
 - **Determinism in games.** Same seed → same match. Game engines never use
   `Math.random()` or clocks, only the seed the arbiter generates. Live games
-  (Flappy since rules v2) keep the determinism but not the seed up front: the
+  (Pipe Pilot since rules v2) keep the determinism but not the seed up front: the
   randomness comes from a secret the arbiter reveals as the player commits
   moves, and the same secret plus the same moves give the same run.
 

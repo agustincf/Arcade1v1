@@ -187,7 +187,7 @@ test("propiedad central: cada valor revelado es de una fila que nace antes de to
   }
 });
 
-test("rendirse cierra con 0 con el replay vacío de Carrera; el de Flappy o uno con semilla se rechazan", async () => {
+test("rendirse cierra con 0 con el replay vacío de Carrera; el de Pipe Pilot o uno con semilla se rechazan", async () => {
   const { id, p1 } = await racingPair();
   const s = opened(await liveStart(id, p1));
   await liveCommit(id, p1, { token: s.token, from: 0, to: 30, inputs: [], have: 0 });

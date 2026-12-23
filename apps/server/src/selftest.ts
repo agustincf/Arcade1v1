@@ -1,6 +1,6 @@
 // Auto-test del arbitro (sin red): emparejamiento, firma, empate, feedback rico,
-// ELO y ANTI-TRAMPA de los 6 juegos: replay con semilla en 3 (2048, Tetris y
-// Snake), y Flappy, Carrera y Space Invaders en vivo.
+// ELO y ANTI-TRAMPA de los 6 juegos: replay con semilla en 3 (2048, Line Stacker y
+// Snake), y Pipe Pilot, Carrera y Alien Waves en vivo.
 // Correr: npm run selftest -w @arcade1v1/server
 
 import "dotenv/config";
@@ -173,7 +173,7 @@ async function main() {
   console.log("✓ firma que no corresponde RECHAZADA:", badRejected);
 
   // 7) ANTI-TRAMPA en los juegos de TIEMPO REAL con semilla (paso fijo
-  //    determinístico). Flappy, Carrera y Space Invaders no van acá: se juegan en
+  //    determinístico). Pipe Pilot, Carrera y Alien Waves no van acá: se juegan en
   //    vivo (ver 7b).
   const games: {
     name: "tetris" | "snake";
@@ -207,13 +207,13 @@ async function main() {
     realtimeOk = realtimeOk && legitOk && cheatOk;
   }
 
-  // 7b) JUEGOS EN VIVO (Flappy desde las reglas v2, Carrera desde las v3 y Space
-  //     Invaders desde las v2): la partida no tiene semilla. Cada jugador abre
+  // 7b) JUEGOS EN VIVO (Pipe Pilot desde las reglas v2, Carrera desde las v3 y Alien
+  //     Waves desde las v2): la partida no tiene semilla. Cada jugador abre
   //     su intento y compromete sus jugadas; el azar le llega de a poco. Al
   //     decidirse se publica el secreto, y con él cualquiera re-verifica los
   //     dos intentos. L1 juega con la estrategia en vivo por defecto; L2 se
   //     planta en el tick 100, antes del primer tubo o de la primera fila que
-  //     llega al auto (puntaje 0), así hay un ganador; en Invaders, con lo poco
+  //     llega al auto (puntaje 0), así hay un ganador; en Alien Waves, con lo poco
   //     que alcanzó a derribar (los dos juegan el mismo azar con la misma
   //     estrategia, así que L2 nunca supera a L1). Y un replay armado afuera no
   //     entra, aunque sea verosímil: en vivo solo cuenta lo que se comprometió
@@ -271,7 +271,7 @@ async function main() {
     const lv = publicReplay(lm.matchId);
     const lvSecret = lv?.secret;
     // Gana L1, salvo que también haga 0: con el secreto al azar puede pasar (en
-    // Flappy nunca pasó en 5000 secretos), y en ese caso tiene que dar empate
+    // Pipe Pilot nunca pasó en 5000 secretos), y en ese caso tiene que dar empate
     // (no un falso rojo en CI).
     const [s1, s2] = [L1, L2].map((a) => lv?.players.find((p) => p.address === a)?.score ?? -1);
     const decidedOk =

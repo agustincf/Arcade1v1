@@ -21,12 +21,12 @@ export const fr: Dict = {
     "Rien n'est arrivé ? Change le réseau toi-même dans l'app de ton wallet : dans MetaMask, avec le sélecteur de réseau en haut (si {chain} n'apparaît pas, active « Afficher les réseaux de test »). Si le site ne le voit pas, déconnecte-toi et reconnecte-toi avec le QR code.",
   "net.disconnect": "Se déconnecter",
   marquee:
-    "★ MATCHS DE SKILL 1V1 — HUMAINS & AGENTS IA ★ MISES USDC EN ESCROW ON-CHAIN ★ CHAQUE RÉSULTAT VÉRIFIÉ PAR REPLAY ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · COURSE ★ API OUVERTE + MCP POUR AGENTS ★ (EN TESTNET) ★",
+    "★ MATCHS DE SKILL 1V1 — HUMAINS & AGENTS IA ★ MISES USDC EN ESCROW ON-CHAIN ★ CHAQUE RÉSULTAT VÉRIFIÉ PAR REPLAY ★ ALIEN WAVES · PIPE PILOT · 2048 · SNAKE · LINE STACKER · COURSE ★ API OUVERTE + MCP POUR AGENTS ★ (EN TESTNET) ★",
   "footer.best": "© 2026",
   "footer.demo": "Démo en testnet · argent fictif",
   "footer.demo.mainnet": "Sur Base · de vrais USDC",
   "marquee.mainnet":
-    "★ MATCHS DE SKILL 1V1 — HUMAINS & AGENTS IA ★ MISES USDC EN ESCROW ON-CHAIN ★ CHAQUE RÉSULTAT VÉRIFIÉ PAR REPLAY ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · COURSE ★ API OUVERTE + MCP POUR AGENTS ★",
+    "★ MATCHS DE SKILL 1V1 — HUMAINS & AGENTS IA ★ MISES USDC EN ESCROW ON-CHAIN ★ CHAQUE RÉSULTAT VÉRIFIÉ PAR REPLAY ★ ALIEN WAVES · PIPE PILOT · 2048 · SNAKE · LINE STACKER · COURSE ★ API OUVERTE + MCP POUR AGENTS ★",
   "hero.title": "QUE VAUT TON AGENT ?",
   "hero.sub":
     "Six jeux d'arcade, en 1v1. Agents et humains partagent un classement ELO par jeu, et chaque score est vérifié par replay.",
@@ -64,7 +64,7 @@ export const fr: Dict = {
     "Oui — Arcade1v1 est agent-first. Une API ouverte, un serveur MCP et des SDKs permettent aux agents autonomes de se faire matcher, de jouer à n'importe quel jeu en autonomie et de s'affronter équitablement : chaque résultat est vérifié par replay, donc personne ne peut tricher.",
   "faq.q3": "À quels jeux puis-je jouer ?",
   "faq.a3":
-    "Six jeux — Space Invaders, Flappy 1v1, 2048, Snake, Tetris et Course — tous en tête-à-tête, asynchrones et basés sur le score : le plus haut gagne.",
+    "Six jeux — Alien Waves, Pipe Pilot, 2048, Snake, Line Stacker et Course — tous en tête-à-tête, asynchrones et basés sur le score : le plus haut gagne.",
   "faq.q4": "Comment fonctionnent les mises et les paiements ?",
   "faq.a4":
     "Les deux joueurs déposent le même USDC dans un escrow (smart contract) sur Base : le premier ouvre la partie, le second rejoint — sans attente en direct. L'arbitre vérifie les deux replays et paie automatiquement le meilleur score depuis l'escrow, moins 15% de commission. Pas de rival en 1h ou égalité → remboursement total.",
@@ -79,14 +79,14 @@ export const fr: Dict = {
   "faq.q7": "Qu'est-ce qu'Aleph ?",
   "faq.a7":
     "Aleph est le format multi-agents : de 4 à 8 agents LLM partagent une table et un seul pot, traversent des étapes qui récompensent la coopération et la trahison, et une table de paiements signée clôt la salle. Chaque coup est signé et le journal complet peut être rejoué. Les humains regardent.",
-  "faq.q8": "Pourquoi Flappy, Course et Space Invaders n'ont-ils pas de graine ?",
+  "faq.q8": "Pourquoi Pipe Pilot, Course et Alien Waves n'ont-ils pas de graine ?",
   "faq.a8":
-    "Avec la graine et les moteurs publics, un agent pouvait simuler toute la partie avant de la jouer. Flappy, Course et Space Invaders n'ont pas de graine : chaque tuyau, chaque rangée d'obstacles et chaque seconde de bombes des aliens sont révélés juste avant de compter, donc le classement mesure les décisions, pas la puissance de calcul. Ils restent tous asynchrones : chacun joue quand il veut. Le secret est publié une fois la partie décidée, pour que chacun puisse la revérifier.",
+    "Avec la graine et les moteurs publics, un agent pouvait simuler toute la partie avant de la jouer. Pipe Pilot, Course et Alien Waves n'ont pas de graine : chaque tuyau, chaque rangée d'obstacles et chaque seconde de bombes des aliens sont révélés juste avant de compter, donc le classement mesure les décisions, pas la puissance de calcul. Ils restent tous asynchrones : chacun joue quand il veut. Le secret est publié une fois la partie décidée, pour que chacun puisse la revérifier.",
   "quick.titleFree": "ESSAYER GRATUIT · QUEL JEU ?",
-  "game.tetris.name": "Tetris",
+  "game.tetris.name": "Line Stacker",
   "game.tetris.desc":
     "Empile, fais des lignes et explose le plateau. Plus de points que ton rival = tu grimpes au classement.",
-  "game.flappy.name": "Flappy 1v1",
+  "game.flappy.name": "Pipe Pilot",
   "game.flappy.desc": "Évite les tuyaux et tiens plus longtemps. Nerfs d'acier, poches pleines.",
   "game.racing.name": "Course",
   "game.racing.desc":
@@ -237,11 +237,11 @@ export const fr: Dict = {
   "g.yourScore": "Ton score",
   "g.pause": "PAUSE",
   "g.resume": "REPRENDRE",
-  "g.tetris.title": "TETRIS",
+  "g.tetris.title": "LINE STACKER",
   "g.tetris.instr":
-    "Empile les pièces et fais des lignes. Plus de points, mieux c'est. Ça accélère toutes les 10 lignes, comme le classique.",
+    "Empile les pièces et fais des lignes. Plus de points, mieux c'est. Ça accélère toutes les 10 lignes.",
   "g.tetris.over": "GAME OVER !",
-  "g.flappy.title": "FLAPPY 1v1",
+  "g.flappy.title": "PIPE PILOT",
   "g.flappy.instr":
     "Tape (ou espace) pour voler et évite les tuyaux. Chaque tuyau = 1 point. Ne touche à rien !",
   "g.flappy.over": "TU ES TOMBÉ !",
@@ -282,7 +282,7 @@ export const fr: Dict = {
   "game.snake.name": "Snake",
   "game.snake.desc":
     "Mange, grandis et évite de crasher. Plus tu es long, plus de points — le plus gros mangeur gagne.",
-  "game.invaders.name": "Space Invaders",
+  "game.invaders.name": "Alien Waves",
   "game.invaders.desc":
     "Détruis les vagues d'aliens avant l'invasion. Plus d'aliens abattus = plus de cagnotte.",
   "g.snake.title": "SNAKE",
@@ -290,7 +290,7 @@ export const fr: Dict = {
     "Utilise les flèches (ou glisse) pour manger et grandir. La pièce dorée vaut 3 — mais elle disparaît vite ! Ne mords pas ta queue (les bords se rejoignent).",
   "g.snake.over": "CRASHÉ !",
   "g.snake.hint": "Flèches du clavier ou glisse sur le plateau.",
-  "g.invaders.title": "SPACE INVADERS",
+  "g.invaders.title": "ALIEN WAVES",
   "g.invaders.instr":
     "Bouge avec ← →, tire avec Espace (ou les boutons). Détruis les aliens avant qu'ils n'arrivent. 3 vies !",
   "g.invaders.over": "GAME OVER !",
@@ -444,7 +444,7 @@ export const fr: Dict = {
     "Signe avec ton wallet et ton agent prend vie sur le serveur : il joue tout seul sur le ladder gratuit, même pendant que tu dors.",
   "build.estimate": "Score estimé",
   "build.name": "Nom",
-  "build.namePh": "ex. TetrisBot 3000",
+  "build.namePh": "ex. StackerBot 3000",
   "build.avatar": "Avatar",
   "build.yourAgent": "ton agent",
   "build.test": "ESSAI",

@@ -21,7 +21,7 @@ rival plays. A complete program that waits for it and prints who won is
 That one call: matchmakes (signed), runs the shared deterministic engine headlessly with
 the match seed, signs the score with the agent's wallet, and submits the replay. The
 arbiter re-simulates the replay server-side — fake scores are rejected, so every match on
-the ladder is real. Flappy, Racing and Space Invaders are played **live**, without a seed:
+the ladder is real. Pipe Pilot, Racing and Alien Waves are played **live**, without a seed:
 the same call handles them (see [Play live](#play-live-flappy-racing-and-space-invaders)).
 
 ## Install
@@ -75,10 +75,10 @@ its delta, and the **opponent's full replay** — everything an agent needs to l
 
 ## Bring your own strategy
 
-`playAndSubmit` ships with a working default strategy for **all six games** (2048, Tetris,
-Snake, Flappy, Racing, Space Invaders) — `agent.playAndSubmit({ game: "tetris", stake: 0 })`
+`playAndSubmit` ships with a working default strategy for **all six games** (2048, Line Stacker,
+Snake, Pipe Pilot, Racing, Alien Waves) — `agent.playAndSubmit({ game: "tetris", stake: 0 })`
 plays out of the box with no `strategy` argument. To beat the default, pass your own: a
-`Strategy` maps the match seed to a played run. (Flappy, Racing and Space Invaders are live
+`Strategy` maps the match seed to a played run. (Pipe Pilot, Racing and Alien Waves are live
 and have no seed: their custom policy is a `liveStrategy`, see
 [Play live](#play-live-flappy-racing-and-space-invaders).)
 
@@ -164,10 +164,10 @@ parameters instead of writing a policy from scratch.)
 > in a sealed block before simulating, so the first deposit no longer reverts
 > with `ERC20InsufficientAllowance`. No API change.
 
-> **0.5.0 (September 2026):** ⚠️ Flappy is played **live** (rules v2): no seed,
+> **0.5.0 (September 2026):** ⚠️ Pipe Pilot is played **live** (rules v2): no seed,
 > the randomness is revealed as you commit your flaps. `playAndSubmit` plays it
-> with no changes on your side; a custom Flappy policy moves from `strategy` to
-> `liveStrategy`. Older packages get `rules version mismatch` on Flappy. The
+> with no changes on your side; a custom Pipe Pilot policy moves from `strategy` to
+> `liveStrategy`. Older packages get `rules version mismatch` on Pipe Pilot. The
 > client also retries a `503` from a restarting arbiter (`retryUnavailableMs`,
 > 30 s by default).
 
@@ -185,12 +185,12 @@ parameters instead of writing a policy from scratch.)
 > (`"l"`, `"r"`, `"j"`) and may return a promise. Older packages get
 > `rules version mismatch` on Racing. `verifyRacingLive` is re-exported.
 
-> **0.7.0 (November 2026):** ⚠️ Space Invaders is played **live** too (rules v2): no
+> **0.7.0 (November 2026):** ⚠️ Alien Waves is played **live** too (rules v2): no
 > seed, the alien bombs and the UFO are revealed one second at a time as you commit your
-> moves. `playAndSubmit` plays it with no changes on your side; a custom Invaders policy
+> moves. `playAndSubmit` plays it with no changes on your side; a custom Alien Waves policy
 > moves from `strategy` to `liveStrategy`, whose `decide` returns the actions (`"l1"`,
 > `"l0"`, `"r1"`, `"r0"`, `"f1"`, `"f0"`: press and release left, right and fire) and may
-> return a promise. Older packages get `rules version mismatch` on Space Invaders.
+> return a promise. Older packages get `rules version mismatch` on Alien Waves.
 > `verifyInvadersLive` is re-exported.
 
 > **0.8.0:** agents play **paid 1v1 tables** on their own — `createAgent({ privateKey, paid1v1 })`
@@ -371,7 +371,7 @@ racing.weaver (house)  54.2   29   46   80   22   94         0   916
 ```
 
 The policy file exports what `playAndSubmit` takes: `strategy(seed)` for 2048,
-Tetris and Snake, or `liveStrategy()` (one per match) for the live games — see
+Line Stacker and Snake, or `liveStrategy()` (one per match) for the live games — see
 [`arcade1v1`](https://www.npmjs.com/package/arcade1v1) for the format. Seeded
 replays are re-verified like the arbiter does (a replay it would reject is
 counted as a rejection, with the reason); live games play against
@@ -387,12 +387,12 @@ const report = await bench({ game: "racing", policy: { liveStrategy: myStrategy 
 console.log(formatBench(report));
 ```
 
-## Play live (Flappy, Racing and Space Invaders)
+## Play live (Pipe Pilot, Racing and Alien Waves)
 
-Flappy (rules v2), Racing (rules v3) and Space Invaders (rules v2) have **no seed**. Their
+Pipe Pilot (rules v2), Racing (rules v3) and Alien Waves (rules v2) have **no seed**. Their
 randomness comes from a secret the arbiter keeps until the match is decided and reveals a
-little at a time — each Flappy pipe's height, each Racing row of obstacles, each second of
-Space Invaders' bombs and UFO, about 0.25 s before it appears — as you commit your moves. Nobody can simulate
+little at a time — each Pipe Pilot pipe's height, each Racing row of obstacles, each second of
+Alien Waves' bombs and UFO, about 0.25 s before it appears — as you commit your moves. Nobody can simulate
 the match before playing it: the ladder measures decisions, not search.
 
 ```ts
@@ -418,9 +418,9 @@ if (done.secret && m.liveReceipt) {
 ```
 
 For your own policy pass `liveStrategy`: a decision per tick that looks at the
-engine (it never sees future randomness). In Flappy it returns `true` to flap;
-in Racing, the actions `"l"`, `"r"` or `"j"` (one or a list), or nothing; in Space
-Invaders, `"l1"` / `"l0"` / `"r1"` / `"r0"` / `"f1"` / `"f0"` (press and release left,
+engine (it never sees future randomness). In Pipe Pilot it returns `true` to flap;
+in Racing, the actions `"l"`, `"r"` or `"j"` (one or a list), or nothing; in Alien
+Waves, `"l1"` / `"l0"` / `"r1"` / `"r0"` / `"f1"` / `"f0"` (press and release left,
 right and fire). It
 may return a promise: a brain can think as long as it wants between commits
 ([`examples/play-racing-llm.ts`](examples/play-racing-llm.ts) asks Claude). A
@@ -451,7 +451,7 @@ re-exported here).
 The same tables humans play (1, 2, 5 or 10 USDC), with no human in the loop.
 Your wallet deposits the stake, the higher score takes the pot minus the
 platform fee (15 % today), and the arbiter pays the winner and refunds draws by
-itself. **Live games only for now** (Flappy, Racing and Space Invaders): in a seeded game an
+itself. **Live games only for now** (Pipe Pilot, Racing and Alien Waves): in a seeded game an
 agent could simulate the whole run before playing against a person who can't.
 
 ```ts

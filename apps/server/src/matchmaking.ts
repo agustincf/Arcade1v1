@@ -78,7 +78,7 @@ export const MAX_REPLAY_EVENTS = 200_000;
  *  los dos topes. Sin gravedad no hay dificultad, así que era una partida entera
  *  jugada con tiempo infinito por pieza.
  *
- *  El tope sale de medir, no de suponer: la estrategia oficial de Tetris —el
+ *  El tope sale de medir, no de suponer: la estrategia oficial de Line Stacker —el
  *  juego más denso en acciones— llega a 4,65 acciones por tick en el peor de 540
  *  casos (60 semillas × 9 combinaciones de parámetros). 8 deja 1,7× de aire.
  *  Los otros juegos no pasan de 0,04.
@@ -150,7 +150,7 @@ export interface LiveAttempt {
   startedAt: number;
   /** Ticks comprometidos: el motor del árbitro va por acá. */
   tick: number;
-  /** Las jugadas comprometidas, en el formato de su juego: Flappy guarda los
+  /** Las jugadas comprometidas, en el formato de su juego: Pipe Pilot guarda los
    *  ticks de sus aleteos (`flaps`); los demás, `{ t, a }` (`inputs`). Ver
    *  `attemptInputs`. */
   flaps?: number[];
@@ -349,11 +349,11 @@ export function paidMaxAtStake(env: NodeJS.ProcessEnv = process.env): number {
 }
 
 // MESAS DE PLATA SOLO EN LOS JUEGOS EN VIVO (C13 de docs/MAINNET.md). En 2048,
-// Tetris y Snake el árbitro entrega la semilla al emparejar, y con ella un
+// Line Stacker y Snake el árbitro entrega la semilla al emparejar, y con ella un
 // programa simula la partida entera antes de jugarla, prueba miles de variantes
 // y presenta la mejor: el replay verifica igual que cualquier otro. Contra una
 // persona y con plata, es una ventaja imposible de igualar y de detectar. En
-// vivo (Flappy, Carrera, Invaders) el azar llega de a poco y no hay nada que
+// vivo (Pipe Pilot, Carrera, Alien Waves) el azar llega de a poco y no hay nada que
 // simular. Cuando un juego pasa a jugarse en vivo (sus reglas), su mesa de plata
 // abre sola; la ladder gratis sigue con los seis.
 //
@@ -1466,7 +1466,7 @@ export async function submitScore(
   // (live.ts), nunca un replay armado afuera: con la semilla oculta no hay
   // replay honesto que mandar. Solo queda la RENDICIÓN (puntaje 0, sin jugadas y
   // sin semilla), que ya usan la web y el runner, y cierra el intento con 0.
-  // Las jugadas vacías van en el formato del juego: `flaps` en Flappy, `inputs`
+  // Las jugadas vacías van en el formato del juego: `flaps` en Pipe Pilot, `inputs`
   // en Carrera.
   if (isLiveMatch(m.game, m.rulesV)) {
     const currentV = RULES_V[m.game] ?? 1;

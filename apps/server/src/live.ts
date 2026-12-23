@@ -1,9 +1,9 @@
-// PARTIDAS EN VIVO del 1v1 (Flappy y Carrera). El jugador abre un intento con su
+// PARTIDAS EN VIVO del 1v1 (Pipe Pilot y Carrera). El jugador abre un intento con su
 // firma, compromete sus jugadas por tramos y recibe el azar que el juego va a
 // consumir en los próximos LIVE_LEAD_TICKS. El azar sale del secreto de la
 // partida (SecretSource), que no sale de acá hasta que la partida se decide.
 // Cada juego en vivo se describe con un `LiveGame` (@arcade1v1/game-sdk): su
-// motor, cuánto azar consume y cómo viajan sus jugadas (`flaps` en Flappy,
+// motor, cuánto azar consume y cómo viajan sus jugadas (`flaps` en Pipe Pilot,
 // `inputs` en los demás).
 // Diseño: docs/superpowers/specs/2026-09-16-benchmark-en-vivo-design.md y
 // docs/superpowers/specs/2026-10-10-carrera-en-vivo-design.md
@@ -79,7 +79,7 @@ export type LiveCommitView =
   | { conflict: true; tick: number; reveal: number[]; revealed: number };
 
 /** Un compromiso. Las jugadas van en el formato del juego: `flaps` (los ticks
- *  de los aleteos de Flappy) o `inputs` (`{ t, a }`, los demás). */
+ *  de los aleteos de Pipe Pilot) o `inputs` (`{ t, a }`, los demás). */
 export interface LiveCommitBody {
   token: string;
   from: number;
@@ -157,7 +157,7 @@ function assertOpen(m: Match): void {
 /** El replay de un intento cerrado, tal como lo guarda la partida. */
 const replayOf = (m: Match, a: LiveAttempt) => liveReplayOf(m.game, a, RULES_V[m.game] ?? 1);
 
-/** Las jugadas del tramo `[from, to)`, validadas. Flappy: ticks enteros,
+/** Las jugadas del tramo `[from, to)`, validadas. Pipe Pilot: ticks enteros,
  *  estrictamente crecientes. Los demás: `{ t, a }` en orden, con acciones del
  *  juego y a lo sumo `maxActionsPerTick` por tick. */
 function trancheOf(game: LiveGame<unknown>, body: LiveCommitBody, from: number, to: number) {

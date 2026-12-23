@@ -182,7 +182,7 @@ export type LiveStartView =
       over: false;
       token: string;
       tick: number;
-      /** Lo ya comprometido, en el formato del juego: `flaps` (Flappy) o
+      /** Lo ya comprometido, en el formato del juego: `flaps` (Pipe Pilot) o
        *  `inputs` (Carrera). */
       flaps?: number[];
       inputs?: LiveInput[];

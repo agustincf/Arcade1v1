@@ -217,7 +217,7 @@ test("revisión previa: /health con la misma red y el mismo escrow (otra capital
   assert.equal(pre.units, UNITS);
 });
 
-test("revisión previa: Space Invaders en vivo también entra", async () => {
+test("revisión previa: Alien Waves en vivo también entra", async () => {
   const { paid } = await setup();
   const pre = await paid.preflight("invaders", 1);
   assert.equal(pre.units, UNITS);

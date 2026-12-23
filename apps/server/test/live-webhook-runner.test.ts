@@ -43,7 +43,7 @@ const devServer = dev.listen(0);
 after(() => devServer.close());
 const HOOK = `http://127.0.0.1:${(devServer.address() as AddressInfo).port}/hook`;
 
-/** Un BYO de Flappy y un rival de la casa, emparejados; devuelve la notificación. */
+/** Un BYO de Pipe Pilot y un rival de la casa, emparejados; devuelve la notificación. */
 async function byoInLiveMatch(name: string) {
   for (const a of listAgents()) if (a.active) setAgentActive(a.id, false);
   const byo = createHostedAgent({

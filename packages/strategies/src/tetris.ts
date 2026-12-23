@@ -1,4 +1,4 @@
-// Estrategia de Tetris: para cada pieza enumera (rotación, columna), simula la
+// Estrategia de Line Stacker: para cada pieza enumera (rotación, columna), simula la
 // caída sobre una copia del tablero y elige con una heurística clásica de 4
 // pesos (huecos, altura, rugosidad, líneas). Aplica TODA la secuencia de la
 // pieza (rotar, mover, hard drop) en un mismo tick sobre el motor real: el

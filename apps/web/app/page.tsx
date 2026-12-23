@@ -8,6 +8,7 @@ import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon, type PixelIconName } from "@/app/components/PixelIcon";
 import { useT } from "@/app/lib/i18n";
 import { BET_AMOUNTS, netKey } from "@/app/lib/config";
+import { gamePath } from "@/app/lib/gamePath";
 
 /** Preguntas del FAQ (claves faq.q1..faq.a8 en los tres diccionarios). */
 const FAQ_N = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -53,7 +54,7 @@ export default function HomePage() {
         {HOME_GAMES.map((game) => (
           <Link
             key={game.id}
-            href={`/game/${game.id}`}
+            href={gamePath(game.id)}
             className="flex overflow-hidden rounded-md border border-(--color-border) bg-(--color-surface) transition hover:-translate-y-0.5 hover:border-(--color-accent) sm:flex-col"
           >
             <div className="pantalla w-24 shrink-0 border-r border-(--color-border) sm:h-32 sm:w-auto sm:border-r-0 sm:border-b">

@@ -1,4 +1,4 @@
-// La estrategia de Flappy decide igual jugando con la semilla (`play`, las
+// La estrategia de Pipe Pilot decide igual jugando con la semilla (`play`, las
 // vistas previas del builder) que tick a tick EN VIVO (`step`, sin azar futuro).
 // La caracterización fija que el refactor no cambió ni una partida.
 //

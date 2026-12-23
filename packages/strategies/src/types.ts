@@ -33,7 +33,7 @@ export interface PlayResult {
  *  `@arcade1v1/game-sdk/live`). El motor va sin tipar acá para no atar el
  *  contrato a un juego: cada estrategia sabe cuál es el suyo. */
 export interface LiveStep {
-  /** Qué jugar en este tick (Flappy: aletear o no; Carrera e Invaders: las
+  /** Qué jugar en este tick (Pipe Pilot: aletear o no; Carrera y Alien Waves: las
    *  acciones). Recibe el motor ANTES de aplicar el tick. */
   decide: (engine: unknown, tick: number) => LiveDecision;
   /** Si el jugador llega vivo a este tick, el intento se cierra (el mismo tope
@@ -52,7 +52,7 @@ export interface StrategyDef {
   params: ParamSpec[];
   /** Juega una partida completa headless con el motor real y devuelve el replay. */
   play(seed: number, params: Record<string, unknown>): PlayResult;
-  /** Solo juegos EN VIVO (Flappy, Carrera e Invaders): la decisión tick a tick. `play`
+  /** Solo juegos EN VIVO (Pipe Pilot, Carrera y Alien Waves): la decisión tick a tick. `play`
    *  se queda para las vistas previas locales con semillas al azar, que no
    *  rankean (y para jugar con semilla mientras un juego no esté en vivo). */
   step?(params: Record<string, unknown>): LiveStep;

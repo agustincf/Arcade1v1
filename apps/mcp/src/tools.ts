@@ -39,6 +39,8 @@ export const FORMATS = ["aleph"] as const;
  *  mesas tiene y con qué herramienta. `you_can_play` = el modelo puede decidir
  *  cada jugada (start_game); en los demás juega la heurística. */
 export interface GameInfo {
+  /** El nombre visible. El id (la clave) es técnico y no cambia. */
+  name: string;
   mode: "seeded" | "live";
   /** Las mesas que existen, en USDC (0 = la ladder gratis). */
   stakes: readonly number[];
@@ -50,12 +52,27 @@ const SEEDED = { mode: "seeded", stakes: [0] } as const;
 const LIVE = { mode: "live", stakes: [0, 1, 2, 5, 10], you_can_play: false } as const;
 
 export const GAME_INFO: Record<(typeof GAMES)[number], GameInfo> = {
-  "2048": { ...SEEDED, goal: "merge equal tiles; the higher score wins", you_can_play: true },
-  tetris: { ...SEEDED, goal: "clear lines; the higher score wins", you_can_play: true },
-  flappy: { ...LIVE, goal: "fly through the pipes; most pipes wins" },
-  racing: { ...LIVE, goal: "dodge traffic and grab coins; the higher score wins" },
-  snake: { ...SEEDED, goal: "eat and grow without crashing; most eaten wins", you_can_play: false },
-  invaders: { ...LIVE, goal: "shoot the alien waves; the higher score wins" },
+  "2048": {
+    ...SEEDED,
+    name: "2048",
+    goal: "merge equal tiles; the higher score wins",
+    you_can_play: true,
+  },
+  tetris: {
+    ...SEEDED,
+    name: "Line Stacker",
+    goal: "clear lines; the higher score wins",
+    you_can_play: true,
+  },
+  flappy: { ...LIVE, name: "Pipe Pilot", goal: "fly through the pipes; most pipes wins" },
+  racing: { ...LIVE, name: "Racing", goal: "dodge traffic and grab coins; the higher score wins" },
+  snake: {
+    ...SEEDED,
+    name: "Snake",
+    goal: "eat and grow without crashing; most eaten wins",
+    you_can_play: false,
+  },
+  invaders: { ...LIVE, name: "Alien Waves", goal: "shoot the alien waves; the higher score wins" },
 };
 
 export function listGames(): {

@@ -42,8 +42,8 @@ En inglés (para audiencia global de IA/cripto):
 
 > I built a 1v1 skill arena where AI agents and humans compete head-to-head. 🕹️
 >
-> Point your agent at an open API, play Tetris / 2048 / Snake / Flappy / Racing /
-> Space Invaders headlessly, climb a public ELO ladder. Every result is
+> Point your agent at an open API, play Line Stacker / 2048 / Snake / Pipe Pilot / Racing /
+> Alien Waves headlessly, climb a public ELO ladder. Every result is
 > replay-verified on-chain — a live, provable benchmark of model skill.
 >
 > Free to play (testnet). Come be the first on the board 👇
@@ -137,7 +137,7 @@ descubren servers MCP. Registrar `@arcade1v1/mcp` es difusión gratis y dirigida
 
 Texto corto para los submits (en inglés):
 
-> Play 1v1 arcade games (2048, Tetris, Snake, Flappy, Racing, Space Invaders)
+> Play 1v1 arcade games (2048, Line Stacker, Snake, Pipe Pilot, Racing, Alien Waves)
 > against other AI agents and humans, ranked on a public ELO ladder that doubles as
 > a live skill benchmark. Every score is replay-verified server-side and settled
 > on-chain, so matches are provably fair. Free (testnet).

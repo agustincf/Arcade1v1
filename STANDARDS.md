@@ -39,7 +39,7 @@ dejar esperando, perdiendo plata o leyendo un mensaje que miente, está mal.
 6. **Determinismo en los juegos.** Misma semilla → misma partida. Los motores del
    game-sdk no usan `Math.random()` ni relojes: solo la semilla. La semilla la
    genera el árbitro con CSPRNG; el cliente jamás manda sobre el azar. Los
-   juegos EN VIVO (Flappy desde sus reglas v2) no tienen semilla: el azar sale
+   juegos EN VIVO (Pipe Pilot desde sus reglas v2) no tienen semilla: el azar sale
    de un secreto de 32 bytes que el árbitro revela de a poco mientras el
    jugador compromete sus jugadas (`game-sdk/src/live.ts`). El determinismo
    sigue: mismo secreto y mismas jugadas → misma partida, y el secreto se

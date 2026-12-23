@@ -1,7 +1,7 @@
-// Flappy EN VIVO: su definición para el modo en vivo genérico (live-play.ts) y
-// las piezas con nombre de Flappy que ya usaban el SDK, la web y los agentes de
+// Pipe Pilot EN VIVO: su definición para el modo en vivo genérico (live-play.ts) y
+// las piezas con nombre de Pipe Pilot que ya usaban el SDK, la web y los agentes de
 // la casa (`playFlappyLive`, `FlappyLiveSession`, `verifyFlappyLive`), con las
-// mismas firmas de siempre. En el cable, Flappy manda sus aleteos (`flaps`).
+// mismas firmas de siempre. En el cable, Pipe Pilot manda sus aleteos (`flaps`).
 // Protocolo: docs/superpowers/specs/2026-09-16-benchmark-en-vivo-design.md
 
 import { FlappyEngine, FLAPPY_DT } from "./flappy";
@@ -10,7 +10,7 @@ import { LiveSession, playLive, verifyLive, type LiveCommit, type LiveReply } fr
 
 export { isRetriableLiveError } from "./live-play";
 
-/** Flappy para el modo en vivo: una sola acción (aletear, "f"), a lo sumo una
+/** Pipe Pilot para el modo en vivo: una sola acción (aletear, "f"), a lo sumo una
  *  por tick, y antes del primer aleteo el motor no corre. */
 export const flappyLive: LiveGame<FlappyEngine> = {
   id: "flappy",
@@ -30,7 +30,7 @@ export const flappyLive: LiveGame<FlappyEngine> = {
 };
 
 /** Lo que devolvió abrir el intento (sin el token, que es del transporte). El
- *  árbitro de Flappy siempre manda `flaps`; sin ellos, se toma que no hay. */
+ *  árbitro de Pipe Pilot siempre manda `flaps`; sin ellos, se toma que no hay. */
 export interface FlappyLiveStart {
   tick: number;
   flaps?: number[];
@@ -49,7 +49,7 @@ export interface FlappyLiveCommit {
 /** Respuesta a un compromiso (ver `LiveReply`). */
 export type FlappyLiveReply = LiveReply;
 
-/** Cómo se compromete un intento de Flappy. */
+/** Cómo se compromete un intento de Pipe Pilot. */
 export type FlappyLiveCommitFn = (c: FlappyLiveCommit) => Promise<FlappyLiveReply>;
 
 export interface PlayFlappyLiveOptions {
@@ -63,7 +63,7 @@ export interface PlayFlappyLiveOptions {
   retryDelaysMs?: number[];
 }
 
-/** Un compromiso genérico de Flappy, con sus aleteos siempre presentes. */
+/** Un compromiso genérico de Pipe Pilot, con sus aleteos siempre presentes. */
 const asFlappyCommit = (c: LiveCommit): FlappyLiveCommit => ({
   from: c.from,
   to: c.to,
@@ -72,7 +72,7 @@ const asFlappyCommit = (c: LiveCommit): FlappyLiveCommit => ({
   ...(c.final ? { final: true } : {}),
 });
 
-/** Juega una partida de Flappy en vivo de punta a punta (ver `playLive`). */
+/** Juega una partida de Pipe Pilot en vivo de punta a punta (ver `playLive`). */
 export function playFlappyLive(
   opts: PlayFlappyLiveOptions,
 ): Promise<{ score: number; ticks: number }> {
@@ -85,8 +85,8 @@ export function playFlappyLive(
   });
 }
 
-/** Flappy en vivo dentro de un bucle de tiempo real (la web): una
- *  `LiveSession` de Flappy, que avanza con `step(flap)`. */
+/** Pipe Pilot en vivo dentro de un bucle de tiempo real (la web): una
+ *  `LiveSession` de Pipe Pilot, que avanza con `step(flap)`. */
 export class FlappyLiveSession {
   private readonly session: LiveSession<FlappyEngine>;
 
@@ -144,7 +144,7 @@ export class FlappyLiveSession {
   }
 }
 
-/** Re-verifica un intento de Flappy en vivo con el secreto que el árbitro
+/** Re-verifica un intento de Pipe Pilot en vivo con el secreto que el árbitro
  *  publica al decidirse la partida. Misma semántica que `verifyFlappy` (en cada
  *  tick, si está en `flaps` aletea, después `update`; al morir se corta).
  *  Devuelve el puntaje. */

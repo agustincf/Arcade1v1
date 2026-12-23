@@ -1,7 +1,7 @@
 // Carrera EN VIVO (reglas v3): su definición para el modo en vivo genérico
 // (live-play.ts). Cada fila de obstáculos sale de UN valor al azar (ver el
 // constructor de RacingEngine), así que el árbitro revela cada fila
-// LIVE_LEAD_TICKS antes de que nazca, igual que los tubos de Flappy.
+// LIVE_LEAD_TICKS antes de que nazca, igual que los tubos de Pipe Pilot.
 // Diseño: docs/superpowers/specs/2026-10-10-carrera-en-vivo-design.md
 
 import { RacingEngine, RACING_DT } from "./racing";

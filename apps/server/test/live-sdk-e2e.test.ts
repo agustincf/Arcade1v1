@@ -1,4 +1,4 @@
-// El SDK REAL contra las rutas REALES: dos agentes juegan Flappy en vivo con
+// El SDK REAL contra las rutas REALES: dos agentes juegan Pipe Pilot en vivo con
 // playAndSubmit y cada uno llega al MISMO puntaje que la estrategia jugada de un
 // tirón con el secreto que se publica al decidir. Es la prueba de que la
 // estrategia no usaba información del futuro. Además, el SDK comprueba el
@@ -30,7 +30,7 @@ import { getStrategy, defaultParams, strategiesFor } from "@arcade1v1/strategies
 process.env.REQUIRE_AUTH = "true"; // como en producción
 RULES_V.flappy = 2;
 RULES_V.racing = 3; // Carrera en vivo (en producción, recién con el PR 2)
-assert.equal(RULES_V.invaders, 2); // Invaders ya se juega en vivo (reglas v2 vigentes)
+assert.equal(RULES_V.invaders, 2); // Alien Waves ya se juega en vivo (reglas v2 vigentes)
 const { matchmake, getMatch } = await import("../src/matchmaking.js");
 const { liveRouter } = await import("../src/live-routes.js");
 
@@ -68,7 +68,7 @@ function batchWithSecret(secret: string): number {
   return g.score;
 }
 
-test("dos agentes del SDK juegan Flappy en vivo; cada puntaje es el de la estrategia de un tirón", async () => {
+test("dos agentes del SDK juegan Pipe Pilot en vivo; cada puntaje es el de la estrategia de un tirón", async () => {
   const a = createAgent({ arbiterUrl: BASE });
   const b = createAgent({ arbiterUrl: BASE });
 
@@ -222,7 +222,7 @@ test("dos agentes del SDK juegan Carrera en vivo; cada puntaje es el de la estra
   assert.equal(vb.scores[b.address.toLowerCase()], expected);
 });
 
-/** Invaders: la estrategia en vivo por defecto jugada de un tirón con el
+/** Alien Waves: la estrategia en vivo por defecto jugada de un tirón con el
  *  secreto, con los mismos topes de jugadas que aplica quien juega en vivo. */
 function invadersBatchWithSecret(secret: string): number {
   const def = strategiesFor("invaders").find((d) => d.step)!;
@@ -242,12 +242,12 @@ function invadersBatchWithSecret(secret: string): number {
   return g.score;
 }
 
-test("dos agentes del SDK juegan Invaders en vivo; cada puntaje es el de la estrategia de un tirón", async () => {
+test("dos agentes del SDK juegan Alien Waves en vivo; cada puntaje es el de la estrategia de un tirón", async () => {
   const a = createAgent({ arbiterUrl: BASE });
   const b = createAgent({ arbiterUrl: BASE });
   const va = await a.playAndSubmit({ game: "invaders", stake: 0 });
   assert.equal(va.live, true);
-  assert.equal(va.seed, undefined, "Invaders en vivo no trae semilla");
+  assert.equal(va.seed, undefined, "Alien Waves en vivo no trae semilla");
   assert.ok(va.liveReceipt!.reveals.length > 0);
   const vb = await b.playAndSubmit({ game: "invaders", stake: 0 });
   assert.ok(vb.status === "settled" || vb.status === "draw", `estado: ${vb.status}`);

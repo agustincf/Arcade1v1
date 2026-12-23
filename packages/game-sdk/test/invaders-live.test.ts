@@ -1,4 +1,4 @@
-// Space Invaders EN VIVO (reglas v2): con una fuente de azar, cada bloque de
+// Alien Waves EN VIVO (reglas v2): con una fuente de azar, cada bloque de
 // INVADERS_LIVE_BLOCK ticks sale de UN valor, y cada tick saca del bloque
 // siempre 4 sub-valores (bomba, columna, OVNI, sentido), se usen o no. Así
 // cuánto azar consume el juego en los próximos ticks se sabe sin conocerlo

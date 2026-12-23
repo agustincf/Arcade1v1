@@ -11,16 +11,16 @@ export interface GameInfo {
   status: "live" | "soon";
 }
 
-// Orden de exhibicion: Space Invaders (la perla) primero.
+// Orden de exhibicion: Alien Waves (la perla) primero.
 export const GAMES: GameInfo[] = [
   {
     id: "invaders",
-    name: "Space Invaders",
+    name: "Alien Waves",
     status: "live",
   },
   {
     id: "flappy",
-    name: "Flappy 1v1",
+    name: "Pipe Pilot",
     status: "live",
   },
   {
@@ -35,7 +35,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: "tetris",
-    name: "Tetris",
+    name: "Line Stacker",
     status: "live",
   },
   {
@@ -52,8 +52,8 @@ export function getGame(id: string): GameInfo | undefined {
   return GAMES.find((g) => g.id === id);
 }
 
-/** ¿El juego tiene mesas de plata? Solo los que se juegan en vivo (hoy Flappy,
- *  Carrera e Invaders): en 2048, Tetris y Snake la partida sale de una semilla
+/** ¿El juego tiene mesas de plata? Solo los que se juegan en vivo (hoy Pipe Pilot,
+ *  Carrera y Alien Waves): en 2048, Line Stacker y Snake la partida sale de una semilla
  *  conocida desde el inicio y un programa podría simularla antes de jugarla.
  *  Esos se juegan en la ladder gratis. El árbitro aplica la misma regla
  *  (matchmaking.ts, `paidTablesFor`); cuando un juego pase a vivo, abre solo. */

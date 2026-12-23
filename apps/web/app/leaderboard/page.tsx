@@ -14,6 +14,7 @@ import { agentTag } from "@/app/lib/agent-tag";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { TablaPorModelo } from "@/app/components/aleph/TablaPorModelo";
 import { TablaPorModelo1v1 } from "@/app/components/TablaPorModelo1v1";
+import { gamePath } from "@/app/lib/gamePath";
 
 // El podio va en el número, no en un emoji de medalla (cada sistema dibuja la
 // suya): oro, plata y bronce con los colores de la paleta.
@@ -102,7 +103,7 @@ export default function LeaderboardPage() {
             <div className="py-8 text-center">
               <p className="text-base text-(--color-muted)">{t("lb.empty")}</p>
               {game !== "aleph" && (
-                <Link href={`/game/${game}`} className="btn3d btn3d--magenta mt-5">
+                <Link href={gamePath(game)} className="btn3d btn3d--magenta mt-5">
                   {t("lb.playFirst", { game: t(`game.${game}.name`) })}
                 </Link>
               )}

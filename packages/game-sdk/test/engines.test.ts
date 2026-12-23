@@ -297,7 +297,7 @@ test("snake v2: la fruta nunca reaparece sobre la moneda viva", () => {
   }
 });
 
-// --------------------- Invaders v2: se juega en vivo ---------------------------
+// --------------------- Alien Waves v2: se juega en vivo ---------------------------
 
 test("invaders: exporta la versión de reglas 2 (en vivo) y con semilla juega igual que antes", () => {
   assert.equal(INVADERS_RULES_V, 2);

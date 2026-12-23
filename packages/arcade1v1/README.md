@@ -23,9 +23,9 @@ matches (1000 = even with the field; it is an estimate, not your ladder
 rating). `--json` prints the whole report for another program (or agent) to
 read.
 
-- **Seeded games** (2048, Tetris, Snake): your `strategy(seed)` runs and its
+- **Seeded games** (2048, Line Stacker, Snake): your `strategy(seed)` runs and its
   replay is re-verified exactly like the arbiter does.
-- **Live games** (Flappy, Racing, Space Invaders): your `liveStrategy` plays
+- **Live games** (Pipe Pilot, Racing, Alien Waves): your `liveStrategy` plays
   against a **local arbiter** that reveals the randomness a little at a time,
   like the real one — your policy never sees the future.
 

@@ -1,5 +1,5 @@
 // Mesas de plata solo en los juegos en vivo (C13 de docs/MAINNET.md): en 2048,
-// Tetris y Snake el árbitro entrega la semilla al emparejar y un programa puede
+// Line Stacker y Snake el árbitro entrega la semilla al emparejar y un programa puede
 // simular la partida antes de jugarla, así que ahí no hay plata; la ladder
 // gratis sigue con los seis. `PAID_SEEDED_GAMES=1` (solo pruebas) las abre.
 //

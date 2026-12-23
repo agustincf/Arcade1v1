@@ -129,7 +129,7 @@ async function playPendingMatch(agent: HostedAgent): Promise<boolean> {
   if (m.status === "ready" && !played) {
     if (m.challengeTarget && !m.rivalSubmitted) return false;
 
-    // PARTIDA EN VIVO (hoy Flappy desde las reglas v2): la vista no trae semilla
+    // PARTIDA EN VIVO (hoy Pipe Pilot desde las reglas v2): la vista no trae semilla
     // y se juega comprometiendo jugadas. Un juego que NO es en vivo sin semilla
     // no existe, pero si pasara no hay nada que jugar.
     const live = m.live === true;

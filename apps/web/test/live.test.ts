@@ -84,7 +84,7 @@ test("lo guardado que no es un intento válido no se usa, y un storage que tira 
   forgetLiveMatch(broken, "flappy", 0, ME);
 });
 
-test("el replay de Flappy se re-juega con el secreto publicado; sin secreto, con su semilla", () => {
+test("el replay de Pipe Pilot se re-juega con el secreto publicado; sin secreto, con su semilla", () => {
   const secret = "7f".repeat(32);
   const liveReplay = { ticks: 10, flaps: [] as number[] };
   const seededReplay = { seed: 42, ticks: 10, flaps: [] as number[] };
@@ -103,7 +103,7 @@ test("el replay de Carrera se re-juega con el secreto publicado; sin secreto, co
   assert.deepEqual(forfeitReplay("racing", null, 3), { ticks: 0, inputs: [], v: 3 });
 });
 
-test("el replay de Invaders se re-juega con el secreto publicado; sin secreto, con su semilla", () => {
+test("el replay de Alien Waves se re-juega con el secreto publicado; sin secreto, con su semilla", () => {
   const secret = "7f".repeat(32);
   const liveReplay = { ticks: 10, inputs: [] as { t: number; a: string }[], v: 2 };
   const seededReplay = { seed: 42, ticks: 10, inputs: [] as { t: number; a: string }[] };
@@ -113,7 +113,7 @@ test("el replay de Invaders se re-juega con el secreto publicado; sin secreto, c
   assert.deepEqual(forfeitReplay("invaders", null, 2), { ticks: 0, inputs: [], v: 2 });
 });
 
-test("Invaders en vivo manda solo las teclas que cambian, y lo recortado vuelve a salir", () => {
+test("Alien Waves en vivo manda solo las teclas que cambian, y lo recortado vuelve a salir", () => {
   const none = { left: false, right: false, fire: false };
   assert.deepEqual(heldDiff(none, none), []);
   assert.deepEqual(heldDiff({ ...none, left: true }, none), ["l1"]);

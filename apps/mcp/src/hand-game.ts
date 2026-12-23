@@ -1,4 +1,4 @@
-// UNA PARTIDA JUGADA A MANO por el modelo, en 2048 o Tetris (la ladder gratis,
+// UNA PARTIDA JUGADA A MANO por el modelo, en 2048 o Line Stacker (la ladder gratis,
 // juegos con semilla). El registro es solo la semilla y las jugadas: el motor
 // se reconstruye desde ahí cada vez (es determinista), así que el registro se
 // guarda en disco tal cual y sobrevive a un reinicio del servidor.
@@ -34,12 +34,12 @@ export interface HandRecord {
   seed: number;
   /** 2048: las direcciones, en orden. */
   moves?: Dir[];
-  /** Tetris: ticks jugados y las teclas de cada tick (una pieza por tick). */
+  /** Line Stacker: ticks jugados y las teclas de cada tick (una pieza por tick). */
   ticks?: number;
   inputs?: { t: number; a: TetrisAction }[];
 }
 
-/** Una jugada del modelo: direcciones en 2048, una pieza en Tetris. */
+/** Una jugada del modelo: direcciones en 2048, una pieza en Line Stacker. */
 export type HandMove = { directions: Dir[] } | { rotation: number; column: number };
 
 export function isHandGame(game: string): game is HandGameId {
@@ -123,7 +123,7 @@ function placePiece(
   return { acts };
 }
 
-/** Tetris: por rotación, las columnas donde la pieza actual puede caer. */
+/** Line Stacker: por rotación, las columnas donde la pieza actual puede caer. */
 export function placementsOf(rec: HandRecord): { rotation: number; columns: number[] }[] {
   if (rec.game !== "tetris") return [];
   const g0 = buildTetris(rec);
@@ -171,7 +171,7 @@ export function applyMove(rec: HandRecord, move: HandMove): { rec: HandRecord; a
     return { rec: { ...rec, moves }, applied };
   }
   if (!("rotation" in move)) {
-    throw new Error("Tetris takes one piece per move: rotation (0–3) and column (0–9)");
+    throw new Error("Line Stacker takes one piece per move: rotation (0–3) and column (0–9)");
   }
   const placed = placePiece(buildTetris(rec), move.rotation, move.column);
   if ("error" in placed) {
@@ -203,7 +203,7 @@ function span(cols: number[]): string {
   return parts.join(", ");
 }
 
-/** El texto de Tetris del game-sdk (`describeState`) explica y lista las
+/** El texto de Line Stacker del game-sdk (`describeState`) explica y lista las
  *  teclas del motor (l, r, cw…): acá se juega por pieza, así que esas dos
  *  líneas se cambian por la guía de colocaciones. */
 function withoutKeyLines(text: string): string {
@@ -228,7 +228,7 @@ function shapeLines(type: number, rot: number): string[] {
 
 export interface HandState {
   text: string;
-  /** 2048: las direcciones que mueven el tablero. Tetris: "rotation:column". */
+  /** 2048: las direcciones que mueven el tablero. Line Stacker: "rotation:column". */
   legal: string[];
   score: number;
   over: boolean;

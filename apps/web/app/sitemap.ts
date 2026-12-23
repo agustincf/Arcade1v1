@@ -3,6 +3,7 @@ import { SITE } from "./lib/seo";
 import { GAMES } from "./lib/games";
 import { LANGS } from "./lib/i18n-dict";
 import { localePath } from "./lib/localePath";
+import { gamePath } from "./lib/gamePath";
 
 type Freq = MetadataRoute.Sitemap[number]["changeFrequency"];
 
@@ -22,7 +23,7 @@ const ROUTES: { path: string; priority: number; freq: Freq }[] = [
   { path: "/status", priority: 0.4, freq: "daily" },
   { path: "/terms", priority: 0.3, freq: "monthly" },
   ...GAMES.filter((g) => g.status === "live").map((g) => ({
-    path: `/game/${g.id}`,
+    path: gamePath(g.id),
     priority: 0.8,
     freq: "weekly" as Freq,
   })),

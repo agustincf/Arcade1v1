@@ -13,7 +13,7 @@ import { RULES_V } from "@arcade1v1/game-sdk/rules";
 import { liveSecretHash } from "@arcade1v1/game-sdk/live";
 import { matchmake, submitScore, getMatch, publicReplay } from "../src/matchmaking.js";
 
-// Flappy en vivo: ya es el valor por defecto (reglas v2); se fija igual para que
+// Pipe Pilot en vivo: ya es el valor por defecto (reglas v2); se fija igual para que
 // este archivo no dependa de eso.
 RULES_V.flappy = 2;
 

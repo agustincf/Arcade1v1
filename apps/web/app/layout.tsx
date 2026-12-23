@@ -15,6 +15,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { getLang } from "@/app/lib/serverLang";
 import { getDict } from "@/app/lib/i18n/dicts.server";
 import { SeoAlternates } from "@/app/components/SeoAlternates";
+import { gamePath } from "@/app/lib/gamePath";
 
 // Metadata POR IDIOMA: title, description y og:locale salen del idioma del
 // render (header/cookie/Accept-Language), no siempre del inglés. Sin esto, las
@@ -112,7 +113,7 @@ function StructuredData({ lang }: { lang: Lang }) {
             "@type": "VideoGame",
             name: g.name,
             description: GAME_SEO[g.id]?.[lang].description,
-            url: `${SITE.url}${localePath(lang, `/game/${g.id}`)}`,
+            url: `${SITE.url}${localePath(lang, gamePath(g.id))}`,
             gamePlatform: "Web",
             applicationCategory: "Game",
             playMode: "MultiPlayer",

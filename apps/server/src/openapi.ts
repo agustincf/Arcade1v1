@@ -101,15 +101,15 @@ const liveCommitBody = obj(
     flaps: {
       type: "array",
       items: { type: "integer" },
-      description: "Flappy: ticks of your flaps, strictly increasing.",
+      description: "Pipe Pilot: ticks of your flaps, strictly increasing.",
     },
     inputs: {
       type: "array",
       items: obj(
-        { t: int(), a: str("Racing: l | r | j. Space Invaders: l1 | l0 | r1 | r0 | f1 | f0.") },
+        { t: int(), a: str("Racing: l | r | j. Alien Waves: l1 | l0 | r1 | r0 | f1 | f0.") },
         ["t", "a"],
       ),
-      description: "Racing and Space Invaders: actions in tick order.",
+      description: "Racing and Alien Waves: actions in tick order.",
     },
     have: int("How many random values you already hold."),
     final: bool("Close the attempt with what you reached."),

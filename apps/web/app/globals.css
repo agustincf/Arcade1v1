@@ -181,7 +181,7 @@ body::before {
 /* --- Tipografías --- */
 @layer components {
   /* La pixel va SIEMPRE en mayúsculas: está dibujada para caps y en minúsculas
-     ("Space Invaders", "Elegí el juego") se ve rota. La única excepción es el
+     ("Alien Waves", "Elegí el juego") se ve rota. La única excepción es el
      logotipo "Arcade1v1" (Header y footer), que lleva `normal-case`. */
   .font-pixel {
     font-family: var(--font-pixel), "Courier New", monospace;
@@ -288,7 +288,7 @@ body::before {
 
   /* --- Botón pixel "apretable" (plano + una sombra dura) ---
      Siempre en mayúsculas: Press Start 2P está dibujada para caps y en
-     minúsculas ("Seguir", "Space Invaders") se ve rota. Es la ÚNICA pixel
+     minúsculas ("Seguir", "Alien Waves") se ve rota. Es la ÚNICA pixel
      fuera de la escala de 8 (--text-px*): en 8 px un CTA pierde todo el peso
      y en 16 "ENTRAR AL DUELO · 10 USDC" no entra en un celular. 11 px lava un
      poco el borde de la letra; se prefiere a un botón que no se lee. */

@@ -89,7 +89,7 @@ const EXAMPLES = [
   ["agent-2048.mjs", "agent"],
   ["my-policy.mjs", "policy"],
   ["http-2048.mjs", "http"],
-  ["http-flappy.py", "python"],
+  ["http-pipe-pilot.py", "python"],
   ["webhook-2048.mjs", "webhook"],
   ["aleph-seat.mjs", "aleph"],
 ] as const;

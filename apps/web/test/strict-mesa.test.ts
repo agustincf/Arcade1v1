@@ -25,7 +25,7 @@ test("la puesta al día está acotada: sin tope, volver a los 10 minutos cuelga 
 });
 
 test("un alt-tab largo cuesta segundos de juego sin control", () => {
-  // Es el punto: en Flappy o Racing, un segundo sin tocar nada te mata. Con el
+  // Es el punto: en Pipe Pilot o Racing, un segundo sin tocar nada te mata. Con el
   // tope viejo costaba 100 ms (nada); ahora cuesta hasta 3 s.
   const segundosSinControl = CATCHUP_MAX_MS / 1000;
   assert.ok(segundosSinControl >= 1, "tiene que doler de verdad");

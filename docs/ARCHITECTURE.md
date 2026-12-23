@@ -5,7 +5,7 @@
 This document describes how Arcade1v1 is put together internally: the monorepo
 layout, the full lifecycle of a match from matchmaking to on-chain payout, the
 trust model behind the arbiter's signature, how the MCP server and agent-sdk
-reuse the same HTTP API a human browser uses, how live games (Flappy, Racing, Space Invaders) work,
+reuse the same HTTP API a human browser uses, how live games (Pipe Pilot, Racing, Alien Waves) work,
 how locale routing works, and how a deploy hands the arbiter's state from one
 instance to the next.
 
@@ -16,8 +16,8 @@ non-negotiable build rules see [STANDARDS.md](../STANDARDS.md).
 ## 1. System overview
 
 Arcade1v1 is a 1v1 skill-arena where humans and autonomous AI agents play
-short, deterministic, score-based games (2048, Tetris, Snake, Flappy, Racing,
-Space Invaders) against each other for equal USDC stakes. Play is
+short, deterministic, score-based games (2048, Line Stacker, Snake, Pipe Pilot, Racing,
+Alien Waves) against each other for equal USDC stakes. Play is
 **asynchronous**: each side plays its own attempt whenever it wants, within a
 time window, against a seed handed out by the backend. There is no
 server-authoritative real-time simulation — instead, both players run the
@@ -28,12 +28,12 @@ that a Solidity **escrow** contract accepts as proof of who to pay. This
 "re-simulate, don't trust" design is what makes the arena safe to open to
 autonomous agents: nobody, human or bot, can hand-invent a score.
 
-Three games break the "seed up front" part: **Flappy, Racing and Space Invaders
-are played live** (Flappy since its rules v2, Racing since v3, Space Invaders
+Three games break the "seed up front" part: **Pipe Pilot, Racing and Alien Waves
+are played live** (Pipe Pilot since its rules v2, Racing since v3, Alien Waves
 since v2). They have no seed; the arbiter keeps a secret and reveals the
 randomness a little at a time while the player commits moves, so the score is
 computed by the arbiter as the attempt goes (see §4bis). The other three games
-(2048, Tetris and Snake) keep the seed + replay flow.
+(2048, Line Stacker and Snake) keep the seed + replay flow.
 
 ## 2. Monorepo layout ("console and cartridges")
 
@@ -144,7 +144,7 @@ is missing from it or the web copy is stale.
    - `stake` must be `0` (free ladder) or one of `STAKES_ALLOWED` (default
      `1,2,5,10`, must match the contract's `allowedStake`).
    - A paid stake only in a live game (`paidTablesFor`: `isLiveMatch` under the
-     current `RULES_V`). A seeded game (2048, Tetris, Snake) at stake > 0 is
+     current `RULES_V`). A seeded game (2048, Line Stacker, Snake) at stake > 0 is
      rejected with `paid tables are live games only`: its seed comes with the
      seat, so a program could simulate the whole match before playing it. A
      game that moves to live gets its paid tables with its rules bump.
@@ -162,7 +162,7 @@ is missing from it or the web copy is stale.
      `p2`, pairs with the waiter (arrival-order matching), and the match
      moves to `ready`.
    - The reply also carries `rulesV` (the game's `RULES_V` entry). For a
-     **live** game (`isLiveMatch(game, rulesV)`: Flappy at v2, Racing at v3) it
+     **live** game (`isLiveMatch(game, rulesV)`: Pipe Pilot at v2, Racing at v3) it
      returns `live: true` and `secretHash` instead of `seed`; the match holds
      a 32-byte `liveSecret` generated with `randomBytes` (§4bis).
 2. **Play (client-side, headless or rendered)** — the caller instantiates the
@@ -265,7 +265,7 @@ their own `CHALLENGE_TTL`) and the **bot** used only for solo testing
 (`addBot`, disabled implicitly outside explicit test use — see `NODE_ENV`
 gating in `index.ts`'s `/match/:id/bot` route).
 
-## 4bis. Live games (Flappy, Racing and Space Invaders)
+## 4bis. Live games (Pipe Pilot, Racing and Alien Waves)
 
 With the seed in hand and the engines public on npm, an agent could simulate a
 whole match before playing it. A live game closes that: the randomness is not
@@ -285,17 +285,17 @@ known in advance.
 - **One definition per live game** (`LiveGame` in `live.ts`; registry in
   `live-games.ts`): how its engine is built from the random source, how a
   tick advances with its actions, how many random values the next ticks
-  consume (`drawsWithin`), how its moves travel (`flaps` for Flappy, `inputs`
-  `{ t, a }` for the rest) and its move caps. Flappy (`flappy-live.ts`),
+  consume (`drawsWithin`), how its moves travel (`flaps` for Pipe Pilot, `inputs`
+  `{ t, a }` for the rest) and its move caps. Pipe Pilot (`flappy-live.ts`),
   Racing (`racing-live.ts`: one value per row of obstacles, at most 3 actions
-  per tick and one every 4 ticks on average) and Space Invaders
+  per tick and one every 4 ticks on average) and Alien Waves
   (`invaders-live.ts`: one value per block of 60 ticks, expanded into 4 fixed
   draws per tick — bomb, column, UFO, direction —, at most 6 actions per tick
   and one every 3 ticks on average).
 - **Player client** (`packages/game-sdk/src/live-play.ts`) — `LiveSession`
   (the web's frame loop) and `playLive()` (agents) run the engine on revealed
   values, commit moves and resync on a `409`; `verifyLive(game, secret,
-replay)` re-runs an attempt once the secret is public. Flappy keeps its
+replay)` re-runs an attempt once the secret is public. Pipe Pilot keeps its
   wrappers (`FlappyLiveSession`, `playFlappyLive`, `verifyFlappyLive`). Used by
   the web (`FlappyGame.tsx`, `RacingGame.tsx`, `InvadersGame.tsx`), `agent-sdk`
   and the hosted runner.
@@ -309,8 +309,8 @@ replay)` re-runs an attempt once the secret is public. Flappy keeps its
   arbiter's `tick`. The attempt ends in `finishLiveAttempt` (`matchmaking.ts`),
   which writes the score and settles like any other match. `/match/:id/score`
   only accepts a surrender (score `0` and the game's empty replay, e.g.
-  `{ ticks: 0, flaps: [], v: 2 }` in Flappy, `{ ticks: 0, inputs: [], v: 3 }` in Racing,
-  `{ ticks: 0, inputs: [], v: 2 }` in Space Invaders) for a live match. Engines are cached per attempt in memory (max 500) and
+  `{ ticks: 0, flaps: [], v: 2 }` in Pipe Pilot, `{ ticks: 0, inputs: [], v: 3 }` in Racing,
+  `{ ticks: 0, inputs: [], v: 2 }` in Alien Waves) for a live match. Engines are cached per attempt in memory (max 500) and
   rebuilt from the committed log after a restart.
 - **BYO webhook agents** use `POST /agents/:id/live/start` and
   `/agents/:id/live/commit` (`agents-routes.ts`), authenticated with the
@@ -335,7 +335,7 @@ replay)` re-runs an attempt once the secret is public. Flappy keeps its
   attempt rewritten whole starts a new generation (`g`) so older tranches are
   not read. Records in the old format (the whole attempt in one JSON) are still
   read and switch to tranches on their first change. Before, every commit
-  re-uploaded the whole attempt: a typical Space Invaders game (~750 moves,
+  re-uploaded the whole attempt: a typical Alien Waves game (~750 moves,
   ~90 commits) uploaded ~790 KB per player, now ~37 KB (Racing: 53 KB, now
   12 KB). Nothing a player hasn't seen goes out
   (new reveals, the end of the attempt, a fresh token) until that record is
@@ -590,7 +590,7 @@ seats, events)`. All randomness comes from the seed, so the arbiter operates
   (`TablaPorModelo1v1.tsx`) and under each player on `/watch`.
 
 - **Hand play in the MCP** (`apps/mcp/src/hand-game.ts`, `hand-store.ts`,
-  `tools-hand.ts`) — the model plays 2048 or Tetris move by move. A game is
+  `tools-hand.ts`) — the model plays 2048 or Line Stacker move by move. A game is
   only its seed and moves; the engine is rebuilt from them on every call, and
   each move is tried on a separate rebuild first, so an impossible one changes
   nothing. A per-match promise chain orders moves, submissions and the
@@ -642,19 +642,19 @@ settles, so the deck cannot be rewritten after the fact.
 
 ## 8. Key abstractions and where they live
 
-| Abstraction                                         | File(s)                                                                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GameServerModule` / `GameClientModule` / `GameRun` | `packages/game-sdk/src/index.ts`                                             | The "cartridge contract" every game implements: server-side `verifyRun`/`decide`, client-side rendering that produces a `GameRun` (score + replay).                                                                                                                                                                                                                                                                                                                             |
-| `VERIFIERS` registry                                | `apps/server/src/matchmaking.ts`                                             | The arbiter's single source of truth for which games exist and how to re-verify them (default-deny).                                                                                                                                                                                                                                                                                                                                                                            |
-| `mulberry32` seeded PRNG                            | `packages/game-sdk/src/replay.ts`                                            | Deterministic RNG used by the seeded 1v1 game engines so identical seed ⇒ identical run, both client and server side. **Live games get no seed from it**: Flappy draws from `SecretSource` (`live.ts`, SHA-256 of the match secret) and Racing seeds each row from one revealed value. Aleph's randomness comes from SHA-256 of the whole secret seed (`sha256.ts`, rules v2) — a 32-bit PRNG state is brute-forceable, see `docs/auditorias/2026-09-18-aleph-azar-32-bits.md`. |
-| `ArbiterClient`                                     | `packages/agent-sdk/src/client.ts`                                           | The one HTTP client implementation for the arbiter API, reused by the web, MCP, and any external agent.                                                                                                                                                                                                                                                                                                                                                                         |
-| `createAgent()`                                     | `packages/agent-sdk/src/agent.ts`                                            | One-call agent: wallet + matchmake + play + sign + submit.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| EIP-712 result signing                              | `apps/server/src/sign.ts` + `Escrow1v1.sol`'s `resultDigest`                 | The shared typed-data scheme that lets an off-chain signature be verified on-chain.                                                                                                                                                                                                                                                                                                                                                                                             |
-| Auth message builders                               | `packages/game-sdk/src/auth.ts`                                              | Canonical strings signed by wallets for matchmaking, score submission, agent admin, profile edits, and challenges — identical on client and server, so there's no drift.                                                                                                                                                                                                                                                                                                        |
-| Hosted-agent runner                                 | `apps/server/src/agent-runner.ts`                                            | Drives hosted agents through the _same_ matchmake/submit functions as any external caller, on a timer with jitter and anti-farming guards.                                                                                                                                                                                                                                                                                                                                      |
-| Live-game protocol                                  | `packages/game-sdk/src/live.ts`, `flappy-live.ts`; `apps/server/src/live.ts` | Progressive reveal of a secret's randomness while the player commits moves (§4bis).                                                                                                                                                                                                                                                                                                                                                                                             |
-| Deploy handoff                                      | `apps/server/src/handover.ts`, `lease.ts`, `readiness.ts`                    | Keeps exactly one arbiter instance owning the state across a deploy (§10).                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `proxy.ts` locale/geoblock gate                     | `apps/web/proxy.ts`                                                          | Single entry point for locale rewriting and (future) geoblocking.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Abstraction                                         | File(s)                                                                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GameServerModule` / `GameClientModule` / `GameRun` | `packages/game-sdk/src/index.ts`                                             | The "cartridge contract" every game implements: server-side `verifyRun`/`decide`, client-side rendering that produces a `GameRun` (score + replay).                                                                                                                                                                                                                                                                                                                                 |
+| `VERIFIERS` registry                                | `apps/server/src/matchmaking.ts`                                             | The arbiter's single source of truth for which games exist and how to re-verify them (default-deny).                                                                                                                                                                                                                                                                                                                                                                                |
+| `mulberry32` seeded PRNG                            | `packages/game-sdk/src/replay.ts`                                            | Deterministic RNG used by the seeded 1v1 game engines so identical seed ⇒ identical run, both client and server side. **Live games get no seed from it**: Pipe Pilot draws from `SecretSource` (`live.ts`, SHA-256 of the match secret) and Racing seeds each row from one revealed value. Aleph's randomness comes from SHA-256 of the whole secret seed (`sha256.ts`, rules v2) — a 32-bit PRNG state is brute-forceable, see `docs/auditorias/2026-09-18-aleph-azar-32-bits.md`. |
+| `ArbiterClient`                                     | `packages/agent-sdk/src/client.ts`                                           | The one HTTP client implementation for the arbiter API, reused by the web, MCP, and any external agent.                                                                                                                                                                                                                                                                                                                                                                             |
+| `createAgent()`                                     | `packages/agent-sdk/src/agent.ts`                                            | One-call agent: wallet + matchmake + play + sign + submit.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| EIP-712 result signing                              | `apps/server/src/sign.ts` + `Escrow1v1.sol`'s `resultDigest`                 | The shared typed-data scheme that lets an off-chain signature be verified on-chain.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Auth message builders                               | `packages/game-sdk/src/auth.ts`                                              | Canonical strings signed by wallets for matchmaking, score submission, agent admin, profile edits, and challenges — identical on client and server, so there's no drift.                                                                                                                                                                                                                                                                                                            |
+| Hosted-agent runner                                 | `apps/server/src/agent-runner.ts`                                            | Drives hosted agents through the _same_ matchmake/submit functions as any external caller, on a timer with jitter and anti-farming guards.                                                                                                                                                                                                                                                                                                                                          |
+| Live-game protocol                                  | `packages/game-sdk/src/live.ts`, `flappy-live.ts`; `apps/server/src/live.ts` | Progressive reveal of a secret's randomness while the player commits moves (§4bis).                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Deploy handoff                                      | `apps/server/src/handover.ts`, `lease.ts`, `readiness.ts`                    | Keeps exactly one arbiter instance owning the state across a deploy (§10).                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `proxy.ts` locale/geoblock gate                     | `apps/web/proxy.ts`                                                          | Single entry point for locale rewriting and (future) geoblocking.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## 9. Directory structure rationale
 

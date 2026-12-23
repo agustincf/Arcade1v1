@@ -5,9 +5,9 @@
 //
 // - Determinista: es una función del estado público del motor, sin reloj ni
 //   azar. El mismo estado da siempre el mismo texto.
-// - No cambia la partida: solo lee. (Tetris consulta la próxima pieza con
+// - No cambia la partida: solo lee. (Line Stacker consulta la próxima pieza con
 //   `peekNextType()`, que con semilla no cambia la secuencia.)
-// - En vivo (Flappy, Carrera, Invaders) muestra solo lo que ya está en
+// - En vivo (Pipe Pilot, Carrera, Alien Waves) muestra solo lo que ya está en
 //   pantalla: tubos, filas y bombas que ya nacieron. Nunca toca la fuente de
 //   azar, ni siquiera lo revelado que el motor todavía no usó.
 //
@@ -117,7 +117,7 @@ export function describe2048(g: Game2048, opts: DescribeOptions = {}): StateDesc
   );
 }
 
-// ---- Tetris --------------------------------------------------------------------
+// ---- Line Stacker --------------------------------------------------------------------
 
 const PIECE_NAMES = ["I", "O", "T", "S", "Z", "J", "L"];
 const KICKS = [0, -1, 1, -2, 2]; // los mismos corrimientos que prueba el motor al rotar
@@ -170,7 +170,7 @@ export function describeTetris(g: TetrisEngine, opts: DescribeOptions = {}): Sta
   return build(
     "tetris",
     {
-      title: "Tetris",
+      title: "Line Stacker",
       score: g.score,
       over: g.over,
       extras: [`lines ${g.lines}`, `level ${g.level}`],
@@ -241,7 +241,7 @@ export function describeSnake(g: SnakeEngine, opts: DescribeOptions = {}): State
   );
 }
 
-// ---- Flappy --------------------------------------------------------------------
+// ---- Pipe Pilot --------------------------------------------------------------------
 
 const FLAPPY_CELL = 20;
 
@@ -292,7 +292,7 @@ export function describeFlappy(g: FlappyEngine, opts: DescribeOptions = {}): Sta
   if (!g.started && !g.over) body.push("Waiting for the first flap: nothing moves until you flap.");
   return build(
     "flappy",
-    { title: "Flappy", score: g.score, over: g.over },
+    { title: "Pipe Pilot", score: g.score, over: g.over },
     body,
     `Actions: f = flap (vertical speed becomes ${FLAP_VY} px/s; gravity adds ${GRAVITY} px/s per second); doing nothing is always allowed`,
     g.over ? [] : ["f"],
@@ -386,7 +386,7 @@ export function describeRacing(g: RacingEngine, opts: DescribeOptions = {}): Sta
   );
 }
 
-// ---- Space Invaders ------------------------------------------------------------
+// ---- Alien Waves ------------------------------------------------------------
 
 const INV_CELL_W = 10;
 const INV_CELL_H = 20;
@@ -443,7 +443,7 @@ export function describeInvaders(g: InvadersEngine, opts: DescribeOptions = {}):
   return build(
     "invaders",
     {
-      title: "Space Invaders",
+      title: "Alien Waves",
       score: g.score,
       over: g.over,
       extras: [`lives ${g.lives}`, `wave ${g.wave}`],

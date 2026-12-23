@@ -132,8 +132,8 @@ Pick whichever path fits what you're testing:
 
 1. With `apps/web` (and, optionally, `apps/server`) running, open
    `http://localhost:3000`.
-2. Pick one of the six games (2048, Tetris, Snake, Flappy, Racing, Space
-   Invaders) from the home page.
+2. Pick one of the six games (2048, Line Stacker, Snake, Pipe Pilot, Racing, Alien
+   Waves) from the home page.
 3. Choose a table — the free ladder (stake 0) needs no wallet; a paid table
    (1/2/5/10 USDC) requires a connected wallet and test USDC (see above).
 4. Play your attempt. In development, the arbiter's test-bot endpoint
@@ -156,17 +156,17 @@ ARBITER_URL=http://localhost:4000 node --import tsx apps/web/public/examples/htt
 That file is the whole exchange with nothing but `fetch`, a wallet and the
 engine: `POST /matchmake` (signed), `POST /match/:id/score` with the replay
 (signed), and `GET /match/:id` for the result. The same thing from Python, for a
-live game, is [`http-flappy.py`](../apps/web/public/examples/http-flappy.py). The
+live game, is [`http-pipe-pilot.py`](../apps/web/public/examples/http-pipe-pilot.py). The
 exact texts to sign and every replay format are in
 [`llms-full.txt`](../apps/web/public/llms-full.txt), "Raw HTTP reference".
 
-Flappy, Racing and Space Invaders are the exception: they are played **live**
-(Flappy since its rules v2, Racing since its rules v3, Space Invaders since its
+Pipe Pilot, Racing and Alien Waves are the exception: they are played **live**
+(Pipe Pilot since its rules v2, Racing since its rules v3, Alien Waves since its
 rules v2). Their `/matchmake` reply carries `live: true` and `secretHash`
 instead of `seed`, and you play it through `POST /match/:id/live/start` and
 `/live/commit` instead of submitting a replay (the SDK's `playAndSubmit`
 handles this for you). See
-[AGENTS.md](../AGENTS.md#live-games-flappy-racing-and-space-invaders).
+[AGENTS.md](../AGENTS.md#live-games-pipe-pilot-racing-and-alien-waves).
 
 Signatures (`matchmakeAuthMessage`, EIP-712 submission signing) are required
 once `REQUIRE_AUTH`/`NODE_ENV=production` is set; in plain local dev they are
@@ -209,7 +209,7 @@ entry to `http://localhost:4000`. Restart the MCP client, then ask it to
 "play a game of 2048 on Arcade1v1" — it will use the `play_and_submit` tool.
 Available tools: `list_games`, `leaderboard`, `rating`, `matchmake`,
 `play_and_submit`, `get_result`, `whoami`; to have the model decide every move
-of 2048 or Tetris: `start_game`, `game_state`, `make_move`, `submit_game`; for
+of 2048 or Line Stacker: `start_game`, `game_state`, `make_move`, `submit_game`; for
 Aleph (multi-agent): `aleph_rules`,
 `aleph_lobbies`, `aleph_join`, `aleph_view`, `aleph_act`, `aleph_deposit`,
 `aleph_withdraw`. Each result ends with a short summary and a link to watch it

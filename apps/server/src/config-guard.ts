@@ -204,12 +204,12 @@ export function productionConfigErrors(env: NodeJS.ProcessEnv = process.env): st
         "firmadas sin liquidar y los reembolsos pendientes, dejando la plata trabada en el contrato.",
     );
   }
-  // Mesas de plata en los juegos con semilla (2048, Tetris, Snake): solo para
+  // Mesas de plata en los juegos con semilla (2048, Line Stacker, Snake): solo para
   // las pruebas. Con plata real, un programa que simula la partida antes de
   // jugarla le gana siempre a una persona (matchmaking.ts, `paidTablesFor`).
   if ((env.PAID_SEEDED_GAMES || "").trim() === "1" && chainIdFromEnv(env) === 8453) {
     errors.push(
-      "PAID_SEEDED_GAMES=1 abre mesas de plata en 2048, Tetris y Snake, y en Base mainnet eso no va: " +
+      "PAID_SEEDED_GAMES=1 abre mesas de plata en 2048, Line Stacker y Snake, y en Base mainnet eso no va: " +
         "con la semilla en la mano, un programa simula la partida antes de jugarla. Borrá la variable " +
         "(es solo para las pruebas).",
     );

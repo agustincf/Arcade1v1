@@ -4,7 +4,9 @@
 // idioma local en cada navegación.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickLang, config, retiredLocaleTarget } from "../proxy";
+import { NextRequest } from "next/server";
+import { pickLang, config, proxy, retiredLocaleTarget } from "../proxy";
+import { gamePath, internalGamePath, renamedGameTarget } from "../app/lib/gamePath";
 import { localePath, stripLocale } from "../app/lib/localePath";
 
 test("la cookie explícita le gana al idioma del navegador", () => {
@@ -79,4 +81,34 @@ test("/hi, idioma retirado, redirige a la misma ruta en inglés", () => {
   assert.equal(retiredLocaleTarget("/es/build"), null);
   assert.equal(retiredLocaleTarget("/build"), null);
   assert.equal(retiredLocaleTarget("/history"), null);
+});
+
+// Los juegos que cambiaron de nombre: la URL muestra el nombre propio, la
+// dirección vieja redirige y la página de adentro sigue recibiendo el id.
+test("los juegos renombrados: la dirección vieja redirige y la nueva llega a su id", () => {
+  for (const [id, slug] of [
+    ["tetris", "line-stacker"],
+    ["flappy", "pipe-pilot"],
+    ["invaders", "alien-waves"],
+  ]) {
+    assert.equal(gamePath(id), `/game/${slug}`);
+    assert.equal(renamedGameTarget(`/game/${id}`), `/game/${slug}`);
+    assert.equal(renamedGameTarget(`/game/${id}/match`), `/game/${slug}/match`);
+    assert.equal(renamedGameTarget(`/game/${slug}`), null, "sin bucle de redirecciones");
+    assert.equal(internalGamePath(`/game/${slug}/match`), `/game/${id}/match`);
+  }
+  assert.equal(gamePath("2048"), "/game/2048");
+  assert.equal(renamedGameTarget("/game/snake"), null);
+  assert.equal(renamedGameTarget("/watch/tetris"), null);
+  assert.equal(renamedGameTarget("/game/constructor"), null);
+  assert.equal(internalGamePath("/build"), "/build");
+});
+
+test("el portero redirige con idioma y parámetros, y no rompe la URL canónica", () => {
+  const viejo = proxy(new NextRequest("https://x.test/es/game/tetris/match?bet=0"));
+  assert.equal(viejo.status, 301);
+  assert.equal(viejo.headers.get("location"), "https://x.test/es/game/line-stacker/match?bet=0");
+  const nuevo = proxy(new NextRequest("https://x.test/es/game/line-stacker"));
+  assert.equal(nuevo.headers.get("x-middleware-rewrite"), "https://x.test/game/tetris");
+  assert.equal(nuevo.headers.get("x-middleware-request-x-bare-path"), "/game/line-stacker");
 });

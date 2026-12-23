@@ -275,7 +275,7 @@ export class LiveSession<E> {
 
   /** Avanza un tick con estas acciones. Solo con `canStep()`. Las acciones de
    *  más se recortan a los topes del juego antes de jugarlas (`capLiveActions`).
-   *  Un tick que el juego no cuenta (`idle`: en Flappy, antes del primer
+   *  Un tick que el juego no cuenta (`idle`: en Pipe Pilot, antes del primer
    *  aleteo) no avanza nada: mirar un minuto sin tocar no puede armar un primer
    *  compromiso más largo de lo que acepta el árbitro. */
   step(actions: readonly string[] = []): void {

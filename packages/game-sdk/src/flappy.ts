@@ -1,4 +1,4 @@
-// Motor del Flappy COMPARTIDO entre web y servidor. Determinístico con dt fijo:
+// Motor del Pipe Pilot COMPARTIDO entre web y servidor. Determinístico con dt fijo:
 // dadas la misma semilla + los mismos aleteos en los mismos ticks, el resultado
 // es idéntico, así el servidor re-simula el replay y verifica el puntaje.
 //

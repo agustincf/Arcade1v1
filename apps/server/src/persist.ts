@@ -203,7 +203,7 @@ export function jsonStore(name: string): JsonStore {
 // ---- Store de registros: uno por clave -----------------------------------------
 // El blob de `jsonStore` se sube ENTERO en cada guardado. Para las partidas eso
 // dejó de alcanzar: con dos días de historial y los replays adentro (uno de
-// Invaders pesa ~100 KB) el blob llegó a ~9 MB, y con la casa jugando ~200
+// Alien Waves pesa ~100 KB) el blob llegó a ~9 MB, y con la casa jugando ~200
 // partidas por día se subía cien veces por día. Fundió el plan Free de Upstash
 // (10 GB/mes) en una semana de octubre de 2026, aunque el agrupador de 20 s ya
 // estaba puesto: el agrupador baja CUÁNTAS veces se sube, no CUÁNTO pesa.

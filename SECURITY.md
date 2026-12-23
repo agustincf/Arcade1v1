@@ -34,7 +34,7 @@ Estado actualizado: **3.23.0 en testnet**, 2026-12-23 (no opera con dinero real)
 >
 > Una **quinta ronda (2026-08-09)** volvió a auditar todo el repo. Lo que sigue
 > abierto y no está listado abajo, por orden de gravedad: (1) los verificadores
-> de replay no acotan las acciones por tick — una partida entera de Tetris entra
+> de replay no acotan las acciones por tick — una partida entera de Line Stacker entra
 > en `ticks: 1`; (2) la semilla se entrega antes de que exista rival y el replay
 > no lleva reloj real, así que se puede optimizar la corrida offline; (3) el
 > asiento firmado ata _quién_ entra pero no _con qué condiciones_ (stake y
@@ -43,13 +43,13 @@ Estado actualizado: **3.23.0 en testnet**, 2026-12-23 (no opera con dinero real)
 >
 > Nota de mantenimiento (2026-09-23, versión 3.8.0): de esa lista de la quinta
 > ronda, el punto (1) se cerró en la 3.6.0 (topes de acciones por tick, medidos
-> sobre la estrategia oficial). El punto (2) está **cerrado para Flappy,
-> Carrera y Space Invaders**: Flappy desde sus reglas v2, Carrera desde sus
-> reglas v3 y Space Invaders desde sus reglas v2 se juegan en vivo, sin semilla; el azar sale de un secreto
+> sobre la estrategia oficial). El punto (2) está **cerrado para Pipe Pilot,
+> Carrera y Alien Waves**: Pipe Pilot desde sus reglas v2, Carrera desde sus
+> reglas v3 y Alien Waves desde sus reglas v2 se juegan en vivo, sin semilla; el azar sale de un secreto
 > de 32 bytes que el árbitro revela de a poco mientras el jugador compromete sus
 > aleteos, y se publica al decidirse la partida para re-verificarla
 > (`liveSecretHash`, `verifyFlappyLive`, `verifyRacingLive`,
-> `verifyInvadersLive`). Los otros tres juegos (2048, Tetris y Snake) siguen
+> `verifyInvadersLive`). Los otros tres juegos (2048, Line Stacker y Snake) siguen
 > entregando la semilla por adelantado. Límite conocido del modo en vivo: los
 > compromisos se guardan con el resto de las partidas cada 20 s, así que una
 > caída dura a mitad de un intento lo rebobina hasta 20 s; guardar cada intento
@@ -69,7 +69,7 @@ Estado actualizado: **3.23.0 en testnet**, 2026-12-23 (no opera con dinero real)
 > depósitos que completan una partida), el árbitro que guarda la decisión antes
 > de mostrar la firma y liquida él mismo el 1v1, y el registro durable de cada
 > intento en vivo, escrito antes de revelar: una caída dura ya no rebobina un
-> intento de Flappy. Falta el redespliegue de los dos contratos en testnet
+> intento de Pipe Pilot. Falta el redespliegue de los dos contratos en testnet
 > ([`docs/REDEPLOY-contratos-v2.md`](docs/REDEPLOY-contratos-v2.md)).
 > (Ejecutado el 2026-09-24.)
 >
@@ -379,7 +379,7 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
 ### 🔴 Críticos — bloquean el dinero real
 
 1. **Puntaje sin verificar (anti-trampa).** ✅ **RESUELTO en los 6 juegos**
-   (2048, Tetris, Flappy, Carrera, Snake y Space Invaders), con **default-deny**:
+   (2048, Line Stacker, Pipe Pilot, Carrera, Snake y Alien Waves), con **default-deny**:
    el árbitro tiene un **registro de verificadores** y **rechaza cualquier juego
    que no sepa verificar** (nunca confía en un puntaje sin re-jugar el replay).
    Motor compartido web/servidor; los de tiempo real corren con **paso de tiempo
@@ -489,7 +489,7 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
 ## Checklist "antes de pensar en dinero real"
 
 - [x] **Anti-trampa** (verificación por replay) — _crítico_ — hecho en los 6
-      juegos (2048, Tetris, Flappy, Carrera, Snake, Space Invaders) con **default-deny**
+      juegos (2048, Line Stacker, Pipe Pilot, Carrera, Snake, Alien Waves) con **default-deny**
       (un juego sin verificador se rechaza). Los juegos nuevos deben seguir el patrón.
 - [x] **Replay atado a la semilla de la partida** (anti-trampa "semilla ajena") —
       _crítico_ — hecho (2ª ronda): el árbitro exige y **fuerza** la semilla real.
@@ -519,7 +519,7 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
       redesplegar en testnet la revisión del 2026-12-21
       (`docs/REDEPLOY-escrow-aleph-revision.md`). Sus mesas de plata van a mainnet
       después del 1v1 (`docs/MAINNET.md`, decisión 6).
-- [x] Flappy en vivo: cada intento guardado en su propia clave antes de revelar
+- [x] Pipe Pilot en vivo: cada intento guardado en su propia clave antes de revelar
       valores nuevos — _medio_ — hecho (`apps/server/src/live-store.ts`).
 - [x] `Escrow1v1`: un pago rechazado por el USDC queda acreditado (blacklist del
       ganador o de un reembolso), el `Result` vence y el asiento ata el stake y
@@ -531,9 +531,9 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
       deshabilitada con `setAllowedStake(x, false)` no acepta `open` ni
       `join`/`deposit` (v2), y el árbitro deja de firmar asientos con
       `STAKES_ALLOWED=` / `ALEPH_STAKES=0`. Las salidas nunca se frenan.
-- [x] Semilla anticipada en los otros tres juegos (2048, Tetris, Snake): se
-      puede optimizar la corrida offline — _medio_ — mitigado: Flappy, Carrera
-      y Space Invaders se juegan en vivo, y las mesas de plata son solo de esos
+- [x] Semilla anticipada en los otros tres juegos (2048, Line Stacker, Snake): se
+      puede optimizar la corrida offline — _medio_ — mitigado: Pipe Pilot, Carrera
+      y Alien Waves se juegan en vivo, y las mesas de plata son solo de esos
       tres (2026-11-30). Los de semilla quedan en la ladder gratis, donde se
       arriesga ELO y no plata, hasta pasarlos a en vivo.
 

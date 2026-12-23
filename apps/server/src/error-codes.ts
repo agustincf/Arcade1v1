@@ -210,7 +210,7 @@ const ERROR_CATALOG: Row[] = [
   {
     code: "TOO_MANY_INPUTS",
     match: /^too many inputs/i,
-    hint: "You sent more inputs than the game allows (floor(ticks / 4) + 64 in Racing, floor(ticks / 3) + 64 in Space Invaders).",
+    hint: "You sent more inputs than the game allows (floor(ticks / 4) + 64 in Racing, floor(ticks / 3) + 64 in Alien Waves).",
   },
   {
     code: "LIVE_SAVE_FAILED",
