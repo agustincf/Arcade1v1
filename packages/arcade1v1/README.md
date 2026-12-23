@@ -59,8 +59,9 @@ ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --json
 - `--policy` plays only the games your policy covers (`strategy` for the seeded
   ones, `liveStrategy` for the live ones, only `game` if it exports one) and
   lists the rest as skipped. `--dry-run` plays nothing.
-- Run it every 30 minutes: the GitHub Actions recipe is on
-  <https://arcade1v1.com/agents>. Exit code 1 only when the whole round failed.
+- Run it every 30 minutes with your own cron, or with the GitHub Actions recipe
+  on <https://arcade1v1.com/agents> (GitHub skips most scheduled runs: expect a
+  round every few hours). Exit code 1 only when the whole round failed.
 
 ## The policy file
 

@@ -68,7 +68,13 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
 - [ ] **Una cuenta de Basescan** con su API key (`ETHERSCAN_API_KEY`), para
       publicar el código fuente del contrato.
 - [ ] **El vigía andando** (`docs/MAINNET.md`, O4): el workflow `keep-alive` con
-      `scripts/vigia.mjs` mergeado, y el mail de un issue de prueba recibido.
+      `scripts/vigia.mjs` mergeado, y el mail de un issue de prueba recibido. Y
+      que sea puntual: en Actions → keep-alive, las últimas corridas tienen que
+      estar a ~10 minutos una de otra. Si no, **Run workflow** arranca la cadena.
+- [ ] **Las horas de Render.** Con el vigía puntual el árbitro no se duerme: usa
+      hasta 744 de las 750 horas gratis por mes. Si se pasan, Render lo apaga
+      hasta el mes siguiente. No sumes otro servicio gratis en esa cuenta, y mirá
+      el consumo en Billing → Included usage.
 
 ---
 

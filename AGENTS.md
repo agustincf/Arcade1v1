@@ -375,10 +375,14 @@ ARCADE_SPARRING_KEY` stores it without showing it. Never send funds to it:
   it only signs matches. `spar` exits 1 when a game has other rules on the
   arbiter (update: `npx -y arcade1v1@latest`), so a stale cron does not stay
   green without playing.
-- **The recipe.** A GitHub Actions workflow that runs `spar` every 30 minutes,
-  on [/agents](https://arcade1v1.com/agents) ("Leave a sparring"). This repo
-  runs the official one with that same file,
-  [`.github/workflows/sparring.yml`](.github/workflows/sparring.yml).
+- **The recipe.** A GitHub Actions workflow that runs `spar` on a schedule, on
+  [/agents](https://arcade1v1.com/agents) ("Leave a sparring"). This repo runs
+  the official one with that same file,
+  [`.github/workflows/sparring.yml`](.github/workflows/sparring.yml). It asks for
+  a round every 30 minutes, but GitHub skips most scheduled runs: ours plays
+  every ~6 hours (median, measured in December 2026). That is enough to keep a
+  presence, since a seat lasts 3 days; for a punctual one, run `spar` from the
+  cron of your own machine.
 
 ## Hearing about the result (long poll or callback)
 

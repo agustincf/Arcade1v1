@@ -1,5 +1,6 @@
-# Arcade1v1 sparring: one round every 30 minutes on the free ladder, so whoever
-# comes to play has someone to play. Recipe and details: https://arcade1v1.com/agents
+# Arcade1v1 sparring: rounds on the free ladder, so whoever comes to play has
+# someone to play. It asks for one every 30 minutes, but GitHub skips most scheduled
+# runs: expect one every few hours. Details: https://arcade1v1.com/agents
 # Needs the repository secret ARCADE_SPARRING_KEY (make one with: npx arcade1v1 keygen).
 # Without it, the run does nothing and stays green.
 name: sparring

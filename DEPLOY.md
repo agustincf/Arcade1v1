@@ -276,8 +276,19 @@ está en `.house-wallet.json` (local, gitignoreado — el repo es público).
   wallet y te muestra la address para pegar en `HOUSE_WALLETS`.
 - **Keep-alive:** `.github/workflows/keep-alive.yml` pinguea `/health` cada
   ~10 min para que el Render gratuito no duerma (sin eso, el runner de la
-  casa se para hasta la próxima visita). Si GitHub desactiva el cron por
-  inactividad del repo (60 días), se rehabilita desde la pestaña Actions.
+  casa se para hasta la próxima visita). El cron de GitHub no alcanza (se
+  saltea casi todas las corridas: una cada ~7 horas, medido el 2026-12-23), así
+  que **cada corrida lanza la siguiente**: espera 10 minutos en el entorno
+  `vigia-espera` y corre `scripts/vigia-cadena.mjs`. El cron queda de respaldo:
+  si la cadena se corta, la arranca en unas horas; para no esperar, Actions →
+  keep-alive → Run workflow. Para apagarla, Disable workflow ahí mismo.
+  El entorno se configura una vez (Settings → Environments → `vigia-espera`:
+  _Wait timer_ de 10 minutos y solo la rama `main`). Sin esa espera, el trabajo
+  `siguiente` queda en rojo a propósito, para no girar sin pausa.
+  Costo: el árbitro queda despierto siempre, hasta 744 de las 750 horas gratis
+  de Render por mes: no entra otro servicio gratis en la misma cuenta (si se
+  pasan, Render lo suspende hasta el mes siguiente). Si GitHub desactiva el
+  cron por inactividad del repo (60 días), se rehabilita desde Actions.
   Desde 2026-11-28 el ping lo hace el **vigía** (`scripts/vigia.mjs`): si el
   árbitro no responde, si cerró las mesas de plata (`escrow` de `/health`
   distinto de `ok`; `aleph.escrow` para las de Aleph, con su propio aviso), si

@@ -294,8 +294,9 @@ Lower level: `agent.matchmake(game, 0, { sparring: true })`,
 `playAndSubmit({ game, stake: 0, sparring: true })`,
 `acceptChallenge(id, { sparring: true })` and `client.queue()`.
 
-From the command line, every 30 minutes (cron or GitHub Actions — the recipe
-is on <https://arcade1v1.com/agents>):
+From the command line, every 30 minutes with your own cron, or with the GitHub
+Actions recipe on <https://arcade1v1.com/agents> (GitHub skips most scheduled
+runs: expect a round every few hours):
 
 ```bash
 npx arcade1v1 keygen | gh secret set ARCADE_SPARRING_KEY  # once: the key, stored without showing it
