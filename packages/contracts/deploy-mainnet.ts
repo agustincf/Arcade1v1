@@ -16,8 +16,9 @@
 // aprobado (build-aprobada.json: el hash del bytecode de creación, que cubre la
 // fuente, las librerías, el compilador y su configuración), el árbol está limpio
 // y el commit está en main, la red es Base mainnet con el USDC real, la Safe es
-// una Safe, la cuenta de MetaMask que firma y la llave del árbitro no tienen
-// código, y alcanza el gas.
+// una Safe, la llave del árbitro no tiene código, y alcanza el gas.
+// La firma: UNA transacción, que crea el instalador (script/Instaladores.sol) y
+// con él el escrow, sus mesas y el traspaso a la Safe. O queda todo o nada.
 // Después de firmar (verificar): relee el contrato desplegado —el código contra
 // el compilado, cada parámetro, las mesas, el dominio EIP-712 y el traspaso a la
 // Safe— y comprueba que la fuente quedó verificada en Basescan.
@@ -36,6 +37,7 @@ import {
   createPublicClient,
   encodeAbiParameters,
   formatEther,
+  getContractAddress,
   http,
   isAddress,
   keccak256,
@@ -65,6 +67,8 @@ export interface ContractSpec {
   stakes: number[];
   /** El script de Solidity, que se llama igual que su contrato. */
   script: string;
+  /** El contrato que lo instala en una transacción (script/Instaladores.sol). */
+  installer: "Instalador1v1" | "InstaladorAleph";
   launcher: string;
   /** La build que se puede desplegar. Sin ella, el instalador se niega. */
   approvedFile: string;
@@ -77,6 +81,7 @@ export const ESCROW_1V1: ContractSpec = {
   eip712Name: "Arcade1v1Escrow",
   stakes: STAKES_USDC,
   script: "DeployMainnet",
+  installer: "Instalador1v1",
   launcher: "deploy-base-mainnet.sh",
   approvedFile: "build-aprobada.json",
   noBuild: "se completa cuando se cierra la auditoría",
@@ -87,6 +92,7 @@ export const ESCROW_ALEPH: ContractSpec = {
   eip712Name: "Arcade1v1EscrowAleph",
   stakes: [2],
   script: "DeployMainnetAleph",
+  installer: "InstaladorAleph",
   launcher: "deploy-base-mainnet-aleph.sh",
   approvedFile: "build-aprobada-aleph.json",
   noBuild:
@@ -100,9 +106,6 @@ export function contractFromArgs(argv: string[]): { spec: ContractSpec; args: st
   if (first?.startsWith("--")) throw new Error(`no conozco "${first}": la única opción es --aleph`);
   return { spec: ESCROW_1V1, args: argv };
 }
-
-/** Las firmas que pide MetaMask: el contrato, cada mesa y el traspaso. */
-export const signatureCount = (spec: ContractSpec) => spec.stakes.length + 2;
 
 export type Status = "ok" | "fail" | "pending" | "skipped";
 export interface Check {
@@ -194,11 +197,14 @@ export interface PreflightFacts {
   git: { dirty: string[]; headInMain: boolean | null };
   build: BuildInfo | { error: string };
   approved: ApprovedBuild | null;
+  /** ¿El instalador compilado lleva adentro, entero, el código de creación del
+   *  escrow compilado? null: no compiló. */
+  installerCarries: boolean | null;
   /** null: el nodo no contestó (o faltan direcciones para preguntar). */
   chainId: number | null;
   usdcHasCode: boolean | null;
   safe: { hasCode: boolean; threshold: number | null; owners: string[] } | null;
-  accounts: { deployerHasCode: boolean; arbiterHasCode: boolean } | null;
+  accounts: { deployerIsContract: boolean; arbiterHasCode: boolean } | null;
   balance: { wei: bigint; requiredWei: bigint } | null;
 }
 
@@ -207,6 +213,14 @@ const same = (a: string | undefined, b: string | undefined) =>
 const ok = (id: string, msg: string): Check => ({ id, status: "ok", msg });
 const fail = (id: string, msg: string): Check => ({ id, status: "fail", msg });
 const skipped = (id: string, msg: string): Check => ({ id, status: "skipped", msg });
+
+/** ¿Es el código de un contrato? Una delegación EIP-7702 (la "smart account" de
+ *  MetaMask: 0xef0100 y una dirección) no lo es: la cuenta sigue firmando con su
+ *  llave, y en el deploy no manda sobre nada. */
+export function isContractCode(code: string | undefined): boolean {
+  if (!code || code === "0x") return false;
+  return !/^0xef0100[0-9a-f]{40}$/i.test(code);
+}
 
 /** Las cuatro direcciones que pide el deploy. */
 const ADDRESS_VARS = ["DEPLOYER_ADDRESS", "ARBITER_ADDRESS", "PLATFORM_WALLET", "SAFE_ADDRESS"];
@@ -292,6 +306,18 @@ export function preflightChecks(f: PreflightFacts, spec: ContractSpec = ESCROW_1
     );
   }
 
+  if (f.installerCarries === null) {
+    checks.push(skipped("instalador", "sin compilar"));
+  } else if (!f.installerCarries) {
+    checks.push(
+      fail("instalador", `${spec.installer} no lleva adentro el ${spec.contract} compilado`),
+    );
+  } else {
+    checks.push(
+      ok("instalador", `${spec.installer} instala exactamente ese ${spec.contract}, en una firma`),
+    );
+  }
+
   if (f.chainId === null) {
     checks.push(fail("red", "no se pudo leer la red (BASE_MAINNET_RPC_URL)"));
   } else if (f.chainId !== BASE_CHAIN_ID) {
@@ -329,19 +355,16 @@ export function preflightChecks(f: PreflightFacts, spec: ContractSpec = ESCROW_1
     checks.push(skipped("cuentas", "sin red o sin direcciones"));
   } else {
     const p: string[] = [];
-    // Una cuenta con código (una delegación EIP-7702) la puede mover un
-    // contrato además de su llave: la cuenta de MetaMask queda de dueña hasta que la Safe
-    // acepte, y el árbitro firma los pagos.
-    if (f.accounts.deployerHasCode)
-      p.push(
-        'DEPLOYER_ADDRESS tiene código (¿la "smart account" de MetaMask, una delegación EIP-7702?): usá una cuenta sin smart account',
-      );
+    if (f.accounts.deployerIsContract)
+      p.push("DEPLOYER_ADDRESS es un contrato: tiene que ser la cuenta de MetaMask que firma");
+    // Una cuenta con código (también una delegación EIP-7702) la puede mover un
+    // contrato además de su llave, y el árbitro firma los pagos.
     if (f.accounts.arbiterHasCode)
       p.push("ARBITER_ADDRESS tiene código: tiene que ser una llave común");
     checks.push(
       p.length
         ? fail("cuentas", p.join("; "))
-        : ok("cuentas", "la cuenta de MetaMask y el árbitro son cuentas comunes"),
+        : ok("cuentas", "firma una cuenta, y el árbitro es una llave común"),
     );
   }
 
@@ -363,7 +386,7 @@ export function preflightChecks(f: PreflightFacts, spec: ContractSpec = ESCROW_1
 }
 
 /** Saldo pedido para el gas: tres veces lo que costarían 4 M de gas (el deploy
- *  y las seis transacciones gastan menos), con un piso de 0,003 ETH por la
+ *  gasta menos: ~2,7 M el del 1v1 y ~3,3 M el de Aleph), con un piso de 0,003 ETH por la
  *  parte de la tarifa que Base paga en L1. */
 export function requiredBalanceWei(gasPriceWei: bigint): bigint {
   const floor = 3n * 10n ** 15n;
@@ -372,7 +395,7 @@ export function requiredBalanceWei(gasPriceWei: bigint): bigint {
 }
 
 /** Saldo pedido para la prueba en Sepolia: diez veces lo que costarían 4 M de
- *  gas (las seis transacciones gastan ~3,2 M). Sin piso: es ETH de faucet, que
+ *  gas (el deploy gasta ~2,7 M). Sin piso: es ETH de faucet, que
  *  se consigue de a poco. */
 export function requiredTestBalanceWei(gasPriceWei: bigint): bigint {
   return gasPriceWei * 4_000_000n * 10n;
@@ -383,7 +406,6 @@ export interface DeployExpect {
   arbiter: string;
   platform: string;
   safe: string;
-  deployer: string;
 }
 
 export interface DeployFacts {
@@ -398,6 +420,8 @@ export interface DeployFacts {
         /** De las mesas del contrato (`ContractSpec.stakes`), las que permite. */
         allowedStakes: number[];
         owner: string;
+        /** ¿`owner` es el instalador que creó este escrow, con su código? */
+        ownerIsInstaller: boolean;
         pendingOwner: string;
         domain: { name: string; version: string; chainId: number; verifyingContract: string };
       }
@@ -499,11 +523,11 @@ export function deploymentChecks(
     );
     if (same(r.owner, e.safe) && same(r.pendingOwner, zeroAddress)) {
       checks.push(ok("duenio", `la dueña es la Safe (${e.safe})`));
-    } else if (same(r.owner, e.deployer) && same(r.pendingOwner, e.safe)) {
+    } else if (r.ownerIsInstaller && same(r.pendingOwner, e.safe)) {
       checks.push({
         id: "duenio",
         status: "pending",
-        msg: `falta que la Safe acepte: la dueña sigue siendo la cuenta de MetaMask hasta que la Safe firme acceptOwnership() en ${e.escrow}`,
+        msg: `falta que la Safe acepte: hasta que firme acceptOwnership() en ${e.escrow}, el dueño es el instalador (${r.owner}), que no puede cambiar nada`,
       });
     } else {
       checks.push(
@@ -556,22 +580,75 @@ export function runtimeCodeMatches(
   return mask(a) === mask(b);
 }
 
-/** La dirección del contrato en el registro de `forge script --broadcast`. */
-export function escrowFromBroadcast(
+/** Lo que dejó un `forge script --broadcast` del instalador. */
+export interface Install {
+  installer: string;
+  escrow: string;
+  /** null: forge anotó la transacción pero no llegó a mandarla. */
+  txHash: string | null;
+  reverted: boolean;
+}
+
+/** El escrow que crea un instalador: su primera creación (nonce 1). */
+const escrowOf = (installer: string) =>
+  getContractAddress({ from: installer as Hex, nonce: 1n }) as string;
+
+/** El deploy en el registro de forge. OJO: forge anota la dirección al simular,
+ *  antes de mandar nada; si el contrato existe lo dice la cadena (sendOutcome). */
+export function installFromBroadcast(
   run: unknown,
-  contract: ContractSpec["contract"] = "Escrow1v1",
-): string | null {
-  const txs = (run as { transactions?: unknown[] })?.transactions ?? [];
-  for (const tx of txs as {
-    transactionType?: string;
-    contractName?: string;
-    contractAddress?: string;
-  }[]) {
-    if (tx.transactionType === "CREATE" && tx.contractName === contract && tx.contractAddress) {
-      return tx.contractAddress;
-    }
+  spec: ContractSpec = ESCROW_1V1,
+): Install | null {
+  const { transactions = [], receipts = [] } = (run ?? {}) as {
+    transactions?: {
+      hash?: string | null;
+      transactionType?: string;
+      contractName?: string;
+      contractAddress?: string;
+    }[];
+    receipts?: { transactionHash?: string; status?: string; contractAddress?: string | null }[];
+  };
+  const tx = transactions.find(
+    (t) => t.transactionType === "CREATE" && t.contractName === spec.installer && t.contractAddress,
+  );
+  if (!tx) return null;
+  const receipt = receipts.find((x) => same(x.transactionHash, tx.hash ?? undefined));
+  const installer = receipt?.contractAddress ?? tx.contractAddress!;
+  return {
+    installer,
+    escrow: escrowOf(installer),
+    txHash: tx.hash ?? null,
+    reverted: receipt?.status === "0x0",
+  };
+}
+
+/** Qué pasó con la transacción, según el registro de forge y si hay código en
+ *  la dirección del escrow. */
+export function sendOutcome(
+  install: Install | null,
+  hasCodeOnChain: boolean,
+): { landed: boolean; msg: string } {
+  if (install && hasCodeOnChain) return { landed: true, msg: `desplegado: ${install.escrow}` };
+  if (!install || !install.txHash) {
+    return {
+      landed: false,
+      msg:
+        "no se mandó ninguna transacción que forge haya registrado. Mirá en la actividad de MetaMask " +
+        "que no haya quedado una a medias; si no hay nada, no se gastó nada y podés volver a correrlo",
+    };
   }
-  return null;
+  if (install.reverted) {
+    return {
+      landed: false,
+      msg: `la transacción ${install.txHash} falló en la red: no quedó ningún contrato`,
+    };
+  }
+  return {
+    landed: false,
+    msg:
+      `la transacción ${install.txHash} se mandó, pero el contrato todavía no figura: no lo corras de nuevo. ` +
+      `Mirala en el explorador y, cuando se confirme, releé el contrato ${install.escrow}`,
+  };
 }
 
 /** La respuesta de `getsourcecode` de la API de Etherscan v2 (Basescan). */
@@ -586,10 +663,24 @@ const DIR = dirname(fileURLToPath(import.meta.url));
 const TOOL_ENV = { ...process.env, PATH: `${homedir()}/.foundry/bin:${process.env.PATH ?? ""}` };
 
 /** `--browser` abre solo el navegador por defecto. Con NO_ABRIR_NAVEGADOR=1 no
- *  lo abre: la página queda en http://localhost:9545 para abrirla en el que
+ *  lo abre: la página queda en http://127.0.0.1:9545 para abrirla en el que
  *  tenga MetaMask. */
 const browserFlags = () =>
   process.env.NO_ABRIR_NAVEGADOR === "1" ? ["--browser", "--browser-disable-open"] : ["--browser"];
+
+/** Los pasos en la página de firma de forge, para la red `network`. */
+const signingSteps = (network: string, chainId: number) => `
+    Se abre una página en el navegador: http://127.0.0.1:9545 (abrila en Chrome,
+    donde está la extensión de MetaMask; hay unos 5 minutos para conectar).
+     1. En MetaMask, elegí la red ${network} ANTES de conectar.
+     2. En la página: MetaMask → Connect Wallet → Confirm Connection. El recuadro
+        "Connected" tiene que decir tu cuenta y ${network} (${chainId}). Si dice otra
+        red, tocá Disconnect y volvé al paso 1.
+     3. Sign & Send, y confirmá en MetaMask. Es UNA sola firma: crea el contrato
+        con todo configurado, o no crea nada.
+    En "Network fee" tiene que haber un monto en ETH: si dice "Paid by MetaMask",
+    tocalo y elegí ETH. No cierres la pestaña ni la terminal hasta que termine.
+`;
 
 const rpcUrl = () => process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org";
 const client = () => createPublicClient({ transport: http(rpcUrl()) });
@@ -634,6 +725,12 @@ export function withoutMetadata(code: Hex): Hex {
 function build(spec: ContractSpec): Artifact {
   run("forge", ["build", "--skip", "test"]);
   const file = join(DIR, `out/${spec.contract}.sol/${spec.contract}.json`);
+  return JSON.parse(readFileSync(file, "utf8")) as Artifact;
+}
+
+/** El instalador del contrato, ya compilado por `build`. */
+function installerArtifact(spec: ContractSpec): Artifact {
+  const file = join(DIR, `out/Instaladores.sol/${spec.installer}.json`);
   return JSON.parse(readFileSync(file, "utf8")) as Artifact;
 }
 
@@ -682,10 +779,25 @@ export function readApproved(spec: ContractSpec): ApprovedBuild | null {
   return a;
 }
 
-const hasCode = async (address: string, c: { getCode: PublicClient["getCode"] } = client()) => {
+type CodeReader = { getCode: PublicClient["getCode"] };
+
+const hasCode = async (address: string, c: CodeReader = client()) => {
   const code = await c.getCode({ address: address as Hex });
   return !!code && code !== "0x";
 };
+
+const isContract = async (address: string, c: CodeReader = client()) =>
+  isContractCode(await c.getCode({ address: address as Hex }));
+
+/** ¿Está el contrato? Un nodo público puede ir unos bloques atrás del que tomó
+ *  la transacción, o fallar justo ahí: se insiste un rato antes de decir que no. */
+async function waitForCode(address: string, c: CodeReader = client()): Promise<boolean> {
+  for (let i = 0; ; i++) {
+    if (await hasCode(address, c).catch(() => false)) return true;
+    if (i === 10) return false;
+    await new Promise((done) => setTimeout(done, 3_000));
+  }
+}
 
 const safeAbi = [
   {
@@ -735,7 +847,7 @@ async function chainFacts(env: Record<string, string | undefined>) {
   const accounts =
     valid("DEPLOYER_ADDRESS") && valid("ARBITER_ADDRESS")
       ? {
-          deployerHasCode: await hasCode(env.DEPLOYER_ADDRESS!),
+          deployerIsContract: await isContract(env.DEPLOYER_ADDRESS!),
           arbiterHasCode: await hasCode(env.ARBITER_ADDRESS!),
         }
       : null;
@@ -751,8 +863,13 @@ async function chainFacts(env: Record<string, string | undefined>) {
 async function gatherPreflight(spec: ContractSpec): Promise<PreflightFacts> {
   const env = process.env;
   let buildFacts: PreflightFacts["build"];
+  let installerCarries: boolean | null = null;
   try {
-    buildFacts = buildInfo(build(spec));
+    const artifact = build(spec);
+    buildFacts = buildInfo(artifact);
+    installerCarries = installerArtifact(spec).bytecode.object.includes(
+      artifact.bytecode.object.slice(2),
+    );
   } catch (e) {
     buildFacts = { error: (e as Error).message.split("\n")[0] };
   }
@@ -762,6 +879,7 @@ async function gatherPreflight(spec: ContractSpec): Promise<PreflightFacts> {
     git: gitFacts(),
     build: buildFacts,
     approved: readApproved(spec),
+    installerCarries,
     ...(await chainFacts(env)),
   };
 }
@@ -869,13 +987,23 @@ async function gatherDeployment(escrow: Hex, spec: ContractSpec): Promise<Deploy
       abi: escrowAbi,
       functionName: "eip712Domain",
     });
+    const owner = await read("owner");
+    const installer = installerArtifact(spec);
+    const ownerIsInstaller =
+      same(escrowOf(owner), escrow) &&
+      runtimeCodeMatches(
+        (await c.getCode({ address: owner })) ?? "0x",
+        installer.deployedBytecode.object,
+        installer.deployedBytecode.immutableReferences ?? {},
+      );
     reads = {
       usdc: await read("usdc"),
       arbiter: await read("arbiter"),
       platformWallet: await read("platformWallet"),
       feeBps: Number(await read("feeBps")),
       allowedStakes: spec.stakes.filter((_, i) => allowed[i]),
-      owner: await read("owner"),
+      owner,
+      ownerIsInstaller,
       pendingOwner: await read("pendingOwner"),
       domain: { name, version, chainId: Number(chainId), verifyingContract },
     };
@@ -907,28 +1035,28 @@ const print = (checks: Check[]) => {
 };
 const anyFail = (checks: Check[]) => checks.some((c) => c.status === "fail");
 
-/** El escrow del último `forge script --broadcast` de DeployMainnet.
- *  `notBefore` (epoch ms): si el registro es anterior, es de otro intento (forge
- *  falló antes de mandar nada) y no cuenta. */
-export function lastBroadcastEscrow(
-  notBefore?: number,
-  script = "DeployMainnet.s.sol",
+/** El último deploy que registró forge. `notBefore` (epoch ms): si el registro es
+ *  anterior, es de otro intento (forge falló antes de mandar nada) y no cuenta. */
+export function lastInstall({
+  spec = ESCROW_1V1,
+  notBefore,
+  script = spec.script,
   chainId = BASE_CHAIN_ID,
-  contract: ContractSpec["contract"] = "Escrow1v1",
-): string | null {
+}: {
+  spec?: ContractSpec;
+  notBefore?: number;
+  script?: string;
+  chainId?: number;
+} = {}): Install | null {
   const dir = process.env.FOUNDRY_BROADCAST || join(DIR, "broadcast");
-  const file = join(dir, script, String(chainId), "run-latest.json");
+  const file = join(dir, `${script}.s.sol`, String(chainId), "run-latest.json");
   if (!existsSync(file)) return null;
   if (notBefore !== undefined && statSync(file).mtimeMs < notBefore) return null;
-  return escrowFromBroadcast(JSON.parse(readFileSync(file, "utf8")), contract);
+  return installFromBroadcast(JSON.parse(readFileSync(file, "utf8")), spec);
 }
 
-/** Lo mismo, para el deploy a mainnet de `spec`. */
-const lastDeploy = (spec: ContractSpec, notBefore?: number) =>
-  lastBroadcastEscrow(notBefore, `${spec.script}.s.sol`, BASE_CHAIN_ID, spec.contract);
-
 function deployExpect(escrow: string): DeployExpect {
-  const missing = ["ARBITER_ADDRESS", "PLATFORM_WALLET", "SAFE_ADDRESS", "DEPLOYER_ADDRESS"].filter(
+  const missing = ["ARBITER_ADDRESS", "PLATFORM_WALLET", "SAFE_ADDRESS"].filter(
     (v) => !process.env[v],
   );
   if (missing.length)
@@ -938,12 +1066,11 @@ function deployExpect(escrow: string): DeployExpect {
     arbiter: process.env.ARBITER_ADDRESS!,
     platform: process.env.PLATFORM_WALLET!,
     safe: process.env.SAFE_ADDRESS!,
-    deployer: process.env.DEPLOYER_ADDRESS!,
   };
 }
 
 async function verify(spec: ContractSpec, escrowArg?: string): Promise<boolean> {
-  const escrow = escrowArg ?? lastDeploy(spec);
+  const escrow = escrowArg ?? lastInstall({ spec })?.escrow;
   if (!escrow || !isAddress(escrow, { strict: false })) {
     throw new Error("¿qué contrato? pasá la dirección: verificar <dirección>");
   }
@@ -954,8 +1081,25 @@ async function verify(spec: ContractSpec, escrowArg?: string): Promise<boolean> 
   return !anyFail(checks);
 }
 
-/** Los del constructor, iguales en los dos contratos. */
-function constructorArgs(): Hex {
+/** El instalador que creó `escrow`: el del registro de forge o, si la Safe
+ *  todavía no aceptó, el dueño actual. */
+async function installerOf(spec: ContractSpec, escrow: string): Promise<string> {
+  const last = lastInstall({ spec });
+  if (last && same(last.escrow, escrow)) return last.installer;
+  const owner = await client().readContract({
+    address: escrow as Hex,
+    abi: escrowAbi,
+    functionName: "owner",
+  });
+  if (same(escrowOf(owner), escrow)) return owner;
+  throw new Error(
+    `no sé qué instalador creó ${escrow}: corré "fuente" desde la máquina que hizo el deploy (usa packages/contracts/broadcast)`,
+  );
+}
+
+/** Los del constructor, iguales en los dos contratos: el dueño inicial es el
+ *  instalador. */
+function constructorArgs(installer: string): Hex {
   const e = deployExpect(zeroAddress);
   return encodeAbiParameters(
     [
@@ -965,12 +1109,13 @@ function constructorArgs(): Hex {
       { type: "uint16" },
       { type: "address" },
     ],
-    [USDC_BASE, e.arbiter as Hex, e.platform as Hex, FEE_BPS, e.deployer as Hex],
+    [USDC_BASE, e.arbiter as Hex, e.platform as Hex, FEE_BPS, installer as Hex],
   );
 }
 
 /** Verifica la fuente en Basescan (también la intenta `forge script --verify`). */
-function verifySource(spec: ContractSpec, escrow: string): boolean {
+async function verifySource(spec: ContractSpec, escrow: string): Promise<boolean> {
+  const installer = await installerOf(spec, escrow);
   const r = spawnSync(
     "forge",
     [
@@ -982,7 +1127,7 @@ function verifySource(spec: ContractSpec, escrow: string): boolean {
       "--etherscan-api-key",
       process.env.ETHERSCAN_API_KEY ?? "",
       "--constructor-args",
-      constructorArgs(),
+      constructorArgs(installer),
       "--watch",
     ],
     { cwd: DIR, env: TOOL_ENV, stdio: "inherit" },
@@ -1029,7 +1174,7 @@ async function deploy(spec: ContractSpec): Promise<boolean> {
   console.log(`
 ⚠️  ESTÁS POR DESPLEGAR EN BASE MAINNET — ESTO MANEJA DINERO REAL.
     Contrato                                 : ${spec.contract}
-    Firma (y dueña hasta que la Safe acepte): ${env.DEPLOYER_ADDRESS}  ← tu MetaMask
+    Firma (no queda con ningún poder)        : ${env.DEPLOYER_ADDRESS}  ← tu MetaMask
     Dueña final (Safe)                       : ${env.SAFE_ADDRESS}
     Árbitro (firma resultados y asientos)    : ${env.ARBITER_ADDRESS}
     Wallet de la comisión                    : ${env.PLATFORM_WALLET}
@@ -1037,12 +1182,7 @@ async function deploy(spec: ContractSpec): Promise<boolean> {
     Mesas                                    : ${spec.stakes.join(", ")} USDC
     USDC                                     : ${USDC_BASE}
     Build                                    : commit ${facts.approved?.commit} (${facts.approved?.basis})
-
-    Se abre una página en el navegador (http://localhost:9545): conectá ahí la
-    cuenta de MetaMask del deploy, en la red Base. MetaMask te va a pedir ${signatureCount(spec)}
-    firmas, una por vez: el contrato, ${spec.stakes.length === 1 ? "la mesa" : `las ${spec.stakes.length} mesas`} y el traspaso a la Safe.
-    No cierres esa pestaña ni la terminal hasta que termine.
-`);
+${signingSteps("Base", BASE_CHAIN_ID)}`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await rl.question("Escribí MAINNET en mayúsculas para confirmar: ");
   rl.close();
@@ -1065,7 +1205,6 @@ async function deploy(spec: ContractSpec): Promise<boolean> {
       "--sender",
       env.DEPLOYER_ADDRESS!,
       "--broadcast",
-      "--slow",
       "--verify",
       "--etherscan-api-key",
       env.ETHERSCAN_API_KEY!,
@@ -1082,16 +1221,19 @@ async function deploy(spec: ContractSpec): Promise<boolean> {
       },
     },
   );
-  const escrow = lastDeploy(spec, started);
-  if (!escrow) {
-    console.log(
-      `\n❌ forge terminó con código ${r.status} y no hay contrato desplegado en el registro.`,
-    );
+  const install = lastInstall({ spec, notBefore: started });
+  const outcome = sendOutcome(install, install ? await waitForCode(install.escrow) : false);
+  if (!install || !outcome.landed) {
+    console.log(`\n❌ forge terminó con código ${r.status}: ${outcome.msg}.`);
+    if (install?.txHash && !install.reverted) {
+      console.log(`   bash packages/contracts/${spec.launcher} verificar ${install.escrow}`);
+    }
     return false;
   }
+  const { escrow } = install;
   if (r.status !== 0) {
     console.log(
-      `\n⚠️  forge terminó con código ${r.status}, pero el contrato se desplegó: releyéndolo.`,
+      `\n⚠️  forge terminó con código ${r.status}, pero el contrato está en la red: releyéndolo.`,
     );
   }
 
@@ -1106,8 +1248,8 @@ async function deploy(spec: ContractSpec): Promise<boolean> {
 export const BASE_SEPOLIA_CHAIN_ID = 84532;
 const SEPOLIA_RPC = () => process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org";
 
-/** Manda las mismas 6 transacciones que el deploy real (PruebaMetaMask.s.sol),
- *  firmadas con MetaMask como el día del deploy (`--browser --slow --sender`),
+/** Manda la misma transacción que el deploy real (PruebaMetaMask.s.sol), firmada
+ *  con MetaMask como el día del deploy (`--browser --sender`),
  *  en Base Sepolia: sin plata real y sin la Safe. Después relee el contrato. */
 async function pruebaMetaMask(cuenta: string | undefined): Promise<boolean> {
   if (!cuenta || !isAddress(cuenta, { strict: false })) {
@@ -1120,10 +1262,8 @@ async function pruebaMetaMask(cuenta: string | undefined): Promise<boolean> {
     console.log(`❌ El nodo dice red ${chainId}, no Base Sepolia (${BASE_SEPOLIA_CHAIN_ID}).`);
     return false;
   }
-  if (await hasCode(cuenta, c)) {
-    console.log(
-      '❌ Esa cuenta tiene código (la "smart account" de MetaMask, EIP-7702). Usá una cuenta sin smart account.',
-    );
+  if (await isContract(cuenta, c)) {
+    console.log("❌ Esa dirección es un contrato, no una cuenta de MetaMask.");
     return false;
   }
   const wei = await c.getBalance({ address: cuenta as Hex });
@@ -1137,12 +1277,7 @@ async function pruebaMetaMask(cuenta: string | undefined): Promise<boolean> {
   console.log(`
 Prueba de la firma con MetaMask, en Base Sepolia (testnet, sin plata real).
     Cuenta: ${cuenta}  (${formatEther(wei)} ETH de prueba)
-
-    Se abre una página en el navegador (http://localhost:9545): conectá ahí esa
-    cuenta de MetaMask, en la red Base Sepolia. MetaMask te va a pedir 6 firmas,
-    una por vez, igual que el día del deploy. No cierres esa pestaña ni la
-    terminal hasta que termine.
-`);
+${signingSteps("Base Sepolia", BASE_SEPOLIA_CHAIN_ID)}`);
   const started = Date.now();
   const r = spawnSync(
     "forge",
@@ -1155,16 +1290,21 @@ Prueba de la firma con MetaMask, en Base Sepolia (testnet, sin plata real).
       "--sender",
       cuenta,
       "--broadcast",
-      "--slow",
       "-vv",
     ],
     { cwd: DIR, stdio: "inherit", env: TOOL_ENV },
   );
-  const escrow = lastBroadcastEscrow(started, "PruebaMetaMask.s.sol", BASE_SEPOLIA_CHAIN_ID);
-  if (!escrow) {
-    console.log(`\n❌ forge terminó con código ${r.status} y no quedó contrato en el registro.`);
+  const install = lastInstall({
+    notBefore: started,
+    script: "PruebaMetaMask",
+    chainId: BASE_SEPOLIA_CHAIN_ID,
+  });
+  const outcome = sendOutcome(install, install ? await waitForCode(install.escrow, c) : false);
+  if (!install || !outcome.landed) {
+    console.log(`\n❌ forge terminó con código ${r.status}: ${outcome.msg}.`);
     return false;
   }
+  const { escrow, installer } = install;
   const abi = parseAbi([
     "function owner() view returns (address)",
     "function pendingOwner() view returns (address)",
@@ -1185,12 +1325,12 @@ Prueba de la firma con MetaMask, en Base Sepolia (testnet, sin plata real).
   ]);
   const good =
     r.status === 0 &&
-    same(owner as string, cuenta) &&
+    same(owner as string, installer) &&
     same(pending as string, cuenta) &&
     mesas.every(Boolean);
   console.log(`
 ${good ? "✓" : "✗"} contrato de prueba: ${escrow}
-${same(owner as string, cuenta) ? "✓" : "✗"} dueño: ${owner}
+${same(owner as string, installer) ? "✓" : "✗"} dueño: ${owner} (el instalador, que no puede cambiar nada)
 ${same(pending as string, cuenta) ? "✓" : "✗"} dueño pendiente (el paso que el día real va a la Safe): ${pending}
 ${mesas.every(Boolean) ? "✓" : "✗"} mesas habilitadas: ${STAKES_USDC.filter((_, i) => mesas[i]).join(", ")} USDC
     https://sepolia.basescan.org/address/${escrow}
@@ -1213,7 +1353,7 @@ async function main(): Promise<number> {
       return (await verify(spec, arg)) ? 0 : 1;
     case "fuente":
       if (!arg) throw new Error("fuente <dirección>");
-      return verifySource(spec, arg) ? 0 : 1;
+      return (await verifySource(spec, arg)) ? 0 : 1;
     case "prueba-metamask":
       // Prueba la firma, no el contrato: es una sola para los dos.
       return (await pruebaMetaMask(arg)) ? 0 : 1;

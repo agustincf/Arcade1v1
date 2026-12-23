@@ -366,11 +366,13 @@ process).
 Source: `packages/contracts/.env.mainnet`, loaded by `deploy-base-mainnet.sh`
 (and by `deploy-base-mainnet-aleph.sh`, which uses the same variables) and read by `deploy-mainnet.ts` (checks, deploy, read-back). No private key is
 stored here by design — the deploy signs with MetaMask through forge's browser
-wallet (`forge script --browser --slow`).
+wallet (`forge script --browser`), and it is a single transaction: an installer
+contract (`script/Instaladores.sol`) creates the escrow, enables its tables and
+leaves the Safe as pending owner, all or nothing.
 The network (Base, `8453`), the USDC (Circle's
 `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), the fee (`1500` bps, the 15%
 the web shows) and the tables (1, 2, 5, 10 USDC) are **constants** in
-`script/DeployMainnet.s.sol`, not variables: `test/deploy-mainnet.test.ts`
+`script/DeployMainnet.s.sol` and `script/Instaladores.sol`, not variables: `test/deploy-mainnet.test.ts`
 ties them to the web's `PLATFORM_FEE`/`BET_AMOUNTS`. The code itself must be
 byte-for-byte the approved build pinned in `packages/contracts/build-aprobada.json`
 (pinned on 2026-12-11 over the pre-audit contract, by the owner's decision to
@@ -384,14 +386,14 @@ table, and its own approved build in `build-aprobada-aleph.json`. That file is
 ([report](auditorias/2026-12-21-revision-escrow-aleph.md)), after it has run on
 testnet; until then the installer refuses to deploy it.
 
-| Variable               | Required     | Default                    | Description                                                                                                                                                                                                                                         |
-| ---------------------- | ------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_MAINNET_RPC_URL` | Optional     | `https://mainnet.base.org` | RPC node used to deploy to Base mainnet. The checks refuse unless it reports chain `8453`.                                                                                                                                                          |
-| `DEPLOYER_ADDRESS`     | **Required** | none                       | The MetaMask account that signs the deploy (`forge --browser --sender`), new and without MetaMask's smart account. It is the owner only while it enables the tables; it must be a plain account (no code, no EIP-7702 delegation) with ETH for gas. |
-| `SAFE_ADDRESS`         | **Required** | none                       | The Safe multisig that ends up as owner (`transferOwnership` in the deploy, then the Safe calls `acceptOwnership()`). The checks require a contract that answers `getThreshold`/`getOwners`.                                                        |
-| `ARBITER_ADDRESS`      | **Required** | none                       | Same role as the testnet variable, but its private key must be held in a KMS/HSM or the hosting platform's secret store. Must be a plain account, distinct from the deploy account, the Safe and the fee wallet.                                    |
-| `PLATFORM_WALLET`      | **Required** | none                       | Wallet that receives the platform fee on mainnet. The checks refuse the USDC contract, and the read-back also refuses the escrow itself.                                                                                                            |
-| `ETHERSCAN_API_KEY`    | **Required** | none                       | Etherscan v2 API key, used to verify the source on Basescan (`forge script --verify`) and to check it afterwards.                                                                                                                                   |
+| Variable               | Required     | Default                    | Description                                                                                                                                                                                                                                                                                            |
+| ---------------------- | ------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BASE_MAINNET_RPC_URL` | Optional     | `https://mainnet.base.org` | RPC node used to deploy to Base mainnet. The checks refuse unless it reports chain `8453`.                                                                                                                                                                                                             |
+| `DEPLOYER_ADDRESS`     | **Required** | none                       | The MetaMask account that signs the deploy (`forge --browser --sender`), new, with ETH for gas. It never owns the escrow: the installer contract does, with no way to use it, until the Safe accepts. The checks refuse a contract address; MetaMask's smart account (an EIP-7702 delegation) is fine. |
+| `SAFE_ADDRESS`         | **Required** | none                       | The Safe multisig that ends up as owner (`transferOwnership` in the deploy, then the Safe calls `acceptOwnership()`). The checks require a contract that answers `getThreshold`/`getOwners`.                                                                                                           |
+| `ARBITER_ADDRESS`      | **Required** | none                       | Same role as the testnet variable, but its private key must be held in a KMS/HSM or the hosting platform's secret store. Must be a plain account, distinct from the deploy account, the Safe and the fee wallet.                                                                                       |
+| `PLATFORM_WALLET`      | **Required** | none                       | Wallet that receives the platform fee on mainnet. The checks refuse the USDC contract, and the read-back also refuses the escrow itself.                                                                                                                                                               |
+| `ETHERSCAN_API_KEY`    | **Required** | none                       | Etherscan v2 API key, used to verify the source on Basescan (`forge script --verify`) and to check it afterwards.                                                                                                                                                                                      |
 
 `OWNER_ADDRESS`, `USDC_ADDRESS` and `FEE_BPS` belonged to the previous version
 of this deploy: the checks refuse if they are still set to something other than

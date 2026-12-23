@@ -3,15 +3,14 @@
 # dueña final es una Safe. Todo lo que hace está en deploy-mainnet.ts:
 #   1. chequeos: el código es EXACTAMENTE el aprobado (build-aprobada.json), el
 #      árbol está limpio y el commit en main, la red es Base con el USDC real,
-#      la Safe es una Safe, la cuenta de MetaMask y el árbitro son cuentas comunes, y
-#      alcanza el gas. Si algo falla, no se firma nada.
-#   2. confirmación (escribir MAINNET) y deploy: el contrato, las 4 mesas y el
-#      traspaso a la Safe (6 firmas en MetaMask), y la fuente a Basescan.
+#      la Safe es una Safe, el árbitro es una llave común y alcanza el gas. Si algo falla, no se firma nada.
+#   2. confirmación (escribir MAINNET) y deploy: UNA firma en MetaMask, que crea el
+#      contrato con las 4 mesas y el traspaso a la Safe, y la fuente a Basescan.
 #   3. relectura del contrato desplegado, y los pasos que siguen (la Safe
 #      acepta, el árbitro y la web apuntan al contrato).
 #
-# Requisitos: MetaMask en el navegador, en la red Base, con la cuenta del deploy
-# (nueva, sin "smart account") y ETH real en Base; la firma ya probada en
+# Requisitos: la extensión de MetaMask en Chrome, en la red Base, con la cuenta
+# del deploy (nueva) y ETH real en Base; la firma ya probada en
 # testnet con prueba-metamask-sepolia.sh;
 # `npm ci` en la raíz, y packages/contracts/.env.mainnet con DEPLOYER_ADDRESS
 # (la cuenta de MetaMask), SAFE_ADDRESS, ARBITER_ADDRESS, PLATFORM_WALLET,

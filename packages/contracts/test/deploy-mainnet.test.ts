@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getContractAddress } from "viem";
 import { BET_AMOUNTS, PLATFORM_FEE } from "../../../apps/web/app/lib/config.js";
 import {
   BASE_CHAIN_ID,
@@ -20,8 +21,10 @@ import {
   preflightChecks,
   deploymentChecks,
   runtimeCodeMatches,
-  escrowFromBroadcast,
-  lastBroadcastEscrow,
+  installFromBroadcast,
+  lastInstall,
+  sendOutcome,
+  isContractCode,
   basescanStatus,
   requiredBalanceWei,
   requiredTestBalanceWei,
@@ -70,9 +73,19 @@ const GOOD: PreflightFacts = {
   chainId: BASE_CHAIN_ID,
   usdcHasCode: true,
   safe: { hasCode: true, threshold: 2, owners: [A("6"), A("7"), A("8")] },
-  accounts: { deployerHasCode: false, arbiterHasCode: false },
+  installerCarries: true,
+  accounts: { deployerIsContract: false, arbiterHasCode: false },
   balance: { wei: 10n ** 18n, requiredWei: 10n ** 16n },
 };
+
+/** Las mesas que habilita un instalador (script/Instaladores.sol), en USDC. */
+function installerStakes(name: string): number[] {
+  const sol = readFileSync(new URL("../script/Instaladores.sol", import.meta.url), "utf8");
+  const body = sol.split(/^contract /m).find((c) => c.startsWith(`${name} `)) ?? "";
+  return [...body.matchAll(/setAllowedStake\(([\d_]+), true\)/g)].map(
+    (m) => Number(m[1].replace(/_/g, "")) / 1_000_000,
+  );
+}
 
 const failed = (checks: Check[]) => checks.filter((c) => c.status === "fail").map((c) => c.id);
 const msgOf = (checks: Check[], id: string) => checks.find((c) => c.id === id)?.msg ?? "";
@@ -188,13 +201,35 @@ test("la Safe tiene que ser un contrato que conteste como una Safe", () => {
   assert.match(msgOf(single, "safe"), /1 de 1/);
 });
 
-test("la cuenta del deploy y la llave del árbitro no pueden tener código (delegación EIP-7702)", () => {
-  const c = preflightChecks({
+test("la llave del árbitro no puede tener código, y la cuenta del deploy no puede ser un contrato", () => {
+  const dep = preflightChecks({
     ...GOOD,
-    accounts: { deployerHasCode: true, arbiterHasCode: false },
+    accounts: { deployerIsContract: true, arbiterHasCode: false },
   });
-  assert.deepEqual(failed(c), ["cuentas"]);
-  assert.match(msgOf(c, "cuentas"), /DEPLOYER_ADDRESS/);
+  assert.deepEqual(failed(dep), ["cuentas"]);
+  assert.match(msgOf(dep, "cuentas"), /DEPLOYER_ADDRESS/);
+  const arb = preflightChecks({
+    ...GOOD,
+    accounts: { deployerIsContract: false, arbiterHasCode: true },
+  });
+  assert.deepEqual(failed(arb), ["cuentas"]);
+  assert.match(msgOf(arb, "cuentas"), /ARBITER_ADDRESS/);
+});
+
+test("la smart account de MetaMask (delegación EIP-7702) no es un contrato: puede firmar el deploy", () => {
+  assert.equal(isContractCode(undefined), false);
+  assert.equal(isContractCode("0x"), false);
+  assert.equal(isContractCode("0xef010063c0c19a282a1b52b07dd5a65b58948a07dae32b"), false);
+  assert.equal(isContractCode("0x6080604052"), true);
+  // El prefijo solo, o con otro largo, no es una delegación.
+  assert.equal(isContractCode("0xef0100"), true);
+});
+
+test("el instalador tiene que llevar adentro el contrato aprobado", () => {
+  const c = preflightChecks({ ...GOOD, installerCarries: false });
+  assert.deepEqual(failed(c), ["instalador"]);
+  const noBuild = preflightChecks({ ...GOOD, build: { error: "x" }, installerCarries: null });
+  assert.deepEqual(failed(noBuild), ["build"]);
 });
 
 test("saldo que no alcanza para el gas: no", () => {
@@ -243,13 +278,14 @@ test("la prueba en Sepolia pide saldo según el gas del momento, sin piso", () =
 
 // ---- Después del deploy -------------------------------------------------------
 
-const ESCROW = A("e");
+const INSTALLER = A("d");
+/** El escrow lo crea el instalador, con su primer nonce. */
+const ESCROW = getContractAddress({ from: INSTALLER as `0x${string}`, nonce: 1n });
 const EXPECT: DeployExpect = {
   escrow: ESCROW,
   arbiter: ENV.ARBITER_ADDRESS,
   platform: ENV.PLATFORM_WALLET,
   safe: ENV.SAFE_ADDRESS,
-  deployer: ENV.DEPLOYER_ADDRESS,
 };
 
 /** Recién desplegado: la Safe todavía no aceptó. */
@@ -262,7 +298,8 @@ const DEPLOYED: DeployFacts = {
     platformWallet: ENV.PLATFORM_WALLET,
     feeBps: FEE_BPS,
     allowedStakes: STAKES_USDC,
-    owner: ENV.DEPLOYER_ADDRESS,
+    owner: INSTALLER,
+    ownerIsInstaller: true,
     pendingOwner: ENV.SAFE_ADDRESS,
     domain: {
       name: "Arcade1v1Escrow",
@@ -285,7 +322,12 @@ test("recién desplegado: todo coincide y falta que la Safe acepte", () => {
 });
 
 test("la Safe aceptó: la dueña es la Safe", () => {
-  const reads = { ...DEPLOYED.reads, owner: ENV.SAFE_ADDRESS, pendingOwner: A("0") };
+  const reads = {
+    ...DEPLOYED.reads,
+    owner: ENV.SAFE_ADDRESS,
+    ownerIsInstaller: false,
+    pendingOwner: A("0"),
+  };
   const c = deploymentChecks(EXPECT, { ...DEPLOYED, reads } as DeployFacts);
   assert.equal(statusOf(c, "duenio"), "ok");
 });
@@ -298,8 +340,11 @@ test("cada parámetro que no coincide falla con su nombre", () => {
     [{ platformWallet: A("9") }, "plataforma"],
     [{ feeBps: 1000 }, "comision"],
     [{ allowedStakes: [1, 2, 10] }, "mesas"],
-    [{ owner: A("9"), pendingOwner: A("0") }, "duenio"],
-    // La cuenta del deploy sigue de dueña pero el traspaso no se hizo (o va a otro lado).
+    [{ owner: A("9"), ownerIsInstaller: false, pendingOwner: A("0") }, "duenio"],
+    // La dueña es una cuenta y no el instalador, aunque la Safe esté pendiente:
+    // mientras tanto podría cambiar el árbitro o la wallet de la comisión.
+    [{ owner: ENV.DEPLOYER_ADDRESS, ownerIsInstaller: false }, "duenio"],
+    // El instalador sigue de dueño pero el traspaso no se hizo (o va a otro lado).
     [{ pendingOwner: A("0") }, "duenio"],
     [{ pendingOwner: A("9") }, "duenio"],
     [{ domain: { ...base.domain, version: "1" } }, "dominio"],
@@ -359,15 +404,70 @@ test("el código sin la metadata que solc pega al final", () => {
   assert.equal(withoutMetadata("0x600160aabbccdd0004"), "0x600160");
 });
 
-test("la dirección del escrow sale del registro del deploy de forge", () => {
-  const run = {
-    transactions: [
-      { transactionType: "CREATE", contractName: "Escrow1v1", contractAddress: ESCROW },
-      { transactionType: "CALL", contractName: "Escrow1v1", contractAddress: ESCROW },
-    ],
-  };
-  assert.equal(escrowFromBroadcast(run), ESCROW);
-  assert.equal(escrowFromBroadcast({ transactions: [] }), null);
+/** Lo que deja forge en run-latest.json con la única transacción del deploy. */
+const HASH_TX = K("7");
+const RUN = {
+  transactions: [
+    {
+      hash: HASH_TX,
+      transactionType: "CREATE",
+      contractName: "Instalador1v1",
+      contractAddress: INSTALLER,
+    },
+  ],
+  receipts: [{ transactionHash: HASH_TX, status: "0x1", contractAddress: INSTALLER }],
+};
+
+test("el escrow sale del instalador que quedó en el registro de forge", () => {
+  assert.deepEqual(installFromBroadcast(RUN), {
+    installer: INSTALLER,
+    escrow: ESCROW,
+    txHash: HASH_TX,
+    reverted: false,
+  });
+  assert.equal(installFromBroadcast({ transactions: [] }), null);
+  // El recibo manda: si la cuenta usó otro nonce, la dirección real es la suya.
+  const other = installFromBroadcast({
+    ...RUN,
+    receipts: [{ transactionHash: HASH_TX, status: "0x1", contractAddress: A("c") }],
+  });
+  assert.equal(other?.installer, A("c"));
+  assert.equal(other?.escrow, getContractAddress({ from: A("c") as `0x${string}`, nonce: 1n }));
+});
+
+test("forge anota la dirección ANTES de mandar: sin código en la red, no hay deploy", () => {
+  // Pasó en el ensayo del 2026-12-23: MetaMask estaba en otra red, no se mandó
+  // nada, y el instalador siguió como si el contrato existiera.
+  const unsent = installFromBroadcast({
+    transactions: [{ ...RUN.transactions[0], hash: null }],
+    receipts: [],
+  });
+  assert.equal(unsent?.txHash, null);
+  const none = sendOutcome(unsent, false);
+  assert.equal(none.landed, false);
+  assert.match(none.msg, /no se mandó/);
+
+  assert.equal(sendOutcome(null, false).landed, false);
+
+  // Mandada y sin confirmar: repetirlo gastaría dos veces.
+  const sent = sendOutcome(installFromBroadcast({ ...RUN, receipts: [] }), false);
+  assert.equal(sent.landed, false);
+  assert.match(sent.msg, new RegExp(HASH_TX));
+  assert.match(sent.msg, /no lo corras de nuevo/);
+
+  const reverted = sendOutcome(
+    installFromBroadcast({
+      ...RUN,
+      receipts: [{ transactionHash: HASH_TX, status: "0x0", contractAddress: INSTALLER }],
+    }),
+    false,
+  );
+  assert.equal(reverted.landed, false);
+  assert.match(reverted.msg, /falló en la red/);
+
+  // Lo que dice la cadena manda sobre el registro.
+  assert.equal(sendOutcome(unsent, true).landed, true);
+  assert.equal(sendOutcome(installFromBroadcast(RUN), true).landed, true);
 });
 
 test("un registro de deploy anterior al que se acaba de correr no cuenta", () => {
@@ -375,22 +475,15 @@ test("un registro de deploy anterior al que se acaba de correr no cuenta", () =>
   const runDir = join(dir, "DeployMainnet.s.sol", String(BASE_CHAIN_ID));
   mkdirSync(runDir, { recursive: true });
   const file = join(runDir, "run-latest.json");
-  writeFileSync(
-    file,
-    JSON.stringify({
-      transactions: [
-        { transactionType: "CREATE", contractName: "Escrow1v1", contractAddress: ESCROW },
-      ],
-    }),
-  );
+  writeFileSync(file, JSON.stringify(RUN));
   const old = new Date(Date.now() - 3_600_000);
   utimesSync(file, old, old);
   const prev = process.env.FOUNDRY_BROADCAST;
   process.env.FOUNDRY_BROADCAST = dir;
   try {
-    assert.equal(lastBroadcastEscrow(), ESCROW, "sin límite: el último registro");
+    assert.equal(lastInstall()?.escrow, ESCROW, "sin límite: el último registro");
     // forge falló antes de mandar nada: el registro es de un intento anterior.
-    assert.equal(lastBroadcastEscrow(Date.now() - 60_000), null);
+    assert.equal(lastInstall({ notBefore: Date.now() - 60_000 }), null);
   } finally {
     if (prev === undefined) delete process.env.FOUNDRY_BROADCAST;
     else process.env.FOUNDRY_BROADCAST = prev;
@@ -420,8 +513,22 @@ test("el script de Solidity usa las mismas constantes que el verificador", () =>
   assert.equal(num(/FEE_BPS\s*=\s*([\d_]+);/), FEE_BPS);
   assert.equal(num(/BASE_CHAIN_ID\s*=\s*([\d_]+);/), BASE_CHAIN_ID);
   assert.equal(/USDC_BASE\s*=\s*(0x[0-9a-fA-F]{40});/.exec(sol)?.[1], USDC_BASE);
-  const stakes = [...sol.matchAll(/setAllowedStake\(([\d_]+), true\)/g)].map(
-    (m) => Number(m[1].replace(/_/g, "")) / 1_000_000,
-  );
-  assert.deepEqual(stakes, STAKES_USDC);
+  assert.match(sol, /new Instalador1v1\(USDC_BASE, arbiter, platform, FEE_BPS, safe\)/);
+  assert.deepEqual(installerStakes("Instalador1v1"), STAKES_USDC);
+});
+
+test("el deploy y su ensayo mandan una sola transacción, la misma", () => {
+  // Una llamada suelta la puede mandar MetaMask por su intermediario ("Paid by
+  // MetaMask"), y el deploy queda a medias. Todo va en la creación.
+  for (const [file, contract] of [
+    ["DeployMainnet", "Instalador1v1"],
+    ["PruebaMetaMask", "Instalador1v1"],
+    ["DeployMainnetAleph", "InstaladorAleph"],
+  ]) {
+    const sol = readFileSync(new URL(`../script/${file}.s.sol`, import.meta.url), "utf8");
+    const sent = /vm\.startBroadcast\(\w+\);([\s\S]*?)vm\.stopBroadcast\(\);/.exec(sol)?.[1] ?? "";
+    const lines = sent.split("\n").filter((l) => l.trim() && !l.trim().startsWith("//"));
+    assert.equal(lines.length, 1, `${file}: ${sent}`);
+    assert.match(lines[0], new RegExp(`= new ${contract}\\(`));
+  }
 });

@@ -69,8 +69,8 @@ fail() {
 expect() { echo "$1" | grep -q -E "$2" || fail "falta en la salida: $2" "$1"; }
 
 # Cuentas NUEVAS, derivadas de un rótulo: las de siempre de anvil tienen código
-# en Base real (una delegación EIP-7702), y el deploy se niega a desplegar desde
-# una cuenta así. El bloque es fijo, así que estas siguen vacías para siempre.
+# en Base real (una delegación EIP-7702), y el árbitro no puede ser una cuenta
+# así. El bloque es fijo, así que estas siguen vacías para siempre.
 key() { cast keccak "arcade1v1/check-mainnet-deploy/$1"; }
 addr() { cast wallet address --private-key "$1"; }
 DEPLOYER_KEY=$(key deployer)
@@ -83,6 +83,12 @@ PLATFORM=$(addr "$(key platform)")
 for a in "$DEPLOYER" "$SAFE_OWNER"; do
   cast rpc anvil_setBalance "$a" 0x56BC75E2D63100000 --rpc-url "$RPC" >/dev/null # 100 ETH
 done
+
+# Quien firma tiene la "smart account" de MetaMask (la delegación EIP-7702 a su
+# contrato, el mismo en Base): MetaMask la prende sola si paga el gas de algo, y el
+# deploy tiene que andar igual.
+cast rpc anvil_setCode "$DEPLOYER" 0xef010063c0c19a282a1b52b07dd5a65b58948a07dae32b \
+  --rpc-url "$RPC" >/dev/null
 
 # La "Safe": test/MockSafe.sol, con un dueño.
 SAFE=$(forge create test/MockSafe.sol:MockSafe --rpc-url "$RPC" --private-key "$SAFE_OWNER_KEY" \
@@ -121,14 +127,18 @@ echo "--- 2) Deploy en la copia de Base (firma una clave de prueba, no MetaMask)
 forge script "script/$SCRIPT.s.sol:$SCRIPT" --rpc-url "$RPC" \
   --private-key "$DEPLOYER_KEY" --sender "$DEPLOYER" --broadcast >"$TMP/deploy.log" 2>&1 ||
   fail "el deploy falló" "$(cat "$TMP/deploy.log")"
-echo "✓ desplegado"
+# Todo en una transacción: una llamada suelta la puede mandar MetaMask por su
+# intermediario y dejar el deploy a medias (script/Instaladores.sol).
+NONCE=$(cast nonce "$DEPLOYER" --rpc-url "$RPC")
+[ "$NONCE" = 1 ] || fail "el deploy mandó $NONCE transacciones: tiene que ser una sola"
+echo "✓ desplegado, en una sola transacción"
 
 echo "--- 3) verificar: todo coincide y la Safe todavía no aceptó ---"
 OUT=$(installer verificar 2>&1) || fail "verificar falló" "$OUT"
 for id in codigo red usdc arbitro plataforma comision mesas dominio; do
   expect "$OUT" "✓ \[$id\]"
 done
-expect "$OUT" "⏳ \[duenio\]"
+expect "$OUT" "⏳ \[duenio\].*el dueño es el instalador"
 ESCROW=$(echo "$OUT" | sed -n "s/^$CONTRACT: //p")
 [ -n "$ESCROW" ] || fail "verificar no dijo la dirección" "$OUT"
 echo "$OUT"
@@ -155,7 +165,7 @@ echo "✓ otro contrato (el USDC): falla"
 echo "--- 6) chequeos lee la red, el USDC, la Safe y el saldo ---"
 OUT=$(installer chequeos 2>&1 || true)
 echo "$OUT"
-for id in red usdc safe saldo cuentas; do
+for id in instalador red usdc safe saldo cuentas; do
   expect "$OUT" "✓ \[$id\]"
 done
 echo "✓ chequeos de la cadena en orden"
