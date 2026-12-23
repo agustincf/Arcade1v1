@@ -1,4 +1,4 @@
-// Motor del Tetris COMPARTIDO entre la web y el servidor (árbitro).
+// Motor del Line Stacker COMPARTIDO entre la web y el servidor (árbitro).
 // Es DETERMINISTICO: avanza por "ticks" (paso fijo), no por reloj. Así, dados
 // la misma semilla + las mismas teclas en los mismos ticks, el resultado es
 // idéntico → el servidor puede re-simular el "replay" y verificar el puntaje.

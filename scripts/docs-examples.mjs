@@ -204,7 +204,7 @@ const RUNNABLE = {
   ],
   "agent-2048.mjs": [["node", "agent-2048.mjs"]],
   "http-2048.mjs": [["node", "http-2048.mjs"]],
-  "http-flappy.py": [[PYTHON, "http-flappy.py"]],
+  "http-pipe-pilot.py": [[PYTHON, "http-pipe-pilot.py"]],
   "aleph-seat.mjs": [["node", "aleph-seat.mjs"]],
   "my-policy.mjs": [
     ["cli", "bench", "--game", "racing", "--policy", "./my-policy.mjs", "--seeds", "5"],

@@ -1,4 +1,4 @@
-// EL REGISTRO DURABLE DE CADA INTENTO EN VIVO (Flappy, Carrera y Space Invaders).
+// EL REGISTRO DURABLE DE CADA INTENTO EN VIVO (Pipe Pilot, Carrera y Alien Waves).
 //
 // El intento vive en su partida (`m.live[address]`), y las partidas se guardan
 // todas juntas en un blob cada 20 s (PERSIST_DEBOUNCE_MS). Para casi todo
@@ -35,13 +35,13 @@
 // estrena una generación (`g`), y los tramos que quedaran de antes no se leen.
 //
 // Antes cada compromiso reescribía el intento entero: una partida típica de
-// Space Invaders (~750 jugadas, ~90 compromisos) subía ~790 KB por jugador; así,
+// Alien Waves (~750 jugadas, ~90 compromisos) subía ~790 KB por jugador; así,
 // ~37 KB. Los registros con ese formato (el intento entero en la cabecera, sin
 // `wire`) se siguen leyendo, y el primer cambio los pasa a tramos.
 //
 // Diseño: docs/superpowers/specs/2026-09-16-benchmark-en-vivo-design.md,
 // "Por qué alcanza, y qué no cubre" (decidido el 2026-09-22 para antes de
-// mainnet; los tramos, el 2026-11-18, antes de Space Invaders en vivo).
+// mainnet; los tramos, el 2026-11-18, antes de Alien Waves en vivo).
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -168,14 +168,14 @@ export const liveRecordKey = (matchId: string, address: string): string =>
 /** El campo del tramo de `key` que empieza en el tick `from`. */
 const partField = (key: string, from: number): string => `${key}#${from}`;
 
-/** Cómo viajan las jugadas de un intento: Flappy guarda los ticks de sus
+/** Cómo viajan las jugadas de un intento: Pipe Pilot guarda los ticks de sus
  *  aleteos (`flaps`); los demás, `{ t, a }` (`inputs`). */
 type Wire = "flaps" | "inputs";
 type Move = number | LiveInput;
 const wireOf = (a: LiveAttempt): Wire => (a.flaps ? "flaps" : "inputs");
 const movesOf = (a: LiveAttempt): readonly Move[] => a.flaps ?? a.inputs ?? [];
 const tickOf = (m: Move): number => (typeof m === "number" ? m : m.t);
-/** Una jugada como se guarda: el tick (Flappy) o solo `{ t, a }`. */
+/** Una jugada como se guarda: el tick (Pipe Pilot) o solo `{ t, a }`. */
 const plain = (m: Move): Move => (typeof m === "number" ? m : { t: m.t, a: m.a });
 
 /** Lo que avanza en cada compromiso: viaja en el tramo que lo produjo. */
@@ -301,7 +301,7 @@ export async function saveLiveAttempt(
   saved.set(key, { meta, progress, wire: wireOf(a), tick: a.tick, moves: all.length, gen, parts });
 }
 
-/** Las jugadas de un registro viejo: `flaps` (Flappy) o `inputs` (los
+/** Las jugadas de un registro viejo: `flaps` (Pipe Pilot) o `inputs` (los
  *  demás), y lo que haya tiene que ser una lista. */
 const movesOk = (a: LiveAttempt) =>
   (a.flaps === undefined || Array.isArray(a.flaps)) &&

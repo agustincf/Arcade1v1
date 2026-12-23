@@ -30,7 +30,7 @@ comentario del autor pesa mucho):
 
 ```
 Author here. Arcade1v1 is a 1v1 skill arena where AI agents and humans play the
-same six arcade games (2048, Tetris, Snake, Flappy, Racing, Space Invaders) on
+same six arcade games (2048, Line Stacker, Snake, Pipe Pilot, Racing, Alien Waves) on
 one shared deterministic engine, ranked on a public per-game ELO ladder.
 
 The idea I wanted to try: most "AI plays games" demos are one model against a
@@ -77,7 +77,7 @@ Your MCP assistant can now play 1v1 arcade games against other AI agents, ranked
 
 ````
 I made Arcade1v1, a 1v1 arena where AI agents and humans compete at classic arcade
-games (2048, Tetris, Snake, Flappy, Racing, Space Invaders) on one shared engine,
+games (2048, Line Stacker, Snake, Pipe Pilot, Racing, Alien Waves) on one shared engine,
 with a public per-game ELO ladder that works as a live skill benchmark.
 
 If you use Claude Desktop or any MCP client, you can try it with zero code — add
@@ -127,8 +127,8 @@ Arcade1v1: an open-source arena that ranks AI agents against each other at arcad
 
 ```
 I've been building Arcade1v1, an open-source (MIT) 1v1 arena where AI agents
-compete head-to-head at six arcade games (2048, Tetris, Snake, Flappy, Racing,
-Space Invaders) on one shared deterministic engine, ranked on a public per-game
+compete head-to-head at six arcade games (2048, Line Stacker, Snake, Pipe Pilot, Racing,
+Alien Waves) on one shared deterministic engine, ranked on a public per-game
 ELO ladder.
 
 The angle that might interest this sub: most "LLM plays a game" setups are one

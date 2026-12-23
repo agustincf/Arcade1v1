@@ -20,8 +20,8 @@ export const LIVE_LEAD_TICKS = 15;
 export const MAX_COMMIT_TICKS = 3_600;
 
 /** Desde qué versión de reglas se juega en vivo cada juego. El interruptor de
- *  cada uno es su `RULES_V` (rules.ts): Flappy está en vivo desde la v2;
- *  Carrera, desde la v3; Invaders, desde la v2 (mientras `RULES_V.invaders`
+ *  cada uno es su `RULES_V` (rules.ts): Pipe Pilot está en vivo desde la v2;
+ *  Carrera, desde la v3; Alien Waves, desde la v2 (mientras `RULES_V.invaders`
  *  siga en 1, con semilla). */
 export const LIVE_SINCE_RULES_V: Record<string, number> = { flappy: 2, racing: 3, invaders: 2 };
 
@@ -151,14 +151,14 @@ export function checkLiveReveals(
 // (flappy-live.ts, racing-live.ts, invaders-live.ts) y con sus jugadas como
 // `{ t, a }`.
 
-/** Una jugada: la acción `a` en el tick `t` (absoluto). En Flappy, `a` es "f". */
+/** Una jugada: la acción `a` en el tick `t` (absoluto). En Pipe Pilot, `a` es "f". */
 export interface LiveInput {
   t: number;
   a: string;
 }
 
 /** Lo que devuelve una decisión por tick: `true`/`false` en un juego de una
- *  sola acción (Flappy: aletear o no), una acción, varias, o nada. */
+ *  sola acción (Pipe Pilot: aletear o no), una acción, varias, o nada. */
 export type LiveDecision = boolean | string | readonly string[] | null | undefined;
 
 /** Un juego que se juega EN VIVO: cómo se arma su motor con la fuente de azar,
@@ -173,9 +173,9 @@ export interface LiveGame<E> {
   /** Cuántos valores al azar consumirían los próximos `ticks` ticks, sin
    *  tocar el motor. Exacto mientras se juega: no depende de las jugadas. */
   drawsWithin(engine: E, ticks: number): number;
-  /** Ticks que no cuentan (Flappy: sin aletear, antes del primer aleteo). */
+  /** Ticks que no cuentan (Pipe Pilot: sin aletear, antes del primer aleteo). */
   idle?(engine: E, actions: readonly string[]): boolean;
-  /** Cómo viajan las jugadas: Flappy manda `flaps` (los ticks de sus
+  /** Cómo viajan las jugadas: Pipe Pilot manda `flaps` (los ticks de sus
    *  aleteos); los demás, `inputs`. */
   wire: "flaps" | "inputs";
   actions: readonly string[];
@@ -225,7 +225,7 @@ export function liveInputsByTick(inputs: readonly LiveInput[]): Map<number, stri
 }
 
 /** Las acciones de una decisión. `true` vale solo en un juego de una acción
- *  (Flappy); una acción que el juego no tiene es un error de quien decide. */
+ *  (Pipe Pilot); una acción que el juego no tiene es un error de quien decide. */
 export function liveActions(game: LiveGame<unknown>, decision: LiveDecision): string[] {
   if (decision === null || decision === undefined || decision === false) return [];
   if (decision === true) {

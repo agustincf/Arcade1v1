@@ -11,6 +11,7 @@ import { BET_AMOUNTS, getPayout, PLATFORM_FEE, VIP_BET, IS_MAINNET } from "@/app
 import { onchainEnabled } from "@/app/lib/escrow";
 import { HelpTip } from "@/app/components/onboarding/HelpTip";
 import { PixelIcon } from "@/app/components/PixelIcon";
+import { gamePath } from "@/app/lib/gamePath";
 
 export function TableClient({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = use(params);
@@ -44,7 +45,7 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
     );
   }
 
-  // 2048, Tetris y Snake no tienen mesas de plata (solo los juegos en vivo:
+  // 2048, Line Stacker y Snake no tienen mesas de plata (solo los juegos en vivo:
   // `hasPaidTables`). Su página ofrece la ladder gratis y lleva a los que sí.
   const paid = hasPaidTables(game.id);
   const bet = paid ? selected : 0;
@@ -112,7 +113,7 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
 
           <div className={paid ? "mt-5" : ""}>
             <Link
-              href={`/game/${gameId}/match?bet=${bet}`}
+              href={`${gamePath(gameId)}/match?bet=${bet}`}
               className="btn3d btn3d--magenta w-full text-center"
             >
               <PixelIcon name="play" className="mr-2" />
@@ -137,7 +138,7 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
             )}
             {bet === 0 && (
               <p className="text-center">
-                <Link href={`/game/${gameId}/match?free=1`} className="volver">
+                <Link href={`${gamePath(gameId)}/match?free=1`} className="volver">
                   {t("table.practice")}
                 </Link>
               </p>
@@ -163,7 +164,7 @@ export function TableClient({ params }: { params: Promise<{ gameId: string }> })
                 <span key={g.id}>
                   {i > 0 && ", "}
                   <Link
-                    href={`/game/${g.id}`}
+                    href={gamePath(g.id)}
                     className="toque text-(--color-accent-2) underline underline-offset-2"
                   >
                     {t(`game.${g.id}.name`)}

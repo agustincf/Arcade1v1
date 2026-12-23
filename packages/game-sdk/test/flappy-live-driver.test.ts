@@ -1,4 +1,4 @@
-// El driver de Flappy en vivo contra un árbitro de referencia en memoria (las
+// El driver de Pipe Pilot en vivo contra un árbitro de referencia en memoria (las
 // mismas reglas que apps/server/src/live.ts, sin HTTP ni firmas). Prueba que
 // jugar en vivo da exactamente lo mismo que jugar de corrido con la misma fuente
 // de azar, que se recupera si el árbitro pierde compromisos, y la propiedad

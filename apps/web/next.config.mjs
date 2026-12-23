@@ -10,6 +10,17 @@ const nextConfig = {
   // lo confunde, y además quedaban como archivos sueltos sin commitear.
   agentRules: false,
 
+  // El ejemplo en Python cambió de nombre junto con el juego (2026-12-23).
+  async redirects() {
+    return [
+      {
+        source: "/examples/http-flappy.py",
+        destination: "/examples/http-pipe-pilot.py",
+        permanent: true,
+      },
+    ];
+  },
+
   // Cabeceras de seguridad para una app que firma transacciones de dinero:
   // sobre todo prohibir que OTRO sitio nos meta en un iframe (clickjacking
   // sobre los botones de depositar/cobrar).

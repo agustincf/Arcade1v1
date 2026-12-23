@@ -15,6 +15,7 @@ import { PlayerLines } from "@/app/components/PlayerLines";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { agentTag } from "@/app/lib/agent-tag";
 import { getRecentMatches, warmUpArbiter, type RecentMatch } from "@/app/lib/arbiter";
+import { gamePath } from "@/app/lib/gamePath";
 
 const IDS = ["all", ...GAMES.filter((g) => g.status === "live").map((g) => g.id)];
 
@@ -68,7 +69,7 @@ export default function WatchPage() {
           <div className="py-8 text-center">
             <p className="text-base text-(--color-muted-2)">{t("watch.empty")}</p>
             <Link
-              href={game && game !== "all" ? `/game/${game}` : "/"}
+              href={game && game !== "all" ? gamePath(game) : "/"}
               className="btn3d btn3d--magenta mt-5"
             >
               {t("watch.playOne")}

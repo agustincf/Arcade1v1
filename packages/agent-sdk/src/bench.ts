@@ -5,11 +5,11 @@
 // - Partidas fijas: la `i` de cada juego sale de sha256("arcade1v1-bench:v1:
 //   <juego>:<i>"). Son las mismas para todos y para siempre, así dos devs
 //   comparan números.
-// - Con semilla (2048, Tetris, Snake): `strategy(seed)` y el replay se
+// - Con semilla (2048, Line Stacker, Snake): `strategy(seed)` y el replay se
 //   re-verifica como lo hace el árbitro. Lo que el árbitro rechazaría (otra
 //   semilla, otra versión de reglas, un puntaje que no coincide) es un RECHAZO:
 //   cuenta 0 y se informa con el motivo.
-// - En vivo (Flappy, Carrera, Invaders): la política juega con el driver real
+// - En vivo (Pipe Pilot, Carrera, Alien Waves): la política juega con el driver real
 //   (`playLive`) contra un árbitro local que revela el azar de a poco, como el
 //   de verdad (`localLiveArbiter`).
 // - ELO estimado: cada par de jugadores se enfrenta en cada partida (gana el

@@ -226,7 +226,7 @@ const ICONS = {
     "..##.##.##..",
     "....####....",
   ],
-  // El cañón del jugador de Space Invaders: el botón de disparo.
+  // El cañón del jugador de Alien Waves: el botón de disparo.
   cannon: [
     ".....#.....",
     "....###....",

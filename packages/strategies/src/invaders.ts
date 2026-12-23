@@ -1,4 +1,4 @@
-// Estrategia de Space Invaders: perseguir la columna de aliens más cercana
+// Estrategia de Alien Waves: perseguir la columna de aliens más cercana
 // (o el OVNI bonus), disparar cuando está alineado y esquivar bombas. Las
 // acciones son toggles de "mantener apretado": solo se registran las
 // transiciones, así el replay queda chico.

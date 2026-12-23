@@ -1,7 +1,7 @@
 // Piezas compartidas por los tests en vivo: un secreto por número, una política
 // de aleteo, un árbitro de referencia en memoria (las mismas reglas que
 // apps/server/src/live.ts, sin HTTP ni firmas) y la partida jugada de corrido.
-// Primero las de Flappy; al final, las de cualquier juego en vivo.
+// Primero las de Pipe Pilot; al final, las de cualquier juego en vivo.
 
 import { FlappyEngine, FLAPPY_DT, FLAPPY_CONST } from "@arcade1v1/game-sdk/flappy";
 import {
@@ -93,7 +93,7 @@ export function batch(secret: string, maxTicks: number) {
   return { score: g.score, ticks: t };
 }
 
-// ---- Cualquier juego en vivo (Carrera, y Flappy por el mismo camino) ----------
+// ---- Cualquier juego en vivo (Carrera, y Pipe Pilot por el mismo camino) ----------
 
 /** Árbitro de referencia GENÉRICO: las reglas de apps/server/src/live.ts para
  *  cualquier `LiveGame`, con sus topes de jugadas. Un tramo que los pasa se

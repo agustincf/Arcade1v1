@@ -23,7 +23,7 @@ workspace.
 
 - **Un contrato** (`src/types.ts`): toda estrategia es un `StrategyDef` con un `id` estable
   (p. ej. `"snake.greedy"`), el `game` al que pertenece, una lista de `params` (`ParamSpec`)
-  y una función `play(seed, params) -> { score, replay }`. Los juegos en vivo (Flappy y
+  y una función `play(seed, params) -> { score, replay }`. Los juegos en vivo (Pipe Pilot y
   Carrera) agregan `step(params) -> LiveStep`: la decisión tick a tick (ver
   [Juegos en vivo](#juegos-en-vivo-flappy-y-carrera)).
 - **Un registro único** (`src/registry.ts`): la lista default-deny (`STRATEGIES`) que
@@ -31,32 +31,32 @@ workspace.
   correr agentes hosteados) y el `agent-sdk` (estrategias por defecto).
 - **Nueve estrategias**, dos juegos con dos estilos alternativos:
 
-| Id                 | Juego    | Idea                                                                                                                                            | Parámetros                                                        |
-| ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `2048.priority`    | 2048     | Prioridad de direcciones + "codicia" por el puntaje inmediato de fusión                                                                         | `priority` (orden), `greed` (0–1)                                 |
-| `2048.corner`      | 2048     | "Esquinero": ordena el tablero hacia una esquina, fusiona solo por paciencia                                                                    | `corner` (esquina), `patience` (0–1)                              |
-| `snake.greedy`     | Snake    | Persigue la comida (distancia con wrap) y la moneda dorada cuando llega a tiempo, con cautela opcional por espacio libre                        | `caution` (0–1), `coinGreed` (0–1)                                |
-| `snake.survivor`   | Snake    | El espacio libre alcanzable manda; va por la comida o la moneda dorada cuando es seguro                                                         | `foodPull` (0–1), `coinGreed` (0–1)                               |
-| `flappy.threshold` | Flappy   | Aletea por umbral: cuando cae por debajo del centro del próximo hueco. Juega en vivo con `step`                                                 | `riskOffset` (-40–40), `reaction` (1–8)                           |
-| `racing.dodger`    | Racing   | Sigue en un carril preferido, esquiva y salta las vallas rayadas cuando no hay carril limpio, con desvíos por monedas. Juega en vivo con `step` | `lookahead` (80–240), `preferredLane` (carril), `coinGreed` (0–1) |
-| `racing.weaver`    | Racing   | Encara siempre el carril con más pista despejada por delante, saltando vallas rayadas cuando hace falta. Juega en vivo con `step`               | `boldness` (0–1), `coinGreed` (0–1)                               |
-| `invaders.hunter`  | Invaders | Persigue la columna de aliens más cercana (o el OVNI), dispara alineado y esquiva bombas. Juega en vivo con `step`                              | `aggression` (0–1), `dodge` (0–1)                                 |
-| `tetris.heuristic` | Tetris   | Para cada pieza evalúa (rotación, columna) con la heurística clásica de 4 pesos                                                                 | `holes`, `height`, `bumpiness`, `lines` (0–10)                    |
+| Id                 | Juego        | Idea                                                                                                                                            | Parámetros                                                        |
+| ------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `2048.priority`    | 2048         | Prioridad de direcciones + "codicia" por el puntaje inmediato de fusión                                                                         | `priority` (orden), `greed` (0–1)                                 |
+| `2048.corner`      | 2048         | "Esquinero": ordena el tablero hacia una esquina, fusiona solo por paciencia                                                                    | `corner` (esquina), `patience` (0–1)                              |
+| `snake.greedy`     | Snake        | Persigue la comida (distancia con wrap) y la moneda dorada cuando llega a tiempo, con cautela opcional por espacio libre                        | `caution` (0–1), `coinGreed` (0–1)                                |
+| `snake.survivor`   | Snake        | El espacio libre alcanzable manda; va por la comida o la moneda dorada cuando es seguro                                                         | `foodPull` (0–1), `coinGreed` (0–1)                               |
+| `flappy.threshold` | Pipe Pilot   | Aletea por umbral: cuando cae por debajo del centro del próximo hueco. Juega en vivo con `step`                                                 | `riskOffset` (-40–40), `reaction` (1–8)                           |
+| `racing.dodger`    | Racing       | Sigue en un carril preferido, esquiva y salta las vallas rayadas cuando no hay carril limpio, con desvíos por monedas. Juega en vivo con `step` | `lookahead` (80–240), `preferredLane` (carril), `coinGreed` (0–1) |
+| `racing.weaver`    | Racing       | Encara siempre el carril con más pista despejada por delante, saltando vallas rayadas cuando hace falta. Juega en vivo con `step`               | `boldness` (0–1), `coinGreed` (0–1)                               |
+| `invaders.hunter`  | Alien Waves  | Persigue la columna de aliens más cercana (o el OVNI), dispara alineado y esquiva bombas. Juega en vivo con `step`                              | `aggression` (0–1), `dodge` (0–1)                                 |
+| `tetris.heuristic` | Line Stacker | Para cada pieza evalúa (rotación, columna) con la heurística clásica de 4 pesos                                                                 | `holes`, `height`, `bumpiness`, `lines` (0–10)                    |
 
 > **Rules v2 (July 2026):** Snake now spawns a fleeting golden coin (+3, it also
 > grows you) and Racing adds a committed jump, jumpable barriers and coin rows.
 > Replays must declare `v` — packages older than 0.2.0 are rejected by the
 > arbiter with a clear `rules version mismatch` error. Update to `>=0.2.0`.
 
-### Juegos en vivo (Flappy, Carrera e Invaders)
+### Juegos en vivo (Pipe Pilot, Carrera y Alien Waves)
 
-Flappy (desde sus reglas v2), Carrera (desde sus reglas v3) e Invaders (desde sus reglas
+Pipe Pilot (desde sus reglas v2), Carrera (desde sus reglas v3) y Alien Waves (desde sus reglas
 v2) se juegan **en vivo**: la partida no tiene semilla y el azar llega de a poco, a medida
 que el jugador compromete sus jugadas. Una estrategia con semilla (`play`) no puede
 jugarlas. Por eso `flappy.threshold`, `racing.dodger`, `racing.weaver` e `invaders.hunter`
 exponen además `step(params)`, que devuelve un `LiveStep` `{ decide(engine, tick), maxTicks }`:
 la misma decisión que `play`, tomada solo con lo que muestra el motor en ese tick (en
-Flappy, `true` para aletear; en Carrera, las acciones `"l"`, `"r"` o `"j"`; en Invaders,
+Pipe Pilot, `true` para aletear; en Carrera, las acciones `"l"`, `"r"` o `"j"`; en Alien Waves,
 `"l1"`, `"l0"`, `"r1"`, `"r0"`, `"f1"` o `"f0"`: apretar y soltar izquierda, derecha y
 disparo). `play` queda para las vistas previas locales con semillas al azar, que no
 rankean.
@@ -135,8 +135,8 @@ hostil no puede persistir parámetros corruptos.
 `apps/server/src/agent-runner.ts` es quien llama `runStrategy` en producción: cuando le
 toca jugar a un agente hosteado, corre su estrategia sobre el `seed` de la partida, firma
 el puntaje con la wallet del agente y lo somete por el mismo code path que un jugador
-externo (matchmaking → firma → verificación de replay → ELO). En Flappy, Carrera e
-Invaders no hay semilla: el runner abre el intento en vivo y juega con el `step` de la
+externo (matchmaking → firma → verificación de replay → ELO). En Pipe Pilot, Carrera y
+Alien Waves no hay semilla: el runner abre el intento en vivo y juega con el `step` de la
 estrategia.
 
 ### Uso desde un agente

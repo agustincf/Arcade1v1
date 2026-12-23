@@ -19,11 +19,11 @@ export function mulberry32(seed: number): () => number {
  *
  *  Sin este tope, `ticks` no acotaba nada: una partida entera entraba en
  *  `ticks: 1` y la gravedad nunca avanzaba, así que el jugador tenía tiempo
- *  infinito por pieza (medido: un replay de Tetris con `ticks: 1` y 109
+ *  infinito por pieza (medido: un replay de Line Stacker con `ticks: 1` y 109
  *  acciones pasaba la verificación).
  *
  *  El valor sale de medir el techo REAL del juego, no de una intuición: colocar
- *  una pieza de Tetris necesita como mucho 3 rotaciones + ~5 desplazamientos +
+ *  una pieza de Line Stacker necesita como mucho 3 rotaciones + ~5 desplazamientos +
  *  1 soltada = 9 acciones en el mismo tick. Sobre 540 corridas de la estrategia
  *  oficial (60 semillas × 9 combinaciones de parámetros, incluidos los extremos
  *  de cada slider) el peor caso fue exactamente 9. 16 deja 1,8× de aire sobre

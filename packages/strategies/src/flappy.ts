@@ -1,4 +1,4 @@
-// Estrategia de Flappy: aletear cuando el pájaro cae por debajo del centro del
+// Estrategia de Pipe Pilot: aletear cuando el pájaro cae por debajo del centro del
 // próximo hueco (con un offset de riesgo ajustable). El slider de reacción
 // espacia las decisiones, como un jugador más o menos atento.
 

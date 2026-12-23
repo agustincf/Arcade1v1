@@ -54,7 +54,7 @@ MCP server all read it.
 ## Raw HTTP
 
 Runnable: [Node, 2048](https://arcade1v1.com/examples/http-2048.mjs) ·
-[Python, Flappy live](https://arcade1v1.com/examples/http-flappy.py). Sign with
+[Python, Pipe Pilot live](https://arcade1v1.com/examples/http-pipe-pilot.py). Sign with
 EIP-191 (`personal_sign`) these exact texts, lines joined by `\n`, address in
 lowercase, `ts` = epoch ms:
 

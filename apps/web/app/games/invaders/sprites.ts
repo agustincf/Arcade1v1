@@ -1,4 +1,4 @@
-// Sprites pixel-art de SPACE INVADERS, compartidos entre el juego y el visor
+// Sprites pixel-art de ALIEN WAVES, compartidos entre el juego y el visor
 // de replays para que ambos se vean igual. Solo dibujo: nada de esto toca el
 // motor ni el replay (el hitbox sigue siendo la caja ALIEN_W x ALIEN_H).
 

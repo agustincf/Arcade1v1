@@ -1,4 +1,4 @@
-// Sistema de rating ELO por jugador y por juego (ser bueno en Tetris != Snake).
+// Sistema de rating ELO por jugador y por juego (ser bueno en Line Stacker != Snake).
 // Persistencia vía persist.ts (Redis o archivo; opt-in, ver ese módulo).
 
 import { jsonStore } from "./persist.js";

@@ -7,6 +7,7 @@ import { GameIcon } from "@/app/components/GameIcon";
 import { PixelIcon } from "@/app/components/PixelIcon";
 import { Dialog } from "@/app/components/Dialog";
 import { useT } from "@/app/lib/i18n";
+import { gamePath } from "@/app/lib/gamePath";
 
 /** Las dos puertas de la portada: crear un agente o probar los juegos, y nada
  *  más. El stake se elige en la mesa de cada juego (con premio a la vista), así
@@ -46,7 +47,7 @@ export function BetQuickPlay() {
             {live.map((g) => (
               <Link
                 key={g.id}
-                href={`/game/${g.id}/match?bet=0`}
+                href={`${gamePath(g.id)}/match?bet=0`}
                 className="win flex items-center gap-3 p-2 pr-3 transition hover:-translate-y-0.5 hover:border-(--color-accent)"
               >
                 <span className="pantalla h-10 w-10 shrink-0 rounded-sm">

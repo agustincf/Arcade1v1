@@ -61,9 +61,9 @@ test("2048: con la partida terminada no hay jugadas", () => {
   assert.match(d.text, /Legal actions: none/);
 });
 
-// ---- Tetris --------------------------------------------------------------------
+// ---- Line Stacker --------------------------------------------------------------------
 
-test("Tetris: pieza contra la pared izquierda no ofrece l; dibuja la pieza y la próxima", () => {
+test("Line Stacker: pieza contra la pared izquierda no ofrece l; dibuja la pieza y la próxima", () => {
   const g = new TetrisEngine(3);
   g.cur = { type: 1, rot: 0, x: 0, y: 5 }; // la O, pegada a la izquierda
   const d = describeTetris(g);
@@ -74,7 +74,7 @@ test("Tetris: pieza contra la pared izquierda no ofrece l; dibuja la pieza y la 
   assert.match(d.text, /\+\+/, "marca dónde cae la pieza");
 });
 
-test("Tetris: sin pieza (terminada) no hay jugadas", () => {
+test("Line Stacker: sin pieza (terminada) no hay jugadas", () => {
   const g = new TetrisEngine(3);
   g.over = true;
   g.cur = null;
@@ -106,9 +106,9 @@ test("Snake: avisa qué dirección choca contra el cuerpo", () => {
   assert.doesNotMatch(d.text, /d → \(5,6\) body/);
 });
 
-// ---- Flappy --------------------------------------------------------------------
+// ---- Pipe Pilot --------------------------------------------------------------------
 
-test("Flappy: antes del primer aleteo lo dice, y aletear siempre vale", () => {
+test("Pipe Pilot: antes del primer aleteo lo dice, y aletear siempre vale", () => {
   const g = new FlappyEngine(1);
   const d = describeFlappy(g);
   assert.deepEqual(d.actions, ["f"]);
@@ -116,7 +116,7 @@ test("Flappy: antes del primer aleteo lo dice, y aletear siempre vale", () => {
   assert.match(d.text, /B/);
 });
 
-test("Flappy: describe el próximo tubo con su distancia y su hueco", () => {
+test("Pipe Pilot: describe el próximo tubo con su distancia y su hueco", () => {
   const g = new FlappyEngine(1);
   g.pipes = [{ x: 205, gapY: 200, passed: false }];
   const d = describeFlappy(g);
@@ -124,7 +124,7 @@ test("Flappy: describe el próximo tubo con su distancia y su hueco", () => {
   assert.match(d.text, /gap from y 121 to 279/);
 });
 
-test("Flappy: terminada, sin jugadas", () => {
+test("Pipe Pilot: terminada, sin jugadas", () => {
   const g = new FlappyEngine(1);
   g.over = true;
   assert.deepEqual(describeFlappy(g).actions, []);
@@ -192,9 +192,9 @@ test("Racing: reporta la moneda suelta más cercana y no las ya tomadas", () => 
   assert.doesNotMatch(d.text, /lane 0 in/);
 });
 
-// ---- Invaders ------------------------------------------------------------------
+// ---- Alien Waves ------------------------------------------------------------------
 
-test("Invaders: apretar lo suelto y soltar lo apretado; dibuja aliens y nave", () => {
+test("Alien Waves: apretar lo suelto y soltar lo apretado; dibuja aliens y nave", () => {
   const g = new InvadersEngine(1);
   assert.deepEqual(describeInvaders(g).actions, ["l1", "r1", "f1"]);
   g.apply("f1");
@@ -206,7 +206,7 @@ test("Invaders: apretar lo suelto y soltar lo apretado; dibuja aliens y nave", (
   assert.match(d.text, /A/);
 });
 
-test("Invaders: terminada, sin jugadas", () => {
+test("Alien Waves: terminada, sin jugadas", () => {
   const g = new InvadersEngine(1);
   g.over = true;
   assert.deepEqual(describeInvaders(g).actions, []);

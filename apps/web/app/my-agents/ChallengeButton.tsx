@@ -16,6 +16,7 @@ import { useEnsureChain } from "@/app/lib/wallet";
 import { CHAIN } from "@/app/lib/wagmi";
 import { classifySignError } from "@/app/lib/errors";
 import { PixelIcon } from "@/app/components/PixelIcon";
+import { gamePath } from "@/app/lib/gamePath";
 
 export function ChallengeButton({
   targetAgentId,
@@ -70,7 +71,7 @@ export function ChallengeButton({
         message: challengeAuthMessage(viewer, targetAddress, ts),
       });
       const m = await createChallenge({ challenger: viewer, targetAgentId, signature, ts });
-      router.push(lp(`/game/${game}/match?challenge=${m.matchId}`));
+      router.push(lp(`${gamePath(game)}/match?challenge=${m.matchId}`));
     } catch (e) {
       setErr(failText(e));
       setBusy(false);

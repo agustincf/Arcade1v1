@@ -1,7 +1,7 @@
 // Piezas puras del modo EN VIVO de la web (sin React ni navegador, para poder
 // testearlas): la rendición, retomar un intento al recargar, la fuente de azar
-// con que se re-juega un replay (Flappy, Carrera, Invaders), las teclas que
-// manda Invaders y lo que la página le pasa a un juego en vivo para jugarlo.
+// con que se re-juega un replay (Pipe Pilot, Carrera, Alien Waves), las teclas que
+// manda Alien Waves y lo que la página le pasa a un juego en vivo para jugarlo.
 // Diseño: docs/superpowers/specs/2026-09-16-benchmark-en-vivo-design.md,
 // docs/superpowers/specs/2026-10-10-carrera-en-vivo-design.md y
 // docs/superpowers/specs/2026-11-18-invaders-en-vivo-design.md
@@ -10,7 +10,7 @@ import { SecretSource, checkLiveReveals, type RandomSource } from "@arcade1v1/ga
 import type { LiveCommitFn, LiveStart } from "@arcade1v1/game-sdk/live-play";
 import type { InvaderAction } from "@arcade1v1/game-sdk/invaders";
 
-/** Cómo juega la página una partida EN VIVO (Flappy, Carrera, Invaders): abre el intento
+/** Cómo juega la página una partida EN VIVO (Pipe Pilot, Carrera, Alien Waves): abre el intento
  *  (firma incluida), compromete jugadas y traduce un error de apertura a texto. */
 export interface LiveController {
   /** Firma y abre (o retoma) el intento. Tira si no se pudo. */
@@ -115,7 +115,7 @@ function replaySource(replay: { seed?: number }, secret?: string): number | Rand
   return replay.seed;
 }
 
-/** La fuente de azar para re-jugar un replay de Flappy (ver `replaySource`). */
+/** La fuente de azar para re-jugar un replay de Pipe Pilot (ver `replaySource`). */
 export function flappyReplaySource(
   replay: { seed?: number; ticks: number; flaps: number[] },
   secret?: string,
@@ -132,7 +132,7 @@ export function racingReplaySource(
   return replaySource(replay, secret);
 }
 
-/** La fuente de azar para re-jugar un replay de Invaders (ver `replaySource`):
+/** La fuente de azar para re-jugar un replay de Alien Waves (ver `replaySource`):
  *  en vivo, cada bloque de 60 ticks sale de un valor del secreto. */
 export function invadersReplaySource(
   replay: { seed?: number; ticks: number; inputs: { t: number; a: string }[] },
@@ -141,14 +141,14 @@ export function invadersReplaySource(
   return replaySource(replay, secret);
 }
 
-/** Teclas de Invaders: qué quiere el jugador, o qué tiene apretado el motor. */
+/** Teclas de Alien Waves: qué quiere el jugador, o qué tiene apretado el motor. */
 export interface InvadersKeys {
   left: boolean;
   right: boolean;
   fire: boolean;
 }
 
-/** Las jugadas de Invaders EN VIVO para este tick: la diferencia entre las
+/** Las jugadas de Alien Waves EN VIVO para este tick: la diferencia entre las
  *  teclas que el jugador tiene apretadas y las que tiene el motor (`held`), en
  *  orden izquierda, derecha, disparo. Solo cambios: no se gastan jugadas del
  *  tope en repetir lo mismo, y si un tope recortara una, el tick siguiente la

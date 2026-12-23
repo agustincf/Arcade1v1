@@ -114,7 +114,7 @@ export function TetrisGame({
             fx.current.flashT0 = now;
             fx.current.popup = {
               txt: `+${eng.score - prevScore}`,
-              sub: cleared === 4 ? "TETRIS!" : undefined,
+              sub: cleared === 4 ? "QUAD!" : undefined,
               t0: now,
             };
             fx.current.shakeT0 = now;
@@ -259,7 +259,7 @@ export function TetrisGame({
             />
           ))}
 
-        {/* FX: cartel de puntos (y TETRIS! con 4 lineas) */}
+        {/* FX: cartel de puntos (y QUAD! con 4 lineas) */}
         {popupAlpha > 0 && fx.current.popup && (
           <div
             className="pointer-events-none absolute inset-x-0 top-1/3 text-center"

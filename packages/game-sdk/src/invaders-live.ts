@@ -1,4 +1,4 @@
-// Space Invaders EN VIVO (reglas v2): su definición para el modo en vivo
+// Alien Waves EN VIVO (reglas v2): su definición para el modo en vivo
 // genérico (live-play.ts). Cada bloque de INVADERS_LIVE_BLOCK ticks sale de UN
 // valor al azar (ver el constructor de InvadersEngine), así que el árbitro
 // revela cada bloque LIVE_LEAD_TICKS antes de que empiece: una bomba o el OVNI
@@ -25,7 +25,7 @@ export function invadersInputBudget(ticks: number): number {
 
 const ACTIONS: readonly InvaderAction[] = ["l1", "l0", "r1", "r0", "f1", "f0"];
 
-/** Space Invaders para el modo en vivo: las teclas de siempre (apretar y
+/** Alien Waves para el modo en vivo: las teclas de siempre (apretar y
  *  soltar), aplicadas en orden antes de avanzar el tick, como en
  *  `verifyInvaders`. */
 export const invadersLive: LiveGame<InvadersEngine> = {
@@ -44,7 +44,7 @@ export const invadersLive: LiveGame<InvadersEngine> = {
   inputBudget: invadersInputBudget,
 };
 
-/** Re-verifica un intento de Invaders en vivo con el secreto que el árbitro
+/** Re-verifica un intento de Alien Waves en vivo con el secreto que el árbitro
  *  publica al decidirse la partida. Misma semántica que `verifyInvaders` (en
  *  cada tick, sus acciones en orden y después `tick`; al terminar se corta).
  *  Devuelve el puntaje. */

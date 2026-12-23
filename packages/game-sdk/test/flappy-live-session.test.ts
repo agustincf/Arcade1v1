@@ -1,4 +1,4 @@
-// FlappyLiveSession: Flappy en vivo dentro de un bucle de tiempo real (la web).
+// FlappyLiveSession: Pipe Pilot en vivo dentro de un bucle de tiempo real (la web).
 // El bucle se simula cuadro a cuadro, con respuestas del árbitro que tardan
 // varios cuadros en llegar: la sesión no avanza sin el azar que necesita,
 // compromete en segundo plano, se resincroniza, reintenta los errores de red y

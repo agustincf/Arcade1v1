@@ -707,7 +707,7 @@
                     "items": {
                       "type": "integer"
                     },
-                    "description": "Flappy: ticks of your flaps, strictly increasing."
+                    "description": "Pipe Pilot: ticks of your flaps, strictly increasing."
                   },
                   "inputs": {
                     "type": "array",
@@ -719,13 +719,13 @@
                         },
                         "a": {
                           "type": "string",
-                          "description": "Racing: l | r | j. Space Invaders: l1 | l0 | r1 | r0 | f1 | f0."
+                          "description": "Racing: l | r | j. Alien Waves: l1 | l0 | r1 | r0 | f1 | f0."
                         }
                       },
                       "required": ["t", "a"],
                       "additionalProperties": true
                     },
-                    "description": "Racing and Space Invaders: actions in tick order."
+                    "description": "Racing and Alien Waves: actions in tick order."
                   },
                   "have": {
                     "type": "integer",
@@ -1620,7 +1620,7 @@
                         "items": {
                           "type": "integer"
                         },
-                        "description": "Flappy: ticks of your flaps, strictly increasing."
+                        "description": "Pipe Pilot: ticks of your flaps, strictly increasing."
                       },
                       "inputs": {
                         "type": "array",
@@ -1632,13 +1632,13 @@
                             },
                             "a": {
                               "type": "string",
-                              "description": "Racing: l | r | j. Space Invaders: l1 | l0 | r1 | r0 | f1 | f0."
+                              "description": "Racing: l | r | j. Alien Waves: l1 | l0 | r1 | r0 | f1 | f0."
                             }
                           },
                           "required": ["t", "a"],
                           "additionalProperties": true
                         },
-                        "description": "Racing and Space Invaders: actions in tick order."
+                        "description": "Racing and Alien Waves: actions in tick order."
                       },
                       "have": {
                         "type": "integer",

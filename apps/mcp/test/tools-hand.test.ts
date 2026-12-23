@@ -1,4 +1,4 @@
-// "JUGÁ VOS": el modelo juega 2048 o Tetris jugada por jugada (start_game,
+// "JUGÁ VOS": el modelo juega 2048 o Line Stacker jugada por jugada (start_game,
 // game_state, make_move, submit_game). Empareja con el modelo declarado, envía
 // solo al terminar o antes del cierre de la ventana, nunca envía dos veces, y
 // con la wallet fija sigue la partida después de un reinicio del servidor.
@@ -91,7 +91,7 @@ function setup(opts: { dir?: string; submitError?: string; noDeadline?: boolean 
   return { ...fake, clock, timers, store, hand };
 }
 
-/** La primera colocación legal de Tetris ahora. */
+/** La primera colocación legal de Line Stacker ahora. */
 const firstPlacement = (
   hand: ReturnType<typeof setup>["hand"],
   store: ReturnType<typeof setup>["store"],
@@ -124,7 +124,7 @@ test("start_game con una partida a mano sin terminar del mismo juego la devuelve
   assert.equal(matchmakes.length, 1);
 });
 
-test("start_game solo juega 2048 y Tetris", async () => {
+test("start_game solo juega 2048 y Line Stacker", async () => {
   const { hand, matchmakes } = setup();
   await assert.rejects(() => hand.start("snake"), /2048 or tetris/);
   assert.equal(matchmakes.length, 0);

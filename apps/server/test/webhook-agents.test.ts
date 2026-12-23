@@ -120,7 +120,7 @@ test("endpoint roto (500): el reloj arranca igual; la falla la cuenta el forfeit
   respondWith = 500;
   try {
     const byo = newWebhookAgent("Rota", "flappy");
-    newHostedRival("Rival Flappy", "flappy");
+    newHostedRival("Rival Pipe Pilot", "flappy");
     for (let i = 0; i < 4 && received.length === 0; i++) await runAgentsTick();
     assert.equal(received.length, 1, "se intentó notificar");
     // La notificación fallida NO cuenta falla por sí sola: arranca el reloj y el
@@ -194,7 +194,7 @@ test("desafío al BYO: NO se notifica hasta que el retador juegue", async () => 
 test("emptyReplay: forma correcta por juego (v1 sin `v`; v2 la declara)", () => {
   assert.deepEqual(emptyReplay("2048", 7), { seed: 7, moves: [] });
   assert.deepEqual(emptyReplay("flappy", 7), { seed: 7, ticks: 0, flaps: [], v: 2 });
-  // Flappy se juega en vivo (v2): la partida no tiene semilla y la rendición
+  // Pipe Pilot se juega en vivo (v2): la partida no tiene semilla y la rendición
   // de quien nunca abrió su intento va sin ella.
   assert.deepEqual(emptyReplay("flappy", undefined), { ticks: 0, flaps: [], v: 2 });
   assert.deepEqual(emptyReplay("snake", 7), { seed: 7, ticks: 0, inputs: [], v: SNAKE_RULES_V });

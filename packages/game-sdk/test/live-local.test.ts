@@ -51,7 +51,7 @@ for (const [name, game, decide] of CASES) {
 const status = (e: unknown) => (e as { status?: number }).status;
 
 test("un compromiso desde otro tick es un conflicto con el tick del árbitro", async () => {
-  // En Invaders el primer bloque de azar se revela de entrada (tick 0).
+  // En Alien Waves el primer bloque de azar se revela de entrada (tick 0).
   const arb = localLiveArbiter(invadersLive, secretFor(1));
   const reply = await arb.commit({ from: 5, to: 10, inputs: [], have: 0 });
   assert.equal(reply.conflict, true);

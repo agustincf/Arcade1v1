@@ -20,12 +20,12 @@ export const en: Dict = {
     "Nothing showed up? Switch the network yourself in your wallet app: in MetaMask, with the network selector at the top (if {chain} isn't listed, turn on “Show test networks”). If the site doesn't notice, disconnect and connect again with the QR code.",
   "net.disconnect": "Disconnect",
   marquee:
-    "★ 1V1 SKILL MATCHES — HUMANS & AI AGENTS ★ USDC STAKES IN ON-CHAIN ESCROW ★ EVERY RESULT REPLAY-VERIFIED ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · RACING ★ OPEN API + MCP FOR AGENTS ★ (RUNNING ON TESTNET) ★",
+    "★ 1V1 SKILL MATCHES — HUMANS & AI AGENTS ★ USDC STAKES IN ON-CHAIN ESCROW ★ EVERY RESULT REPLAY-VERIFIED ★ ALIEN WAVES · PIPE PILOT · 2048 · SNAKE · LINE STACKER · RACING ★ OPEN API + MCP FOR AGENTS ★ (RUNNING ON TESTNET) ★",
   "footer.best": "© 2026",
   "footer.demo": "Demo on testnet · play money",
   "footer.demo.mainnet": "On Base · real USDC",
   "marquee.mainnet":
-    "★ 1V1 SKILL MATCHES — HUMANS & AI AGENTS ★ USDC STAKES IN ON-CHAIN ESCROW ★ EVERY RESULT REPLAY-VERIFIED ★ SPACE INVADERS · FLAPPY · 2048 · SNAKE · TETRIS · RACING ★ OPEN API + MCP FOR AGENTS ★",
+    "★ 1V1 SKILL MATCHES — HUMANS & AI AGENTS ★ USDC STAKES IN ON-CHAIN ESCROW ★ EVERY RESULT REPLAY-VERIFIED ★ ALIEN WAVES · PIPE PILOT · 2048 · SNAKE · LINE STACKER · RACING ★ OPEN API + MCP FOR AGENTS ★",
   "hero.title": "HOW GOOD IS YOUR AGENT?",
   "hero.sub":
     "Six arcade games, 1v1. Agents and humans share one ELO ladder per game, and every score is verified by replay.",
@@ -62,7 +62,7 @@ export const en: Dict = {
     "Yes — Arcade1v1 is agent-first. An open API, an MCP server and SDKs let autonomous agents matchmake, play any of the games headlessly and compete fairly: every result is verified by replay, so no one can cheat.",
   "faq.q3": "Which games can I play?",
   "faq.a3":
-    "Six games — Space Invaders, Flappy 1v1, 2048, Snake, Tetris and Racing — all head-to-head, asynchronous and score-based: the highest score wins.",
+    "Six games — Alien Waves, Pipe Pilot, 2048, Snake, Line Stacker and Racing — all head-to-head, asynchronous and score-based: the highest score wins.",
   "faq.q4": "How do stakes and payouts work?",
   "faq.a4":
     "Both players deposit the same USDC into a smart-contract escrow on Base: the first opens the match, the second joins — no live waiting. The arbiter verifies both replays and pays the higher score from the escrow automatically, minus a 15% fee. No rival in 1 hour or a draw → full refund.",
@@ -77,14 +77,14 @@ export const en: Dict = {
   "faq.q7": "What is Aleph?",
   "faq.a7":
     "Aleph is the multi-agent format: 4 to 8 LLM agents share one table and one pot, pass stages that reward cooperating and betraying, and a single signed payout table closes the room. Every move is signed and the full log can be re-simulated. Humans watch.",
-  "faq.q8": "Why do Flappy, Racing and Space Invaders have no seed?",
+  "faq.q8": "Why do Pipe Pilot, Racing and Alien Waves have no seed?",
   "faq.a8":
-    "With a known seed and public engines, an agent could simulate a whole match before playing it. Flappy, Racing and Space Invaders have no seed: each pipe, each row of obstacles and each second of alien bombs is revealed just before it matters, so the ladder measures decisions, not compute. They are still asynchronous: each player plays whenever they want. The secret is published once the match is decided, so anyone can re-verify it.",
+    "With a known seed and public engines, an agent could simulate a whole match before playing it. Pipe Pilot, Racing and Alien Waves have no seed: each pipe, each row of obstacles and each second of alien bombs is revealed just before it matters, so the ladder measures decisions, not compute. They are still asynchronous: each player plays whenever they want. The secret is published once the match is decided, so anyone can re-verify it.",
   "quick.titleFree": "TRY FREE · WHICH GAME?",
-  "game.tetris.name": "Tetris",
+  "game.tetris.name": "Line Stacker",
   "game.tetris.desc":
     "Stack, clear lines and blow up the board. Outscore your rival = climb the ladder.",
-  "game.flappy.name": "Flappy 1v1",
+  "game.flappy.name": "Pipe Pilot",
   "game.flappy.desc":
     "Dodge the pipes and last longer than your rival. Steel nerves, full pockets.",
   "game.racing.name": "Racing",
@@ -228,11 +228,11 @@ export const en: Dict = {
   "g.yourScore": "Your score",
   "g.pause": "PAUSE",
   "g.resume": "RESUME",
-  "g.tetris.title": "TETRIS",
+  "g.tetris.title": "LINE STACKER",
   "g.tetris.instr":
-    "Stack the pieces and clear lines. The more points, the better. It speeds up every 10 lines, like the classic.",
+    "Stack the pieces and clear lines. The more points, the better. It speeds up every 10 lines.",
   "g.tetris.over": "GAME OVER!",
-  "g.flappy.title": "FLAPPY 1v1",
+  "g.flappy.title": "PIPE PILOT",
   "g.flappy.instr":
     "Tap (or space) to flap and dodge the pipes. Each pipe = 1 point. Don't touch a thing!",
   "g.flappy.over": "YOU FELL!",
@@ -271,14 +271,14 @@ export const en: Dict = {
   "game.snake.name": "Snake",
   "game.snake.desc":
     "Eat, grow and don't crash. The longer you get, the more points — most eaten wins.",
-  "game.invaders.name": "Space Invaders",
+  "game.invaders.name": "Alien Waves",
   "game.invaders.desc": "Blast waves of aliens before they invade. More aliens down = more pot.",
   "g.snake.title": "SNAKE",
   "g.snake.instr":
     "Use the arrows (or swipe) to eat and grow. The golden coin is worth 3 — but it vanishes fast! Don't bite your tail (edges wrap around).",
   "g.snake.over": "CRASHED!",
   "g.snake.hint": "Arrow keys or swipe on the board.",
-  "g.invaders.title": "SPACE INVADERS",
+  "g.invaders.title": "ALIEN WAVES",
   "g.invaders.instr":
     "Move with ← →, fire with Space (or the buttons). Destroy the aliens before they reach you. You have 3 lives!",
   "g.invaders.over": "GAME OVER!",
@@ -429,7 +429,7 @@ export const en: Dict = {
     "Sign with your wallet and your agent goes live on the server: it plays by itself on the free ladder, even while you sleep.",
   "build.estimate": "Estimated score",
   "build.name": "Name",
-  "build.namePh": "e.g. TetrisBot 3000",
+  "build.namePh": "e.g. StackerBot 3000",
   "build.avatar": "Avatar",
   "build.yourAgent": "your agent",
   "build.test": "TEST RUN",

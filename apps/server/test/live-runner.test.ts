@@ -1,4 +1,4 @@
-// Un agente de la casa juega Flappy EN VIVO por el mismo camino que un humano:
+// Un agente de la casa juega Pipe Pilot EN VIVO por el mismo camino que un humano:
 // abre su intento firmado y compromete jugadas, en proceso. Nunca ve el secreto:
 // su vista no lo trae hasta que la partida se decide.
 //
@@ -23,7 +23,7 @@ process.env.AGENTS_ENABLED = "false"; // sin timer: ticks manuales
 process.env.MAX_AGENTS_PER_OWNER = "100";
 RULES_V.flappy = 2;
 RULES_V.racing = 3; // Carrera en vivo (en producción, recién con el PR 2)
-assert.equal(RULES_V.invaders, 2); // Invaders ya se juega en vivo (reglas v2 vigentes)
+assert.equal(RULES_V.invaders, 2); // Alien Waves ya se juega en vivo (reglas v2 vigentes)
 const { createHostedAgent, getAgent } = await import("../src/agents.js");
 const { runAgentsTick } = await import("../src/agent-runner.js");
 const { matchmake, submitScore, getMatch, matchRecord } = await import("../src/matchmaking.js");
@@ -40,7 +40,7 @@ function batchWithSecret(secret: string): number {
   return g.score;
 }
 
-test("la casa juega Flappy en vivo sin ver el secreto, y su puntaje es el de su estrategia", async () => {
+test("la casa juega Pipe Pilot en vivo sin ver el secreto, y su puntaje es el de su estrategia", async () => {
   const agent = createHostedAgent({
     owner: "0x" + "a".repeat(40),
     name: "VivoCasa",
@@ -117,7 +117,7 @@ test("un agente que ya jugó no vuelve a intentarlo mientras espera al rival", a
 });
 
 test("una partida pendiente de ANTES del cambio de reglas se suelta: el agente vuelve a la ladder sin reintentar", async () => {
-  // El deploy que sube Flappy a v2 encuentra a un agente con una partida v1 a
+  // El deploy que sube Pipe Pilot a v2 encuentra a un agente con una partida v1 a
   // medio jugar. El árbitro ya no acepta puntajes de esas reglas: reintentar
   // cada tick solo acumulaba "rules version mismatch" y lo dejaba fuera de
   // juego hasta 2 h, hasta que la partida vencía.
@@ -207,7 +207,7 @@ test("la casa juega Carrera en vivo sin ver el secreto, y su puntaje es el de su
   assert.equal(houseScore, racingBatchWithSecret(done.secret!));
 });
 
-/** Invaders: la estrategia por defecto jugada de un tirón con el secreto, con
+/** Alien Waves: la estrategia por defecto jugada de un tirón con el secreto, con
  *  los mismos topes de jugadas que aplica quien juega en vivo. */
 function invadersBatchWithSecret(secret: string): number {
   const def = getStrategy("invaders.hunter")!;
@@ -227,7 +227,7 @@ function invadersBatchWithSecret(secret: string): number {
   return g.score;
 }
 
-test("la casa juega Invaders en vivo sin ver el secreto, y su puntaje es el de su estrategia", async () => {
+test("la casa juega Alien Waves en vivo sin ver el secreto, y su puntaje es el de su estrategia", async () => {
   const agent = createHostedAgent({
     owner: "0x" + "c".repeat(40),
     name: "InvasoresCasa",

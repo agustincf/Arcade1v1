@@ -199,7 +199,7 @@ Redesplegá la web. Revisá que la portada ya no diga "testnet".
 
 ### 6. La primera partida con plata real
 
-Una mesa de **1 USDC** de un juego en vivo (Flappy, Carrera o Space Invaders:
+Una mesa de **1 USDC** de un juego en vivo (Pipe Pilot, Carrera o Alien Waves:
 los únicos con mesas de plata) entre dos wallets tuyas: depositá con una, unite
 con la otra, jugá las dos. El árbitro paga solo: el ganador tiene que recibir 1,70 USDC
 y tu MetaMask 0,30 de comisión. La pantalla de la partida muestra el pago, y

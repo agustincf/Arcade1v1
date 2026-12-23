@@ -17,13 +17,13 @@ interno (`private: true`, no se publica a npm).
   (`PAID_SEAT_COOLDOWN_MS`; puede abrir la suya).
 - **Semilla compartida:** los dos jugadores reciben la misma semilla → juego
   justo, nadie puede practicar la suya offline.
-- **Juegos en vivo (Flappy desde las reglas v2, Carrera desde las v3, Space
-  Invaders desde las v2):** sin
+- **Juegos en vivo (Pipe Pilot desde las reglas v2, Carrera desde las v3, Alien
+  Waves desde las v2):** sin
   semilla. El árbitro guarda un secreto de 32 bytes (al emparejar entrega solo
   su `secretHash`), revela el azar de a poco a medida que el jugador compromete
   sus jugadas y simula a la par: no hay puntaje que enviar. Un solo intento por jugador (se reanuda,
   nunca se reinicia). Al decidirse la partida publica el `secret` para que
-  cualquiera re-verifique. Los otros tres juegos (2048, Tetris y Snake) siguen con
+  cualquiera re-verifique. Los otros tres juegos (2048, Line Stacker y Snake) siguen con
   semilla.
 - **Anti-trampa por replay:** cada juego tiene un verificador propio que
   re-simula el replay entero y exige que el puntaje declarado coincida con el
@@ -109,7 +109,7 @@ interno (`private: true`, no se publica a npm).
 - `POST /match/:id/live/start` `{ address, signature, ts }` → abre (o
   reanuda, con un `token` nuevo) tu único intento en un juego en vivo (firmar
   `liveStartAuthMessage`). Devuelve `{ token, tick, reveal, revealed }` y lo que
-  ya comprometiste (`flaps` en Flappy, `inputs` en los otros juegos en vivo)
+  ya comprometiste (`flaps` en Pipe Pilot, `inputs` en los otros juegos en vivo)
 - `POST /match/:id/live/commit` `{ address, token, from, to, flaps | inputs,
 have, final? }` → compromete las jugadas de `[from, to)` y trae los valores
   revelados desde `have`; avisa si el intento terminó (`over`, `score`). Un
@@ -188,7 +188,7 @@ npm run selftest -w @arcade1v1/server  # prueba sin red (firma válida, empate, 
 
 > Estado: árbitro completo y verificado (selftest OK): emparejamiento firmado,
 > anti-trampa por replay en los 6 juegos (semilla forzada, un intento, ventana
-> de envío, puntaje del rival oculto hasta decidir), Flappy, Carrera e Invaders en
+> de envío, puntaje del rival oculto hasta decidir), Pipe Pilot, Carrera y Alien Waves en
 > vivo, Aleph con
 > mesa gratis y de 2 USDC en testnet, traspaso sin cortes en cada deploy,
 > mesas permitidas, tope de

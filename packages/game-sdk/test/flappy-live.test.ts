@@ -1,4 +1,4 @@
-// La base del Flappy EN VIVO en el motor: el azar puede venir de una fuente
+// La base del Pipe Pilot EN VIVO en el motor: el azar puede venir de una fuente
 // inyectada (el árbitro lo revela de a poco) sin cambiar ni un resultado, y
 // `drawsWithin` dice cuánto azar va a pedir el juego antes de que lo pida.
 // Diseño: docs/superpowers/specs/2026-09-16-benchmark-en-vivo-design.md

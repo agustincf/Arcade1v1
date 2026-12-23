@@ -24,7 +24,7 @@ export type MatchOutcome =
 export interface GameMeta {
   /** id unico y estable, ej: "tetris" o "flappy". */
   id: string;
-  /** nombre lindo para mostrar, ej: "Tetris". */
+  /** nombre lindo para mostrar, ej: "Line Stacker". */
   name: string;
   /** descripcion corta para la card del home. */
   description: string;

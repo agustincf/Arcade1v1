@@ -1,6 +1,6 @@
 // ANTI-TRAMPA: las acciones de un replay tienen que ENTRAR en su propio reloj.
 //
-// Antes, `ticks` no acotaba nada: una partida entera de Tetris entraba en
+// Antes, `ticks` no acotaba nada: una partida entera de Line Stacker entraba en
 // `ticks: 1`, la gravedad nunca avanzaba y el jugador colocaba pieza tras pieza
 // con tiempo infinito. Los dos topes que existían (`MAX_REPLAY_TICKS` y
 // `MAX_REPLAY_EVENTS`) miraban cada dimensión por separado y ninguno las cruzaba.
@@ -28,7 +28,7 @@ test("replayTooLong: 109 acciones en ticks:1 se rechazan (el ataque medido)", ()
   assert.equal(replayTooLong(replayComprimido(987654, 109)), true);
 });
 
-test("replayTooLong: un replay honesto de Tetris pasa (ratio real ≈ 4,4)", () => {
+test("replayTooLong: un replay honesto de Line Stacker pasa (ratio real ≈ 4,4)", () => {
   // La estrategia oficial llega a 4,65 acciones por tick en el peor de 540
   // casos medidos. Con el tope en 8 tiene 1,7× de aire: esto NO se rechaza.
   const honesto = {
@@ -64,10 +64,10 @@ test("groupByTick: pasado el tope, las acciones sobrantes NO llegan al motor", (
   // filtro barato de arriba, el verificador ignora lo que exceda el tope dentro
   // de un mismo tick.
   //
-  // Lo probamos en Invaders y no en Tetris a propósito: con 16 piezas soltadas
-  // el Tetris ya termina (`g.over` corta el bucle), así que las acciones de más
+  // Lo probamos en Alien Waves y no en Line Stacker a propósito: con 16 piezas soltadas
+  // el Line Stacker ya termina (`g.over` corta el bucle), así que las acciones de más
   // no cambiarían nada AUNQUE se aplicaran — el test habría pasado en falso.
-  // Invaders sigue vivo miles de ticks, y cada disparo cambia el puntaje.
+  // Alien Waves sigue vivo miles de ticks, y cada disparo cambia el puntaje.
   const seed = 987654;
   const ticks = 3000;
   const extras = 200;
@@ -109,12 +109,12 @@ test("groupByTick: pasado el tope, las acciones sobrantes NO llegan al motor", (
 
   // Y el tope tiene que dejar pasar el techo real del juego (9 acciones para
   // colocar una pieza: 3 rotaciones + ~5 desplazamientos + 1 soltada).
-  assert.ok(MAX_ACTIONS_PER_TICK >= 9, "el techo medido de Tetris es 9 acciones por tick");
+  assert.ok(MAX_ACTIONS_PER_TICK >= 9, "el techo medido de Line Stacker es 9 acciones por tick");
 });
 
 test("árbitro: un replay con acciones fuera de presupuesto se rechaza", async () => {
   const m = await matchmake("tetris", 0, P1);
-  // Tetris está en reglas v1, así que el replay no lleva campo `v`.
+  // Line Stacker está en reglas v1, así que el replay no lleva campo `v`.
   const inflado = replayComprimido(m.seed, 109);
   await assert.rejects(
     () => submitScore(m.matchId, P1, 99999, inflado),

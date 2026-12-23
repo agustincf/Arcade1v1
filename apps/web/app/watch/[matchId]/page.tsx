@@ -21,6 +21,7 @@ import {
   type MatchView,
   type PublicReplay,
 } from "@/app/lib/arbiter";
+import { gamePath } from "@/app/lib/gamePath";
 
 /** Cada cuánto se vuelve a preguntar por una partida sin decidir. */
 const REFRESH_MS = 15_000;
@@ -208,7 +209,7 @@ export default function WatchMatchPage({ params }: { params: Promise<{ matchId: 
       </div>
 
       <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <Link href={`/game/${data.game}`} className="btn3d btn3d--magenta">
+        <Link href={gamePath(data.game)} className="btn3d btn3d--magenta">
           {t("lb.playFirst", { game: t(`game.${data.game}.name`) })}
         </Link>
         <Link href={`/leaderboard?game=${data.game}`} className="btn3d btn3d--cyan">

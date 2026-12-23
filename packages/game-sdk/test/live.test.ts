@@ -32,7 +32,7 @@ function reference(secret: string, i: number): number {
 
 const SECRET = "7f".repeat(32);
 
-test("el interruptor: Flappy se juega en vivo desde las reglas v2, Carrera desde las v3, Invaders desde las v2, y nada más", () => {
+test("el interruptor: Pipe Pilot se juega en vivo desde las reglas v2, Carrera desde las v3, Alien Waves desde las v2, y nada más", () => {
   assert.equal(isLiveMatch("flappy", 1), false);
   assert.equal(isLiveMatch("flappy", undefined), false, "sin versión es v1");
   assert.equal(isLiveMatch("flappy", 2), true);
@@ -42,7 +42,7 @@ test("el interruptor: Flappy se juega en vivo desde las reglas v2, Carrera desde
   assert.equal(
     isLiveMatch("invaders", undefined),
     false,
-    "una partida de Invaders de las reglas v1 sigue con semilla",
+    "una partida de Alien Waves de las reglas v1 sigue con semilla",
   );
   assert.equal(isLiveMatch("invaders", 1), false);
   assert.equal(isLiveMatch("invaders", 2), true);

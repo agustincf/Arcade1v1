@@ -141,7 +141,7 @@ En un hosting de Node (ej. Render), apuntando a `apps/server`:
     endpoints caros / de los compromisos de las partidas en vivo, default 60
     cada 10 s).
   - `PAID_SEEDED_GAMES` **no va** en producción: abre mesas de plata en 2048,
-    Tetris y Snake, que el árbitro tiene solo en los juegos en vivo (con la
+    Line Stacker y Snake, que el árbitro tiene solo en los juegos en vivo (con la
     semilla en la mano, un programa simula la partida antes de jugarla). Es para
     las pruebas; en Base mainnet el árbitro no arranca con eso.
   - `PERSIST_DEBOUNCE_MS` — cada cuánto, como mucho, se sube el estado a Redis
@@ -354,7 +354,7 @@ A diferencia de testnet, mainnet usa el **USDC real de Base**
       de plata de Aleph (`docs/MAINNET.md`, decisión 6).
 - [ ] **`EscrowAleph` revisado en testnet** (comisión congelada, topes y presupuesto
       de gas): [runbook](docs/REDEPLOY-escrow-aleph-revision.md).
-- [x] **Flappy en vivo: cada compromiso guardado antes de revelar.** Hecho: cada
+- [x] **Pipe Pilot en vivo: cada compromiso guardado antes de revelar.** Hecho: cada
       intento tiene su registro chico en `arcade:live` (Redis), escrito ANTES de
       revelar valores nuevos o de contestar el final; si no se puede guardar, el
       compromiso contesta 503 sin revelar nada.
@@ -451,7 +451,7 @@ La red la elige `NEXT_PUBLIC_CHAIN_ID`: sin setear queda en **testnet** (seguro)
 - [ ] Auditoría externa del contrato.
 - [x] **Anti-trampa:** los **6 juegos** verifican el replay (legítimo aceptado,
       inventado rechazado en `selftest`), semilla forzada, un intento por jugador,
-      ventana de envío. Flappy, desde sus reglas v2, se juega **en vivo**: sin
+      ventana de envío. Pipe Pilot, desde sus reglas v2, se juega **en vivo**: sin
       semilla, el árbitro simula a la par de los compromisos y publica el secreto
       al decidirse la partida.
 - [ ] **Legal:** asesoría + licencias + KYC/AML + edad + geobloqueo.

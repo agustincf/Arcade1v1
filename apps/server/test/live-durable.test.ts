@@ -1,4 +1,4 @@
-// NADA SE REVELA ANTES DE QUEDAR GUARDADO (Flappy en vivo, antes de mainnet).
+// NADA SE REVELA ANTES DE QUEDAR GUARDADO (Pipe Pilot en vivo, antes de mainnet).
 // Una caída dura del árbitro (OOM, crash) después de revelar valores nuevos y
 // antes de guardar rebobinaba el intento hasta 20 s: el jugador, que ya había
 // visto esos tubos, podía rehacer el tramo. Ahora cada intento tiene su registro
@@ -7,7 +7,7 @@
 // fallar y simular la caída (el blob de partidas vuelve atrás, el registro no).
 // El registro sube en cada guardado la cabecera del intento y solo su tramo
 // nuevo de jugadas: al final, cuánto sube una partida entera de Carrera (y de
-// Space Invaders, cuando se juegue en vivo) contra lo que subía antes.
+// Alien Waves, cuando se juegue en vivo) contra lo que subía antes.
 // Correr: node --import tsx --test apps/server/test/live-durable.test.ts
 
 import "../src/offline-env.js";
@@ -498,10 +498,10 @@ test("Carrera: una partida entera sube cada jugada una vez, no el intento entero
   assertSavedByTranches(up, finalRecord);
 });
 
-// Space Invaders en vivo (reglas v2): ~750 jugadas en una partida típica, y con
+// Alien Waves en vivo (reglas v2): ~750 jugadas en una partida típica, y con
 // el registro viejo ~790 KB por jugador.
-test("Invaders (reglas v2): una partida entera sube cada jugada una vez, no ~1 MB", async (t) => {
-  assert.equal(RULES_V.invaders, 2, "las reglas vigentes de Invaders son las del modo en vivo");
+test("Alien Waves (reglas v2): una partida entera sube cada jugada una vez, no ~1 MB", async (t) => {
+  assert.equal(RULES_V.invaders, 2, "las reglas vigentes de Alien Waves son las del modo en vivo");
   const { a, up, finalRecord, moves } = await playWhole("invaders", "invaders.hunter", 20_000);
   t.diagnostic(
     `${a.tick} ticks, ${moves} jugadas, ${up.saves} guardados; registro final ` +

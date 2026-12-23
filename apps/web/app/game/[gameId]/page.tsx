@@ -5,8 +5,9 @@ import { GAMES } from "@/app/lib/games";
 import { getLang } from "@/app/lib/serverLang";
 import { localePath } from "@/app/lib/localePath";
 import { TableClient } from "./TableClient";
+import { gamePath } from "@/app/lib/gamePath";
 
-// Metadatos SEO por juego y por idioma (ej: "Tetris 1v1 — Ranked vs Humans &
+// Metadatos SEO por juego y por idioma (ej: "Line Stacker 1v1 — Ranked vs Humans &
 // AI Agents").
 export async function generateMetadata({
   params,
@@ -19,7 +20,7 @@ export async function generateMetadata({
   // era una página indexable y vacía. Ahora no se indexa.
   if (!seo) return { title: "Game not found", robots: { index: false, follow: false } };
   const lang = await getLang();
-  return pageMeta({ ...seo[lang], path: `/game/${gameId}`, lang });
+  return pageMeta({ ...seo[lang], path: gamePath(gameId), lang });
 }
 
 export default async function Page({ params }: { params: Promise<{ gameId: string }> }) {
@@ -40,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ gameId: strin
               "@type": "VideoGame",
               name: game.name,
               description: seo[lang].description,
-              url: `${SITE.url}${localePath(lang, `/game/${gameId}`)}`,
+              url: `${SITE.url}${localePath(lang, gamePath(gameId))}`,
               inLanguage: lang,
               gamePlatform: "Web",
               applicationCategory: "Game",

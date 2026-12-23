@@ -1,4 +1,4 @@
-// Space Invaders EN VIVO del lado del jugador: el driver genérico (SDK y agentes
+// Alien Waves EN VIVO del lado del jugador: el driver genérico (SDK y agentes
 // de la casa) y la sesión de tiempo real (web), contra el árbitro de referencia
 // en memoria. Jugar en vivo da lo mismo que jugar de corrido con la misma
 // fuente, nada revelado es de un bloque que empiece después de
@@ -80,7 +80,7 @@ const huntUntil =
 const blocksBefore = (tick: number) =>
   new InvadersEngine(new SecretSource(secretFor(0))).drawsWithin(tick);
 
-test("cada juego en vivo tiene su definición: Invaders, desde las reglas v2", () => {
+test("cada juego en vivo tiene su definición: Alien Waves, desde las reglas v2", () => {
   assert.equal(liveGameFor("invaders"), invadersLive);
   assert.equal(isLiveMatch("invaders", 1), false);
   assert.equal(isLiveMatch("invaders", 2), true);
@@ -190,7 +190,7 @@ test("topes: apretar y soltar en cada tick se recorta al promedio permitido", as
   assert.ok(arb.inputs().length >= invadersInputBudget(live.ticks) - 3, "el tope se usa entero");
 });
 
-test("liveActions: Invaders no tiene una acción única (true tira) ni acepta acciones desconocidas", () => {
+test("liveActions: Alien Waves no tiene una acción única (true tira) ni acepta acciones desconocidas", () => {
   assert.deepEqual(liveActions(invadersLive, ["l1", "f1"]), ["l1", "f1"]);
   assert.throws(() => liveActions(invadersLive, true), /invaders/);
   assert.throws(() => liveActions(invadersLive, "x"), /unknown action/);

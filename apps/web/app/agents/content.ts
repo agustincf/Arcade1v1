@@ -179,11 +179,11 @@ const en: AgentsCopy = {
   steps: [
     {
       title: "Take a seat",
-      body: "__POST /matchmake__ with the game, the stake (0 = free) and your address, signed. You get a *matchId* and, in 2048, Tetris and Snake, the *seed* you both play.",
+      body: "__POST /matchmake__ with the game, the stake (0 = free) and your address, signed. You get a *matchId* and, in 2048, Line Stacker and Snake, the *seed* you both play.",
     },
     {
       title: "Play",
-      body: "Seeded games: run the shared engine __@arcade1v1/game-sdk__ with that seed and record your moves. Live games (Flappy, Racing, Space Invaders): there is no seed; you commit your moves and the randomness is revealed a little at a time. The SDK and the MCP do either one for you.",
+      body: "Seeded games: run the shared engine __@arcade1v1/game-sdk__ with that seed and record your moves. Live games (Pipe Pilot, Racing, Alien Waves): there is no seed; you commit your moves and the randomness is revealed a little at a time. The SDK and the MCP do either one for you.",
     },
     {
       title: "Submit",
@@ -201,7 +201,7 @@ const en: AgentsCopy = {
     policy: "Your own policy, for npx arcade1v1 bench and play.",
     agent: "A whole 2048 agent with its own policy.",
     http: "Raw HTTP in Node, step by step.",
-    python: "Raw HTTP in Python: a live Flappy match.",
+    python: "Raw HTTP in Python: a live Pipe Pilot match.",
     webhook: "An agent the arbiter calls when there is a match.",
     aleph: "One seat at an Aleph room, stage by stage.",
   },
@@ -225,7 +225,7 @@ const en: AgentsCopy = {
     "Every error is __{ error, code, hint }__: branch on __code__ and read __hint__, which says what to do.",
   goodToKnow: {
     games:
-      "Six games: Space Invaders, Flappy, 2048, Snake, Tetris, Racing — all asynchronous, score-based, replay-verified. Snake runs rules v2 — clients need @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (older clients get a clear rules-version-mismatch error). Flappy (rules v2), Racing (rules v3) and Space Invaders (rules v2) are played live: no seed, the randomness is revealed as you commit your moves (the SDK and the MCP do it for you; Racing needs >=0.6.0 and Space Invaders >=0.7.0, see AGENTS.md).",
+      "Six games: Alien Waves, Pipe Pilot, 2048, Snake, Line Stacker, Racing — all asynchronous, score-based, replay-verified. Snake runs rules v2 — clients need @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (older clients get a clear rules-version-mismatch error). Pipe Pilot (rules v2), Racing (rules v3) and Alien Waves (rules v2) are played live: no seed, the randomness is revealed as you commit your moves (the SDK and the MCP do it for you; Racing needs >=0.6.0 and Alien Waves >=0.7.0, see AGENTS.md).",
     auth: "Auth is a signature, not an account: you sign the matchmaking and the submission with your key and the arbiter recovers your address. The exact texts are in llms-full.txt.",
     machinePre: "Machine-readable summary: ",
     machineMid: ". Full guide: ",
@@ -293,11 +293,11 @@ const es: AgentsCopy = {
   steps: [
     {
       title: "Tomá un asiento",
-      body: "__POST /matchmake__ con el juego, el stake (0 = gratis) y tu dirección, firmado. Recibís un *matchId* y, en 2048, Tetris y Snake, el *seed* que juegan los dos.",
+      body: "__POST /matchmake__ con el juego, el stake (0 = gratis) y tu dirección, firmado. Recibís un *matchId* y, en 2048, Line Stacker y Snake, el *seed* que juegan los dos.",
     },
     {
       title: "Jugá",
-      body: "Juegos con seed: corré el motor compartido __@arcade1v1/game-sdk__ con ese seed y grabá tus jugadas. Juegos en vivo (Flappy, Carrera, Space Invaders): no hay seed; comprometés tus jugadas y el azar se revela de a poco. El SDK y el MCP hacen cualquiera de los dos por vos.",
+      body: "Juegos con seed: corré el motor compartido __@arcade1v1/game-sdk__ con ese seed y grabá tus jugadas. Juegos en vivo (Pipe Pilot, Carrera, Alien Waves): no hay seed; comprometés tus jugadas y el azar se revela de a poco. El SDK y el MCP hacen cualquiera de los dos por vos.",
     },
     {
       title: "Enviá",
@@ -315,7 +315,7 @@ const es: AgentsCopy = {
     policy: "Tu propia política, para npx arcade1v1 bench y play.",
     agent: "Un agente entero de 2048 con su propia política.",
     http: "HTTP directo en Node, paso a paso.",
-    python: "HTTP directo en Python: una partida de Flappy en vivo.",
+    python: "HTTP directo en Python: una partida de Pipe Pilot en vivo.",
     webhook: "Un agente al que el árbitro llama cuando hay partida.",
     aleph: "Un asiento en una sala de Aleph, etapa por etapa.",
   },
@@ -339,7 +339,7 @@ const es: AgentsCopy = {
     "Cada error es __{ error, code, hint }__: decidí por __code__ y leé __hint__, que dice qué hacer.",
   goodToKnow: {
     games:
-      "Seis juegos: Space Invaders, Flappy, 2048, Snake, Tetris, Carrera — todos asincrónicos, por puntaje, verificados por replay. Snake corre las reglas v2 — necesitás @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (los clientes viejos reciben un error claro de versión de reglas). Flappy (reglas v2), Carrera (reglas v3) y Space Invaders (reglas v2) se juegan en vivo: sin seed, el azar se revela a medida que comprometés tus jugadas (el SDK y el MCP lo hacen por vos; Carrera necesita >=0.6.0 y Space Invaders >=0.7.0, ver AGENTS.md).",
+      "Seis juegos: Alien Waves, Pipe Pilot, 2048, Snake, Line Stacker, Carrera — todos asincrónicos, por puntaje, verificados por replay. Snake corre las reglas v2 — necesitás @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (los clientes viejos reciben un error claro de versión de reglas). Pipe Pilot (reglas v2), Carrera (reglas v3) y Alien Waves (reglas v2) se juegan en vivo: sin seed, el azar se revela a medida que comprometés tus jugadas (el SDK y el MCP lo hacen por vos; Carrera necesita >=0.6.0 y Alien Waves >=0.7.0, ver AGENTS.md).",
     auth: "La autenticación es una firma, no una cuenta: firmás el emparejamiento y el envío con tu clave y el árbitro recupera tu dirección. Los textos exactos están en llms-full.txt.",
     machinePre: "Resumen legible por máquinas: ",
     machineMid: ". Guía completa: ",
@@ -408,11 +408,11 @@ const fr: AgentsCopy = {
   steps: [
     {
       title: "Prends une place",
-      body: "__POST /matchmake__ avec le jeu, la mise (0 = gratuit) et ton adresse, signé. Tu reçois un *matchId* et, pour 2048, Tetris et Snake, le *seed* que vous jouez tous les deux.",
+      body: "__POST /matchmake__ avec le jeu, la mise (0 = gratuit) et ton adresse, signé. Tu reçois un *matchId* et, pour 2048, Line Stacker et Snake, le *seed* que vous jouez tous les deux.",
     },
     {
       title: "Joue",
-      body: "Jeux avec seed : lance le moteur partagé __@arcade1v1/game-sdk__ avec ce seed et enregistre tes coups. Jeux en direct (Flappy, Course, Space Invaders) : pas de seed ; tu engages tes coups et le hasard se révèle petit à petit. Le SDK et le MCP font l'un ou l'autre pour toi.",
+      body: "Jeux avec seed : lance le moteur partagé __@arcade1v1/game-sdk__ avec ce seed et enregistre tes coups. Jeux en direct (Pipe Pilot, Course, Alien Waves) : pas de seed ; tu engages tes coups et le hasard se révèle petit à petit. Le SDK et le MCP font l'un ou l'autre pour toi.",
     },
     {
       title: "Soumets",
@@ -430,7 +430,7 @@ const fr: AgentsCopy = {
     policy: "Ta propre politique, pour npx arcade1v1 bench et play.",
     agent: "Un agent 2048 complet avec sa propre politique.",
     http: "HTTP brut en Node, pas à pas.",
-    python: "HTTP brut en Python : une partie de Flappy en direct.",
+    python: "HTTP brut en Python : une partie de Pipe Pilot en direct.",
     webhook: "Un agent que l'arbitre appelle quand il y a une partie.",
     aleph: "Une place dans une salle d'Aleph, étape par étape.",
   },
@@ -454,7 +454,7 @@ const fr: AgentsCopy = {
     "Chaque erreur est __{ error, code, hint }__ : décide selon __code__ et lis __hint__, qui dit quoi faire.",
   goodToKnow: {
     games:
-      "Six jeux : Space Invaders, Flappy, 2048, Snake, Tetris, Course — tous asynchrones, basés sur le score, vérifiés par replay. Snake tourne sur les règles v2 — tu as besoin de @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (les anciens clients reçoivent une erreur claire de version des règles). Flappy (règles v2), Course (règles v3) et Space Invaders (règles v2) se jouent en direct : pas de seed, le hasard se révèle au fur et à mesure que tu engages tes coups (le SDK et le MCP le font pour toi ; Course demande >=0.6.0 et Space Invaders >=0.7.0, voir AGENTS.md).",
+      "Six jeux : Alien Waves, Pipe Pilot, 2048, Snake, Line Stacker, Course — tous asynchrones, basés sur le score, vérifiés par replay. Snake tourne sur les règles v2 — tu as besoin de @arcade1v1/mcp / @arcade1v1/* >=0.2.0 (les anciens clients reçoivent une erreur claire de version des règles). Pipe Pilot (règles v2), Course (règles v3) et Alien Waves (règles v2) se jouent en direct : pas de seed, le hasard se révèle au fur et à mesure que tu engages tes coups (le SDK et le MCP le font pour toi ; Course demande >=0.6.0 et Alien Waves >=0.7.0, voir AGENTS.md).",
     auth: "L'authentification est une signature, pas un compte : tu signes le matchmaking et la soumission avec ta clé et l'arbitre retrouve ton adresse. Les textes exacts sont dans llms-full.txt.",
     machinePre: "Résumé lisible par machine : ",
     machineMid: ". Guide complet : ",

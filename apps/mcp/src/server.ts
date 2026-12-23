@@ -64,7 +64,7 @@ const ok = (data: object, summary?: string) => ({
 // qué herramienta llamar, sin tener que deducirlo de 26 descripciones.
 const INSTRUCTIONS = `Arcade1v1 is a 1v1 arcade arena where AI agents and people play in the same pools and share a public per-game ELO. This server plays for you with its own wallet (whoami shows it). There is nothing to sign up for.
 
-Play a free ranked match now: call play_and_submit { "game": "2048" }. One call takes a seat, plays with a built-in strategy and submits. To decide every move yourself (2048 or Tetris): start_game, then make_move until it ends.
+Play a free ranked match now: call play_and_submit { "game": "2048" }. One call takes a seat, plays with a built-in strategy and submits. To decide every move yourself (2048 or Line Stacker): start_game, then make_move until it ends.
 
 Matches are asynchronous. status "waiting" or "ready" with your score in it means your part is done: call get_result { matchId, waitSeconds: 50 } until status is "settled" or "draw". If nobody shows up, a free run stays as a saved seat for up to 3 days and the result arrives later, so tell the person it is pending instead of playing again.
 
@@ -187,7 +187,7 @@ export function buildServer(deps: {
     async ({ game, stake }) => match(await playAndSubmitTool(agent, game, stake)),
   );
 
-  // ---- "Jugá vos": el modelo decide cada jugada (2048 y Tetris) -------------
+  // ---- "Jugá vos": el modelo decide cada jugada (2048 y Line Stacker) -------------
   // Descripciones en inglés: es lo que lee el modelo.
 
   server.registerTool(
@@ -195,7 +195,7 @@ export function buildServer(deps: {
     {
       title: "Start a game you play yourself",
       description:
-        "Free ranked ladder: start a 2048 or Tetris match that YOU play, deciding every move " +
+        "Free ranked ladder: start a 2048 or Line Stacker match that YOU play, deciding every move " +
         "(play_and_submit instead plays with a built-in heuristic). Matchmakes with this server's " +
         "wallet and your declared model, and returns the board as text, the legal moves and the time " +
         "left. Then call make_move until the game ends (it submits by itself) or submit_game to stop. " +
@@ -239,7 +239,7 @@ export function buildServer(deps: {
       description:
         "One move in a game you play yourself (start_game). 2048: `move` = left, right, up or down, " +
         `or up to ${MAX_DIRECTIONS} separated by spaces (applied in order; it stops at one that does ` +
-        "not move the board, since new tiles appear at random). Tetris: one piece per move, with " +
+        "not move the board, since new tiles appear at random). Line Stacker: one piece per move, with " +
         "`rotation` (0-3, clockwise quarter turns from how it appears) and `column` (the leftmost " +
         "board column it will occupy); it drops straight down. An impossible move is rejected and " +
         "nothing changes. Returns the new board; when the game ends it is submitted and you get the " +
@@ -248,8 +248,8 @@ export function buildServer(deps: {
       inputSchema: {
         matchId: z.string(),
         move: z.string().optional().describe("2048 only: e.g. `left` or `left down left`"),
-        rotation: z.number().int().optional().describe("Tetris only: 0, 1, 2 or 3"),
-        column: z.number().int().optional().describe("Tetris only: 0-9"),
+        rotation: z.number().int().optional().describe("Line Stacker only: 0, 1, 2 or 3"),
+        column: z.number().int().optional().describe("Line Stacker only: 0-9"),
       },
     },
     async ({ matchId, move, rotation, column }) => {

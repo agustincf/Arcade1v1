@@ -1,5 +1,5 @@
-// La estrategia de Space Invaders decide igual jugando con la semilla (`play`,
-// las vistas previas del builder y el Invaders v1) que tick a tick EN VIVO
+// La estrategia de Alien Waves decide igual jugando con la semilla (`play`,
+// las vistas previas del builder y el Alien Waves v1) que tick a tick EN VIVO
 // (`step`, sin azar futuro). La caracterización fija que el refactor no cambió
 // ni una partida con semilla.
 // Diseño: docs/superpowers/specs/2026-11-18-invaders-en-vivo-design.md
@@ -22,7 +22,7 @@ test("invaders.hunter: caracterización, play da exactamente las mismas partidas
   for (let seed = 1; seed <= 30; seed++) {
     for (const params of PARAMS) {
       const r = def.play(seed, params);
-      // El juego, sin la etiqueta de versión: subir las reglas (Invaders en
+      // El juego, sin la etiqueta de versión: subir las reglas (Alien Waves en
       // vivo es v2) no cambia ni una partida con semilla.
       const { v: _v, ...game } = r.replay as ReplayInvaders;
       h.update(JSON.stringify([r.score, game]));
@@ -32,7 +32,7 @@ test("invaders.hunter: caracterización, play da exactamente las mismas partidas
 });
 
 test("invaders.hunter: step decide exactamente lo mismo que play, con los mismos estados", () => {
-  assert.equal(typeof def.step, "function", "la estrategia de Invaders juega en vivo");
+  assert.equal(typeof def.step, "function", "la estrategia de Alien Waves juega en vivo");
   for (let seed = 1; seed <= 30; seed++) {
     for (const params of PARAMS) {
       const batch = def.play(seed, params);

@@ -392,7 +392,7 @@ test("start_game y make_move por el protocolo: el tablero en texto y la jugada a
       ),
     );
     assert.equal(moved.movesMade, 1);
-    // Tetris con una dirección: error claro, sin tocar la partida.
+    // Line Stacker con una dirección: error claro, sin tocar la partida.
     const wrong = (await mcp.callTool({
       name: "make_move",
       arguments: { matchId: data.matchId, move: "left" },

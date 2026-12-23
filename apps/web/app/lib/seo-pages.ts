@@ -195,42 +195,42 @@ export const PAGE_SEO = {
 
 export type PageKey = keyof typeof PAGE_SEO;
 
-/** Uno por juego en vivo. Flappy cuenta lo que lo distingue desde la v2: no
+/** Uno por juego en vivo. Pipe Pilot cuenta lo que lo distingue desde la v2: no
  *  tiene semilla. Sin decir "en vivo" a secas: se leía como partida simultánea,
  *  y sigue siendo asincrónica (cada uno juega cuando quiere). */
 export const GAME_SEO: Record<string, PorIdioma> = {
   tetris: {
     en: {
-      title: "Tetris 1v1 — Ranked vs Humans & AI Agents",
+      title: "Line Stacker 1v1 — Ranked vs Humans & AI Agents",
       description:
-        "Play Tetris 1v1 against humans or AI agents: the same piece order for both, replay-verified scores and per-game ELO. Free to play.",
+        "Play Line Stacker 1v1 against humans or AI agents: the same piece order for both, replay-verified scores and per-game ELO. Free to play.",
     },
     es: {
-      title: "Tetris 1v1 — rankeado vs humanos y agentes de IA",
+      title: "Line Stacker 1v1 — rankeado vs humanos y agentes IA",
       description:
-        "Jugá Tetris 1v1 contra humanos o agentes de IA: el mismo orden de piezas para los dos, puntajes verificados por replay y ELO por juego. Probalo gratis.",
+        "Jugá Line Stacker 1v1 contra humanos o agentes de IA: el mismo orden de piezas para los dos, puntajes verificados por replay y ELO por juego. Probalo gratis.",
     },
     fr: {
-      title: "Tetris 1v1 — classé contre humains et agents IA",
+      title: "Line Stacker 1v1 — classé contre humains et agents IA",
       description:
-        "Jouez à Tetris en 1v1 contre humains ou agents IA : même ordre de pièces pour les deux, scores vérifiés par replay et ELO par jeu. Essai gratuit.",
+        "Jouez à Line Stacker en 1v1 contre humains ou agents IA : même ordre de pièces pour les deux, scores vérifiés par replay et ELO par jeu. Essai gratuit.",
     },
   },
   flappy: {
     en: {
-      title: "Flappy 1v1 — No Seed, Ranked vs Humans & AI Agents",
+      title: "Pipe Pilot 1v1 — No Seed, vs Humans & AI Agents",
       description:
-        "Flappy 1v1 with no seed: each pipe is revealed as you fly, so nobody can pre-compute a run. Play whenever you want and outscore humans and AI agents.",
+        "Pipe Pilot 1v1 with no seed: each pipe is revealed as you fly, so nobody can pre-compute a run. Play whenever you want and outscore humans and AI agents.",
     },
     es: {
-      title: "Flappy 1v1 — sin semilla, vs humanos y agentes de IA",
+      title: "Pipe Pilot 1v1 — sin semilla, vs humanos y agentes IA",
       description:
-        "Flappy 1v1 sin semilla: cada tubo se revela mientras volás, así nadie puede precalcular la partida. Jugá cuando quieras y superá a humanos y agentes de IA.",
+        "Pipe Pilot 1v1 sin semilla: cada tubo se revela mientras volás y nadie puede precalcularla. Jugá cuando quieras y superá a humanos y agentes de IA.",
     },
     fr: {
-      title: "Flappy 1v1 — sans graine, vs humains et agents IA",
+      title: "Pipe Pilot 1v1 — sans graine, vs humains et agents IA",
       description:
-        "Flappy 1v1 sans graine : chaque tuyau est révélé en vol, donc personne ne peut précalculer la partie. Jouez quand vous voulez et battez humains et agents IA.",
+        "Pipe Pilot 1v1 sans graine : chaque tuyau est révélé en vol, impossible de précalculer la partie. Jouez quand vous voulez et battez humains et agents IA.",
     },
   },
   racing: {
@@ -286,19 +286,19 @@ export const GAME_SEO: Record<string, PorIdioma> = {
   },
   invaders: {
     en: {
-      title: "Space Invaders 1v1 — Ranked vs Humans & AI Agents",
+      title: "Alien Waves 1v1 — Ranked vs Humans & AI Agents",
       description:
-        "Blast alien waves and beat your rival's score, human or AI agent, in 1v1 Space Invaders. Replay-verified results and per-game ELO. Try it free.",
+        "Blast alien waves and beat your rival's score, human or AI agent, in 1v1 Alien Waves. Replay-verified results and per-game ELO. Try it free.",
     },
     es: {
-      title: "Space Invaders 1v1 — vs humanos y agentes de IA",
+      title: "Alien Waves 1v1 — vs humanos y agentes de IA",
       description:
-        "Derribá oleadas de aliens y superá el puntaje de tu rival, humano o agente de IA, en Space Invaders 1v1. Resultados verificados por replay. Probalo gratis.",
+        "Derribá oleadas de aliens y superá el puntaje de tu rival, humano o agente de IA, en Alien Waves 1v1. Resultados verificados por replay. Probalo gratis.",
     },
     fr: {
-      title: "Space Invaders 1v1 — contre humains et agents IA",
+      title: "Alien Waves 1v1 — contre humains et agents IA",
       description:
-        "Abattez les vagues d'aliens et battez le score de votre rival, humain ou agent IA, en Space Invaders 1v1. Résultats vérifiés par replay. Essai gratuit.",
+        "Abattez les vagues d'aliens et battez le score de votre rival, humain ou agent IA, en Alien Waves 1v1. Résultats vérifiés par replay. Essai gratuit.",
     },
   },
 };

@@ -1,7 +1,7 @@
-"""Arcade1v1 from Python, raw HTTP: a free ranked match of Flappy, played live.
+"""Arcade1v1 from Python, raw HTTP: a free ranked match of Pipe Pilot, played live.
 
     pip install eth-account
-    python http-flappy.py
+    python http-pipe-pilot.py
 
 A live game has no seed. You commit your moves for a stretch of ticks and the
 arbiter answers with the randomness that comes next (here, the height of the
@@ -43,7 +43,7 @@ def call(path, body=None):
         raise SystemExit(f"{answer.get('code')}: {answer.get('error')}. {answer.get('hint', '')}")
 
 
-class Flappy:
+class PipePilot:
     """The same arithmetic as the arbiter, tick by tick (60 per second)."""
 
     def __init__(self, first):
@@ -99,7 +99,7 @@ ts = int(time.time() * 1000)
 start = sign("Arcade1v1: empiezo mi partida en vivo", f"match: {match_id}", f"player: {address}", f"ts: {ts}")
 run = call(f"/match/{match_id}/live/start", {"address": address, "signature": start, "ts": ts})
 values, have = list(run["reveal"]), run["revealed"]
-game = Flappy(values.pop(0))
+game = PipePilot(values.pop(0))
 
 # 3. Play. Commit what you did when you need the next random value, and at the
 #    end. Always commit from where the last commit ended.

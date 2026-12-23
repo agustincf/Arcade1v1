@@ -1,4 +1,4 @@
-// El protocolo EN VIVO del árbitro con Space Invaders (reglas v2; en producción
+// El protocolo EN VIVO del árbitro con Alien Waves (reglas v2; en producción
 // sigue apagado hasta el PR 2): las jugadas viajan como `inputs`, cada bloque
 // de 60 ticks se revela LIVE_LEAD_TICKS antes de empezar, los topes de jugadas
 // se respetan y el puntaje re-verifica con el secreto publicado.
@@ -24,7 +24,7 @@ import {
   type LiveStartView,
 } from "../src/live.js";
 
-// Invaders se juega en vivo desde las reglas v2, las vigentes: no hace falta
+// Alien Waves se juega en vivo desde las reglas v2, las vigentes: no hace falta
 // prenderlo acá (si alguien lo apagara, la primera prueba lo avisa).
 assert.equal(RULES_V.invaders, 2);
 
@@ -69,7 +69,7 @@ async function playInvaders(id: string, address: string, maxTicks: number) {
   return { ...result, log, token: s.token };
 }
 
-test("emparejar Invaders v2 no da semilla: da live y el hash del secreto", async () => {
+test("emparejar Alien Waves v2 no da semilla: da live y el hash del secreto", async () => {
   const v = await matchmake("invaders", 0, addr());
   await matchmake("invaders", 0, addr()); // sin dejar a nadie esperando en la cola
   assert.equal(v.live, true);
@@ -213,7 +213,7 @@ test("cerrar con final a mitad de un bloque cuenta lo alcanzado", async () => {
   assert.equal(c.score, verifyInvadersLive(matchRecord(id)!.liveSecret!, replay));
 });
 
-test("rendirse cierra con 0 con el replay vacío de Invaders; el de Flappy o uno con semilla se rechazan", async () => {
+test("rendirse cierra con 0 con el replay vacío de Alien Waves; el de Pipe Pilot o uno con semilla se rechazan", async () => {
   const { id, p1 } = await invadersPair();
   const s = opened(await liveStart(id, p1));
   await liveCommit(id, p1, { token: s.token, from: 0, to: 30, inputs: [], have: 1 });

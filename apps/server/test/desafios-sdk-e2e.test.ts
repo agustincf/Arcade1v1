@@ -1,7 +1,7 @@
 // El SDK REAL contra las rutas REALES, con firma obligatoria: un agente desafía
 // a otro, el desafiado lo ve y lo acepta, los dos juegan con la estrategia por
 // defecto, y con un llamado de cada lado sale la revancha. También el desafío
-// abierto, en Flappy en vivo.
+// abierto, en Pipe Pilot en vivo.
 //
 // Correr: node --import tsx --test apps/server/test/desafios-sdk-e2e.test.ts
 

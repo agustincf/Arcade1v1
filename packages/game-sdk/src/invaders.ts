@@ -1,4 +1,4 @@
-// Motor de SPACE INVADERS, COMPARTIDO web/servidor. Determinístico por ticks:
+// Motor de ALIEN WAVES, COMPARTIDO web/servidor. Determinístico por ticks:
 // la formacion baja y acelera, los aliens tiran bombas (rng con semilla), el
 // jugador dispara. Misma semilla + mismas entradas = mismo resultado -> el
 // servidor re-simula el replay y verifica el puntaje (anti-trampa).
