@@ -74,15 +74,30 @@ contrato de Aleph. Los motores de los juegos no cambian.
 
 - **El deploy a mainnet se firma con MetaMask, no con una Ledger.**
   `deploy-base-mainnet.sh` usa la wallet del navegador de Foundry
-  (`forge script --browser --slow`): forge abre una página local, se conecta
-  MetaMask y cada una de las 6 transacciones se firma en MetaMask, de a una. La
-  clave nunca sale de MetaMask. La cuenta tiene que ser nueva y sin "smart
-  account" (el chequeo ya rechazaba una cuenta con código). Nuevo
-  `prueba-metamask-sepolia.sh <cuenta>`: las mismas 6 transacciones en Base
+  (`forge script --browser`): forge abre una página local, se conecta
+  MetaMask y se firma ahí. La clave nunca sale de MetaMask. Nuevo
+  `prueba-metamask-sepolia.sh <cuenta>`: la misma transacción en Base
   Sepolia, sin plata real, para probar la firma antes del día del deploy
   (`script/PruebaMetaMask.s.sol`; pide saldo según el gas del momento, unos
   0,0003 ETH de prueba). `NO_ABRIR_NAVEGADOR=1` deja la página sin
   abrir, para abrirla en el navegador que tenga MetaMask.
+
+- **El deploy es una sola firma, y queda todo o nada** (`script/Instaladores.sol`,
+  para `Escrow1v1` y `EscrowAleph`). Eran seis transacciones (tres en Aleph), y en
+  el ensayo en Base Sepolia MetaMask ofreció pagar el gas de algunas ("Paid by
+  MetaMask"): las mandó por un intermediario, convirtió la cuenta en "smart
+  account" y el deploy quedó a medias. Ahora un contrato instalador crea el escrow,
+  habilita las mesas y deja a la Safe como dueña pendiente dentro de su propia
+  creación, que MetaMask no manda por ahí.
+  - El escrow es el aprobado, byte por byte: `chequeos` comprueba que el instalador
+    lleve adentro esa build, y `build-aprobada.json` no cambió.
+  - La cuenta que firma ya no es dueña en ningún momento; hasta que la Safe acepta
+    lo es el instalador, que no tiene funciones. Por eso `chequeos` ya no rechaza
+    una cuenta de deploy con la "smart account" de MetaMask (sí un contrato, y el
+    árbitro sigue teniendo que ser una llave común).
+  - Si forge falla antes de mandar la transacción, el instalador lo dice. Antes
+    tomaba la dirección que forge anota al simular y seguía como si el contrato
+    existiera.
 
 - **La build de `Escrow1v1` para mainnet quedó aprobada**
   (`packages/contracts/build-aprobada.json`). Decisión del dueño: salir a
@@ -113,7 +128,7 @@ contrato de Aleph. Los motores de los juegos no cambian.
     dirección y los agentes tienen que actualizar su pin.
   - **Instalador de mainnet** (`deploy-base-mainnet-aleph.sh`): el mismo que el
     del 1v1 (`deploy-mainnet.ts --aleph`), con sus chequeos, la firma con
-    MetaMask (3 firmas), la relectura y el traspaso a la Safe. Su build aprobada
+    MetaMask, la relectura y el traspaso a la Safe. Su build aprobada
     va aparte (`build-aprobada-aleph.json`) y está vacía: hasta que el dueño la
     apruebe, se niega a desplegar.
   - **Ensayo en una copia de Base** (`check-mainnet-deploy.sh --aleph`, también

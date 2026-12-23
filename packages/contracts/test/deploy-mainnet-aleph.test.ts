@@ -2,7 +2,7 @@
 // instalador que el del 1v1 (deploy-mainnet.ts) con otro contrato. Acá, lo que
 // cambia entre los dos: la build aprobada, la mesa, el dominio de las firmas, el
 // script de Solidity y las variables que se pegan después. Lo que es igual lo
-// prueba deploy-mainnet.test.ts; con cadena, check-mainnet-deploy-aleph.sh.
+// prueba deploy-mainnet.test.ts; con cadena, check-mainnet-deploy.sh --aleph.
 //
 // Correr: node --import tsx --test packages/contracts/test/deploy-mainnet-aleph.test.ts
 
@@ -18,12 +18,11 @@ import {
   ESCROW_1V1,
   ESCROW_ALEPH,
   contractFromArgs,
-  signatureCount,
   nextSteps,
   readApproved,
   preflightChecks,
   deploymentChecks,
-  escrowFromBroadcast,
+  installFromBroadcast,
   type BuildInfo,
   type Check,
   type PreflightFacts,
@@ -56,7 +55,8 @@ const GOOD: PreflightFacts = {
   chainId: BASE_CHAIN_ID,
   usdcHasCode: true,
   safe: { hasCode: true, threshold: 2, owners: [A("6"), A("7"), A("8")] },
-  accounts: { deployerHasCode: false, arbiterHasCode: false },
+  installerCarries: true,
+  accounts: { deployerIsContract: false, arbiterHasCode: false },
   balance: { wei: 10n ** 18n, requiredWei: 10n ** 16n },
 };
 const ESCROW = A("e");
@@ -65,7 +65,6 @@ const EXPECT: DeployExpect = {
   arbiter: ENV.ARBITER_ADDRESS,
   platform: ENV.PLATFORM_WALLET,
   safe: ENV.SAFE_ADDRESS,
-  deployer: ENV.DEPLOYER_ADDRESS,
 };
 type Reads = Exclude<DeployFacts["reads"], { error: string }>;
 const READS: Reads = {
@@ -74,7 +73,8 @@ const READS: Reads = {
   platformWallet: ENV.PLATFORM_WALLET,
   feeBps: FEE_BPS,
   allowedStakes: [2],
-  owner: ENV.DEPLOYER_ADDRESS,
+  owner: A("d"),
+  ownerIsInstaller: true,
   pendingOwner: ENV.SAFE_ADDRESS,
   domain: {
     name: "Arcade1v1EscrowAleph",
@@ -161,19 +161,14 @@ test("Basescan sin verificar: manda a reintentar con el lanzador de Aleph", () =
   assert.match(msgOf(deploymentChecks(EXPECT, f), "basescan"), /deploy-base-mainnet\.sh fuente/);
 });
 
-test("la dirección sale del registro solo si es del contrato pedido", () => {
+test("la dirección sale del registro solo si es del instalador pedido", () => {
   const run = {
     transactions: [
-      { transactionType: "CREATE", contractName: "EscrowAleph", contractAddress: ESCROW },
+      { transactionType: "CREATE", contractName: "InstaladorAleph", contractAddress: A("d") },
     ],
   };
-  assert.equal(escrowFromBroadcast(run, "EscrowAleph"), ESCROW);
-  assert.equal(escrowFromBroadcast(run), null);
-});
-
-test("cuántas firmas pide MetaMask: el contrato, cada mesa y el traspaso", () => {
-  assert.equal(signatureCount(ESCROW_1V1), 6);
-  assert.equal(signatureCount(ESCROW_ALEPH), 3);
+  assert.equal(installFromBroadcast(run, ESCROW_ALEPH)?.installer, A("d"));
+  assert.equal(installFromBroadcast(run), null);
 });
 
 test("los pasos que siguen nombran solo variables de Aleph", () => {
@@ -198,7 +193,9 @@ test("el script de Solidity usa las mismas constantes que el verificador", () =>
   assert.equal(num(/FEE_BPS\s*=\s*([\d_]+);/), FEE_BPS);
   assert.equal(num(/BASE_CHAIN_ID\s*=\s*([\d_]+);/), BASE_CHAIN_ID);
   assert.equal(/USDC_BASE\s*=\s*(0x[0-9a-fA-F]{40});/.exec(sol)?.[1], USDC_BASE);
-  const stakes = [...sol.matchAll(/setAllowedStake\(([\d_]+), true\)/g)].map(
+  const installers = readFileSync(new URL("../script/Instaladores.sol", import.meta.url), "utf8");
+  const body = installers.split(/^contract /m).find((c) => c.startsWith("InstaladorAleph ")) ?? "";
+  const stakes = [...body.matchAll(/setAllowedStake\(([\d_]+), true\)/g)].map(
     (m) => Number(m[1].replace(/_/g, "")) / 1_000_000,
   );
   assert.deepEqual(stakes, ESCROW_ALEPH.stakes);

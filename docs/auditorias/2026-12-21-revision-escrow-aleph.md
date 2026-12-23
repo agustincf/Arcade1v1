@@ -84,8 +84,8 @@ tienen que actualizar nada más que la dirección del contrato.
   ahora. Sus defensas (rehacer la tabla si la comisión cambió, no firmar nada que
   venza después del reembolso, no arrancar con plazos de más de 2 días) siguen:
   cubren a testnet hasta el redespliegue.
-- **El instalador** compila y relee el contrato nuevo sin cambios en sus pasos:
-  siguen siendo 3 firmas.
+- **El instalador** compila y relee el contrato nuevo sin cambios en sus pasos.
+  (Desde el 2026-12-23 el deploy es una sola firma: `script/Instaladores.sol`.)
 - **`Escrow1v1` no se tocó**, y su build aprobada da la misma huella.
 
 ## Qué falta para mainnet

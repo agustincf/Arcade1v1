@@ -282,12 +282,16 @@ a Base fork by `check-mainnet-deploy.sh`):
 1. Pre-flight, before anything is signed: the compiled creation code must hash
    to the audited build pinned in `build-aprobada.json` (source, libraries,
    compiler and settings); clean tree, commit on `main`; chain 8453 and Circle
-   USDC; the Safe answers `getThreshold`/`getOwners`; the deploy account and the
-   arbiter are plain accounts (no code, no EIP-7702 delegation); enough ETH.
+   USDC; the installer embeds exactly that creation code; the Safe answers
+   `getThreshold`/`getOwners`; the deploy account is not a contract and the
+   arbiter is a plain account (no code, no EIP-7702 delegation); enough ETH.
 2. `script/DeployMainnet.s.sol`, signed in MetaMask (`forge --browser`): chain, USDC, fee (1500)
-   and tables (1, 2, 5, 10 USDC) are constants of the script; it enables the
-   tables, then `transferOwnership(safe)`; the source is verified on Basescan.
-   The Safe then calls `acceptOwnership()`.
+   and tables (1, 2, 5, 10 USDC) are constants. It is a single
+   transaction: the constructor of `Instalador1v1` (`script/Instaladores.sol`)
+   creates the escrow, enables the tables and calls `transferOwnership(safe)`.
+   The source is verified on Basescan. Until the Safe calls `acceptOwnership()`
+   the owner is that installer, which has no functions: nobody can use the
+   owner's powers, including the account that signed.
 3. Read-back: the deployed runtime code equals the compiled one except the
    immutables, which are read back: `usdc()`, `arbiter()`, `platformWallet()`,
    `feeBps()`, `owner()`, `pendingOwner()`, `allowedStake(x)`,

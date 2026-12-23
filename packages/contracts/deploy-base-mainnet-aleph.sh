@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Despliegue de EscrowAleph (las mesas de plata de Aleph) a Base MAINNET — DINERO
 # REAL. Va DESPUÉS del 1v1. Es el mismo instalador (deploy-mainnet.ts, con
-# --aleph): los mismos chequeos, la misma firma con MetaMask (acá son 3 firmas:
-# el contrato, la mesa de 2 USDC y el traspaso a la Safe) y la misma relectura.
+# --aleph): los mismos chequeos, la misma única firma con MetaMask (crea el
+# contrato con la mesa de 2 USDC y el traspaso a la Safe) y la misma relectura.
 #
 # Mientras build-aprobada-aleph.json esté vacía, "chequeos" lo dice y
 # "desplegar" se niega: no se firma nada.

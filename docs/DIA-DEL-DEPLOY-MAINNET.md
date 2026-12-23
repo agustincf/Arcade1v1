@@ -30,15 +30,15 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
       Anotá su dirección: es
       `SAFE_ADDRESS`, la dueña del contrato (puede cambiar el árbitro, la wallet
       de cobro y la comisión, así que no conviene que sea una wallet común).
-- [ ] **Una cuenta de MetaMask nueva, solo para el deploy**, **sin "smart
-      account"** (si la activaste, el script se niega: la cuenta tendría
-      código), con un poco de ETH en Base para el gas (con unos USD 5 sobra; el
+- [ ] **Una cuenta de MetaMask nueva, solo para el deploy**, con un poco de ETH en Base para el gas (con unos USD 5 sobra; el
       script chequea que alcance antes de firmar). Es `DEPLOYER_ADDRESS`. Tu
       clave nunca sale de MetaMask: forge abre una página en el navegador y
-      MetaMask firma cada transacción.
+      MetaMask firma la única transacción. Esa cuenta no queda con ningún poder
+      sobre el contrato. Hace falta la **extensión de MetaMask en Chrome** (la del
+      celular no sirve para esto).
 - [ ] **La prueba de la firma con MetaMask en testnet**, con esa misma cuenta y
-      un poco de ETH de Base Sepolia (con 0,0005 sobra; de un faucet, gratis): manda las mismas 6
-      transacciones que el deploy real, sin plata real.
+      un poco de ETH de Base Sepolia (con 0,0005 sobra; de un faucet, gratis): manda la misma
+      transacción que el deploy real, sin plata real.
 
       ```bash
       bash packages/contracts/prueba-metamask-sepolia.sh <tu cuenta de MetaMask>
@@ -110,15 +110,31 @@ bash packages/contracts/deploy-base-mainnet.sh
 ```
 
 Pide escribir `MAINNET` y abre una página de Foundry en el navegador
-(`http://127.0.0.1:9545`; si no se abre sola o se abre en un navegador sin
-MetaMask, abrila a mano en el que tenga MetaMask). Ahí:
+(`http://127.0.0.1:9545`; si se abre en Safari, abrila a mano en Chrome, donde está
+MetaMask). Hay **unos 5 minutos** para conectar y otros 5 para firmar; si se pasa,
+se corre de nuevo. Es **una sola firma**: crea el contrato con sus mesas y se lo
+deja a la Safe, o no crea nada.
 
-1. En la lista elegí **MetaMask**, tocá **Connect Wallet** y después **Confirm
-   Connection**. Tiene que decir tu cuenta y `chain: Base (8453)`.
-2. Para cada una de las 6 transacciones (el contrato, las 4 mesas y el traspaso
-   a la Safe): tocá **Sign & Send** en la página y confirmá en MetaMask. Van de
-   a una: la siguiente aparece cuando la anterior quedó confirmada.
-3. No cierres la pestaña ni la terminal hasta que la terminal termine. **Anotá la dirección del contrato** que imprime al final.
+1. **En MetaMask, elegí la red Base antes de conectar.** La página se queda con la
+   red que haya en ese momento.
+2. En la lista de la página elegí **MetaMask**, tocá **Connect Wallet** y después
+   **Confirm Connection**. El recuadro "Connected" tiene que decir tu cuenta y
+   `Base (8453)`. Si dice otra red, tocá **Disconnect** y volvé al paso 1. Si se abre
+   una ventana de otra wallet (Tempo), cerrala: es una opción de Foundry que no usamos.
+3. Tocá **Sign & Send** y mirá MetaMask antes de confirmar: tiene que decir que
+   creás un contrato, en Base, y en "Network fee" un monto en ETH. Si dice "Paid by
+   MetaMask", tocalo y elegí ETH.
+4. No cierres la pestaña ni la terminal hasta que la terminal termine. **Anotá la
+   dirección del contrato** que imprime al final.
+
+Si algo sale mal, la terminal dice si la transacción se mandó o no. Si dice que se
+mandó y todavía no figura, **no lo corras de nuevo**: esperá a que se confirme y
+corré el `verificar` que te muestra.
+
+> **Por qué una sola firma.** En el ensayo del 2026-12-23 eran seis, y MetaMask
+> ofreció pagar el gas de algunas ("Paid by MetaMask"). Al hacerlo las manda por un
+> intermediario y convierte la cuenta en "smart account", y el deploy quedó a
+> medias. Crear un contrato no pasa por ahí.
 
 ### 3. La Safe acepta el contrato
 
@@ -130,7 +146,10 @@ Después:
 bash packages/contracts/deploy-base-mainnet.sh verificar <dirección del contrato>
 ```
 
-Tiene que decir `✓ [duenio] la dueña es la Safe`.
+Tiene que decir `✓ [duenio] la dueña es la Safe`. **No abras las mesas antes de
+ver eso:** hasta que la Safe acepta, el dueño es el instalador, que no puede
+cambiar nada. Si la dirección de la Safe estuviera mal, ese contrato no sirve y se
+despliega otro (no tiene plata de nadie).
 
 ### 4. El árbitro a mainnet (Render)
 
@@ -218,8 +237,7 @@ MetaMask y el mismo `.env.mainnet`.
    bash packages/contracts/deploy-base-mainnet-aleph.sh chequeos
    ```
 
-   Y con todo en verde, el deploy. Son **3 firmas** en MetaMask: el contrato, la
-   mesa de 2 USDC y el traspaso a la Safe.
+   Y con todo en verde, el deploy. También es **una sola firma** en MetaMask.
 
    ```bash
    bash packages/contracts/deploy-base-mainnet-aleph.sh

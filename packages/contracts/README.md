@@ -266,13 +266,16 @@ bash deploy-base-mainnet.sh verificar <dirección>   # releer un deploy (p. ej. 
   pre-auditoría, por decisión del dueño de salir sin auditoría externa; si es
   `null` no hay deploy), el árbol está limpio y el commit está en `main`,
   la red es Base (8453) con el USDC de Circle, la Safe contesta como una Safe,
-  la cuenta de MetaMask y el árbitro son cuentas comunes (sin delegación EIP-7702) y
-  alcanza el gas.
-- **El deploy** (`script/DeployMainnet.s.sol`, firma MetaMask con `forge --browser --slow`): red, USDC,
+  el instalador lleva adentro exactamente esa build, firma una cuenta (no un
+  contrato), el árbitro es una llave común (sin delegación EIP-7702) y alcanza el gas.
+- **El deploy** (`script/DeployMainnet.s.sol`, firma MetaMask con `forge --browser`): red, USDC,
   comisión (15%) y mesas (1, 2, 5, 10) son constantes del script, atadas a la
-  web por `test/deploy-mainnet.test.ts`; esa cuenta habilita las mesas y le
-  pasa el contrato a la Safe (`transferOwnership`; la Safe después firma
-  `acceptOwnership()`). La fuente va a Basescan (`--verify`).
+  web por `test/deploy-mainnet.test.ts`. Es **una sola transacción**: crea
+  `Instalador1v1` ([`script/Instaladores.sol`](script/Instaladores.sol)), que en su
+  constructor crea el escrow, habilita las mesas y deja a la Safe como dueña
+  pendiente (`transferOwnership`; la Safe después firma `acceptOwnership()`). O queda
+  todo, o nada. Hasta que la Safe acepta el dueño es el instalador, que no tiene
+  funciones: nadie puede cambiar nada, tampoco la cuenta que firmó. La fuente va a Basescan (`--verify`).
 - **Después** (`verificar`): el código desplegado contra el compilado (salvo
   los inmutables), cada parámetro, las mesas, el dominio EIP-712, el traspaso
   a la Safe y la fuente en Basescan.
@@ -294,7 +297,7 @@ bash check-mainnet-deploy.sh --aleph   # EscrowAleph, con salas de 4 asientos
 
 **`EscrowAleph`** se despliega con el mismo instalador:
 `deploy-base-mainnet-aleph.sh`, con los mismos comandos y el mismo
-`.env.mainnet`. Son 3 firmas (el contrato, la mesa de 2 USDC y el traspaso,
+`.env.mainnet`, también en una sola firma (`InstaladorAleph`,
 `script/DeployMainnetAleph.s.sol`). Su build va en
 [`build-aprobada-aleph.json`](build-aprobada-aleph.json), que está en `null`
 hasta que el contrato revisado se pruebe en testnet y el dueño apruebe la build
