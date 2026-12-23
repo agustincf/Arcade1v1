@@ -36,7 +36,7 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
       MetaMask firma la única transacción. Esa cuenta no queda con ningún poder
       sobre el contrato. Hace falta la **extensión de MetaMask en Chrome** (la del
       celular no sirve para esto).
-- [ ] **La prueba de la firma con MetaMask en testnet**, con esa misma cuenta y
+- [x] **La prueba de la firma con MetaMask en testnet**, con esa misma cuenta y
       un poco de ETH de Base Sepolia (con 0,0005 sobra; de un faucet, gratis): manda la misma
       transacción que el deploy real, sin plata real.
 
@@ -44,7 +44,10 @@ Nada de esto se hace el mismo día. Cuando esté todo tildado, se elige el día.
       bash packages/contracts/prueba-metamask-sepolia.sh <tu cuenta de MetaMask>
       ```
 
-      Tiene que terminar en `✅ La firma con MetaMask anda`.
+      Tiene que terminar en `✅ La firma con MetaMask anda`. **Hecha el 2026-12-23**
+      con la cuenta del deploy: una transacción
+      ([ver](https://sepolia.basescan.org/tx/0x65ff08b1770d5caafeb26817512135a942de902bcd8a0ad13b13dcac55ec29bd)),
+      con la "smart account" prendida. Si cambia el script del deploy, repetila.
 
 - [ ] **La wallet que cobra la comisión**: tu MetaMask (es `PLATFORM_WALLET`).
       Confirmá la dirección ese día, copiándola de MetaMask.

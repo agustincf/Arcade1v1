@@ -88,7 +88,8 @@ contrato de Aleph. Los motores de los juegos no cambian.
   MetaMask"): las mandó por un intermediario, convirtió la cuenta en "smart
   account" y el deploy quedó a medias. Ahora un contrato instalador crea el escrow,
   habilita las mesas y deja a la Safe como dueña pendiente dentro de su propia
-  creación, que MetaMask no manda por ahí.
+  creación, que MetaMask no manda por ahí. Probado con MetaMask en Base Sepolia el
+  2026-12-23.
   - El escrow es el aprobado, byte por byte: `chequeos` comprueba que el instalador
     lleve adentro esa build, y `build-aprobada.json` no cambió.
   - La cuenta que firma ya no es dueña en ningún momento; hasta que la Safe acepta
