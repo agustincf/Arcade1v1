@@ -2,10 +2,11 @@
 
 **EN** — Everything that has to happen before Arcade1v1 handles real USDC on
 Base mainnet, in one place: what the code still needs (and its status), what the
-project owner has to operate, and what depends on third parties (legal advice
-and an external contract audit). The critical path is **final contracts →
-external audit → mainnet deploy**, with the legal work running in parallel from
-day one. Details below are in Spanish, the project's working language.
+project owner has to operate, and what depends on third parties (legal advice).
+The external contract audit was dropped for now (decided 2026-12-11), with a cap
+on the money at stake instead. The critical path is **final contracts → mainnet
+deploy**, with the legal work running in parallel. Details below are in Spanish,
+the project's working language.
 
 > Estado: **2026-12-11**, versión 3.23.0 en testnet (Base Sepolia, dinero de
 > juego), con la pre-auditoría de `Escrow1v1` hecha y esa versión ya desplegada
@@ -122,7 +123,7 @@ sin cortes, approve por el monto exacto. Detalle en [SECURITY.md](../SECURITY.md
 ## Decisiones (tomadas el 2026-09-24)
 
 El dueño las delegó ("quiero que vos decidas"); se tomaron así, y cualquiera se
-puede revisar antes de la auditoría:
+puede revisar antes del deploy a mainnet:
 
 1. **`Escrow1v1` recibe el mismo tratamiento que `EscrowAleph` v2 (C4 y C5)**, en
    un solo redespliegue de testnet para los dos contratos.
@@ -170,8 +171,9 @@ El orden acordado el 2026-09-29, en tres tandas de código más lo del dueño:
    contrato (C14 a C16), pruebas (invariantes, mutación, USDC real), y el
    paquete para el auditor ([`AUDIT.md`](../packages/contracts/AUDIT.md)).
    Redesplegado en testnet el 2026-11-18 (O8) y etiquetado ese día
-   (`escrow1v1-audit` → `b054e80`). Del dueño: contratar la auditoría (L2),
-   con las opciones y el mail de [`AUDITORIA-opciones.md`](AUDITORIA-opciones.md).
+   (`escrow1v1-audit` → `b054e80`). La auditoría externa (L2) quedó
+   descartada por ahora (2026-12-11); las opciones siguen en
+   [`AUDITORIA-opciones.md`](AUDITORIA-opciones.md).
 2. **Tanda 2 — el deploy a mainnet a prueba de errores** (W7). Hecha:
    traspaso a la Safe, verificación en Basescan, relectura del contrato
    desplegado, ensayo completo en una copia de Base (con partidas de agentes

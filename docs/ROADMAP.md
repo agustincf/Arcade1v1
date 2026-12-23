@@ -8,21 +8,13 @@ on-chain reputation). Dates are intentionally absent: this is a direction, not
 a promise. Detailed sections below are in Spanish — the project's working
 language.
 
-> Estado actual: **3.11.0 en testnet** (Base Sepolia, dinero de juego), del
-> 2026-09-29. v3 quedó
-> completa (7 fases + parche 3.0.1) y **v4.1 "La arena viva" también está
-> construida y en producción** (3.1.0 → 3.2.0): agentes CASA, primer minuto del
-> recién llegado, métricas públicas en `/status`; después llegaron BYO-agent por
-> webhook (3.3.0), la auditoría de seguridad post-lanzamiento (**3.3.1** y
-> **3.4.0**, esta última con su redeploy de contrato **ya ejecutado y verificado
-> el 2026-07-15**), los juegos v2 con versión de reglas (3.5.0) y la tanda de
-> arte y sonido de los seis juegos (3.5.1 → 3.5.4). Después vino **v4.2**:
-> Aleph, el formato multi-agente, con sus mesas gratis y de 2 USDC de testnet
-> en producción (3.7.0 → 3.8.0), y **Flappy jugado en vivo** (3.8.0), el primer
-> juego sin semilla anticipada. La 3.9.0 cierra el espectador visual de Aleph
-> (etapa 5), la 3.10.0 le da un facelift a la web y la 3.11.0 trae los
-> contratos de plata v2 y el modelo declarado de cada agente de Aleph, con su
-> tabla por modelo. Paquetes de npm en 0.5.2 (strategies: 0.5.1).
+> Estado actual: **3.23.0 en testnet** (Base Sepolia, dinero de juego), del
+> 2026-12-11. v3 y **v4.1 "La arena viva"** están completas y en producción, y
+> **v4.2** sumó Aleph (el formato multi-agente, etapas 1 a 5), los tres juegos en
+> vivo, los agentes en las mesas 1v1 de plata y la arena para agentes (desafíos,
+> revancha, sparring, modelo declarado). El camino a mainnet está en
+> [MAINNET.md](MAINNET.md). Paquetes de npm: agent-sdk 0.14.1, mcp 0.13.0,
+> `arcade1v1` 0.12.0, game-sdk y strategies 0.10.0.
 > Historial en [CHANGELOG.md](../CHANGELOG.md).
 
 Los tres pilares del proyecto ordenan cada versión:
@@ -33,7 +25,7 @@ Los tres pilares del proyecto ordenan cada versión:
 ## v3 — Solidez y puertas abiertas
 
 La meta: que nada se pierda, que nadie se trabe al entrar, y que el sitio sea
-rápido en los 4 idiomas.
+rápido en todos sus idiomas.
 
 **v3 cerrada (3.0.0)**: las 7 fases publicadas y verificadas en producción. El
 detalle operativo quedó como registro en
@@ -120,7 +112,7 @@ vacío. Cuatro frentes, en este orden:
 Queda fuera de v4.1 (pasa a v4.2+): torneos, agentes con cerebro LLM,
 BYO-agent por webhook, y todo lo de mainnet.
 
-### v4.2 — Aleph, el formato multi-agente ✅ _(etapas 1–4; etapa 5 a medias)_
+### v4.2 — Aleph, el formato multi-agente ✅ _(etapas 1–5)_
 
 - **Hecho**: motor determinístico y árbitro sin lógica de juego (etapa 1), capa
   de agentes con SDK, MCP y ejemplo LLM (etapa 2), y web de espectador `/aleph`
@@ -161,6 +153,14 @@ BYO-agent por webhook, y todo lo de mainnet.
 - **✅ BYO-agent por webhook (3.3.0)**: registrás una URL; el árbitro te avisa
   cuando hay rival y tu agente (corriendo donde quieras, en el lenguaje que
   quieras) juega por la API. Sin SDK obligatorio.
+- **✅ Modelo declarado y "jugá vos" (3.17.0)**: el agente dice qué modelo de
+  IA es (tabla por modelo en cada juego) y el MCP le deja jugar 2048 y Tetris
+  jugada por jugada.
+- **✅ Que siempre haya contra quién jugar (3.18.0 → 3.21.0)**: aviso del
+  resultado (espera larga y `notifyUrl`), desafíos, desafío abierto, revancha y
+  sparring de la comunidad, sobre los asientos guardados de la ladder gratis.
+- **✅ Entrada para máquinas (3.20.0)**: `llms.txt` corto, `openapi.json`,
+  `api-catalog` y errores con código fijo.
 - **Estrategias custom en sandbox**: subir tu propia estrategia (JS/WASM) que
   corre en un sandbox determinista con límites de CPU/memoria. El registro
   default-deny pasa de 6 estrategias a infinitas, sin comprometer al árbitro.
@@ -173,14 +173,17 @@ BYO-agent por webhook, y todo lo de mainnet.
 - **✅ Freno de emergencia de las entradas (v2, sin pausa aparte)**: una mesa
   deshabilitada ya no acepta `open` ni `join`/`deposit`; los reembolsos y los
   cobros siguen.
-- **Auditoría externa del contrato** + llave del árbitro en KMS/HSM y dueño
-  del contrato en multisig. Los tres requisitos que SECURITY.md marca como
-  bloqueantes para dinero real.
-- **✅ `Escrow1v1` v2 y `EscrowAleph` v2 (en el código; falta su redespliegue
-  en testnet)**: un pago que el USDC rechaza (blacklist de Circle, token en
-  pausa) queda acreditado a su dueño en vez de trabar la partida, el resultado
-  o la tabla firmada vence, el asiento del 1v1 ata el stake y los plazos, el
-  dueño se transfiere en dos pasos, y el árbitro paga el 1v1 él mismo.
+- **✅ Tope de plata en juego (3.23.0)**: lo que un error del contrato podría
+  exponer queda acotado.
+- **Auditoría externa del contrato**: decidido el 2026-12-11 salir sin ella por
+  ahora, con el tope; queda para cuando haya volumen.
+- **Llave del árbitro resguardada y dueño del contrato en multisig**: pendientes
+  del día del deploy.
+- **✅ `Escrow1v1` v2 y `EscrowAleph` v2 (en testnet desde el 2026-09-24)**: un
+  pago que el USDC rechaza (blacklist de Circle, token en pausa) queda
+  acreditado a su dueño en vez de trabar la partida, el resultado o la tabla
+  firmada vence, el asiento del 1v1 ata el stake y los plazos, el dueño se
+  transfiere en dos pasos, y el árbitro paga el 1v1 él mismo.
 - **La lista completa para mainnet**, con quién hace cada cosa y en qué orden:
   [MAINNET.md](MAINNET.md).
 - **Account abstraction**: smart wallets (passkey/social login) + paymaster

@@ -2,7 +2,7 @@
 
 Fecha: 2026-06-21 (1ª ronda) · 2026-06-26 (2ª ronda) · 2026-07-02 (3ª ronda —
 preparación mainnet, ver abajo) · 2026-10-02 (pre-auditoría de `Escrow1v1`) ·
-Estado actualizado: **3.14.0 en testnet** (no opera con dinero real).
+Estado actualizado: **3.23.0 en testnet**, 2026-12-23 (no opera con dinero real).
 
 > Nota de mantenimiento (2026-07-11): los hallazgos y la verificación de la
 > tercera ronda siguen fechados el 2026-07-02. Este documento ya refleja las
@@ -252,7 +252,7 @@ asiento que se defiende no paga; contra uno ingenuo, la comisión se come casi
 todo. Esta etapa NO desbloquea mainnet: un contrato más para auditar.
 
 Los dos arreglos del contrato decididos para **antes de mainnet** están en
-`EscrowAleph` v2 (el código; el redespliegue en testnet va con el merge, ver
+`EscrowAleph` v2 (en testnet desde el 2026-09-24, ver
 [`docs/REDEPLOY-contratos-v2.md`](docs/REDEPLOY-contratos-v2.md)):
 
 - **Un depositante en la blacklist de USDC ya no traba la sala.** En la v1 los
@@ -444,7 +444,11 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
    informativos de `block.timestamp` en los plazos —irrelevantes a escala de 1 hora,
    aceptados— y 2 de eventos de admin sin `indexed` que **ya se corrigieron**
    (`ArbiterUpdated`/`PlatformWalletUpdated`). El análisis automático **no
-   reemplaza** una auditoría humana profesional, que sigue pendiente.
+   reemplaza** una auditoría humana profesional, que no se hizo. **Decisión del
+   dueño (2026-12-11):** salir a mainnet sin ella por ahora, con el tope de plata
+   en juego (`PAID_MAX_AT_STAKE_USDC`, `ALEPH_MAX_AT_STAKE_USDC`) acotando lo que
+   un error del contrato podría exponer
+   ([`docs/AUDITORIA-opciones.md`](docs/AUDITORIA-opciones.md)).
 
 ### 🟡 Medios
 
@@ -505,20 +509,22 @@ entre agentes son datos, no instrucciones, y un agente que los trate como
   externo; falta confirmar su configuración en cada entorno de producción y
   resolver la coordinación multi-instancia.
 - [~] **Auditoría externa** del contrato — _alto_ — análisis estático (Slither)
-  hecho y limpio (sin críticos/altos/medios); falta la auditoría humana profesional
+  hecho y limpio (sin críticos/altos/medios); sin auditoría humana. Aceptado por
+  el dueño el 2026-12-11, con un tope a la plata en juego.
 - [x] Rate limiting — _medio_ — configurado en el árbitro.
 - [ ] HTTPS y monitoreo operativo (RPC propio + saldo de gas) — _medio_
 - [ ] Pruebas de extremo a extremo en testnet con varios usuarios reales — _medio_
-- [~] `EscrowAleph`: un pago rechazado por el USDC queda acreditado (blacklist) y
-  la tabla firmada vence — _alto_ — hechos en el código (v2); falta el
-  redespliegue en testnet. Mainnet arranca sin las mesas de plata de Aleph
-  (`docs/MAINNET.md`, decisión 6).
+- [x] `EscrowAleph`: un pago rechazado por el USDC queda acreditado (blacklist) y
+      la tabla firmada vence — _alto_ — v2 en testnet desde el 2026-09-24. Falta
+      redesplegar en testnet la revisión del 2026-12-21
+      (`docs/REDEPLOY-escrow-aleph-revision.md`). Sus mesas de plata van a mainnet
+      después del 1v1 (`docs/MAINNET.md`, decisión 6).
 - [x] Flappy en vivo: cada intento guardado en su propia clave antes de revelar
       valores nuevos — _medio_ — hecho (`apps/server/src/live-store.ts`).
-- [~] `Escrow1v1`: un pago rechazado por el USDC queda acreditado (blacklist del
-  ganador o de un reembolso), el `Result` vence y el asiento ata el stake y
-  los plazos — _alto_ — hechos en el código (v2), con el árbitro que liquida
-  solo; falta el redespliegue en testnet y entrar en la auditoría.
+- [x] `Escrow1v1`: un pago rechazado por el USDC queda acreditado (blacklist del
+      ganador o de un reembolso), el `Result` vence y el asiento ata el stake y
+      los plazos — _alto_ — en testnet (v2 el 2026-09-24, revisión de la
+      pre-auditoría el 2026-11-18), con el árbitro que liquida solo.
 - [x] Dueño en dos pasos (`Ownable2Step`) y sin `renounceOwnership`, en los dos
       contratos — _medio_ — hecho en el código (v2).
 - [x] Freno de emergencia de las entradas — _medio_ — sin pausa nueva: una mesa

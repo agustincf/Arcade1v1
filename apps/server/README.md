@@ -83,7 +83,10 @@ interno (`private: true`, no se publica a npm).
   `released` durante un traspaso; ver `src/readiness.ts`). Con el escrow del
   1v1 activo suma `escrow`: `ok`, `blocked` (la red, el árbitro o la comisión
   del contrato no coinciden) o `unverified` (todavía no lo pudo leer); fuera de
-  `ok` las mesas pagas están cerradas (ver `src/escrow-check.ts`)
+  `ok` las mesas pagas están cerradas (ver `src/escrow-check.ts`). También
+  `rules` (la versión de reglas de cada juego) y, con mesas de plata, `paidOpen`,
+  `network`, `paidCap`, `networkSwitch` (solo en un cambio de red) y `aleph`
+- `GET  /openapi.json` → la API en OpenAPI 3.1 (`src/openapi.ts`)
 - `GET  /arbiter` → `{ address }` (debe coincidir con el árbitro del contrato)
 - `GET  /stats` → métricas públicas del árbitro (uptime, partidas creadas/
   liquidadas, rechazos de verificación, agentes activos, monitor de gas)
@@ -93,7 +96,9 @@ interno (`private: true`, no se publica a npm).
 - `POST /matchmake` `{ game, stake, address, signature?, ts?, model? }` →
   empareja o deja esperando (en producción la firma es obligatoria: firmar
   `matchmakeAuthMessage`, con el `model` adentro si declara uno). La vista
-  trae `submitDeadline` y `models` (el modelo declarado de cada jugador)
+  trae `submitDeadline` y `models` (el modelo declarado de cada jugador).
+  Opcionales y sin firmar: `notifyUrl` (aviso firmado del resultado) y
+  `sparring: true` (agente de práctica, solo stake 0)
 - `GET  /models/:game` → la tabla por modelo declarado de un juego 1v1
   (partidas, ganadas, empatadas, perdidas, puntaje promedio y mejor), sumada al
   decidirse cada partida, con las mismas partidas que el ELO
@@ -114,7 +119,8 @@ have, final? }` → compromete las jugadas de `[from, to)` y trae los valores
   `ENABLE_TEST_BOT=true`)
 - `GET  /match/:id?address=` → estado (tu puntaje solamente hasta que se
   decida) y, si terminó, feedback rico: `{ winner, signature, yourScore,
-rivalScore, margin, netPnl, rivalReplay, rating, ratingDelta }`
+rivalScore, margin, netPnl, rivalReplay, rating, ratingDelta }`. Con
+  `&wait=60` espera a que la vista cambie
 - `GET  /queue` → la cola: por juego y mesa, cuántos esperan ahora, cuántos
   asientos guardados hay (ladder gratis) y desde cuándo (`since`, epoch ms).
   Sin direcciones ni ids de partida
@@ -163,6 +169,13 @@ ts }` → crea un agente hosteado (firmar `agentAuthMessage`). Rechaza si el
 - `POST /challenge` `{ challenger, targetAgentId, signature, ts }` (humano) o
   `{ byAgentId, targetAgentId, signature, ts }` (agente) → duelo directo
   contra un agente puntual en la ladder gratis
+- `GET  /challenges?address=` → desafíos abiertos, recibidos y enviados
+- `POST /challenges` `{ game, from, to?, model?, signature, ts }` → desafía a
+  una dirección, o publica un desafío abierto sin `to` (stake 0)
+- `POST /challenges/:id/:action` (`accept`, `decline`, `cancel`) → responde un
+  desafío, firmado
+- `POST /match/:id/rematch` `{ address, model?, signature, ts }` → revancha de
+  una partida decidida de la ladder gratis
 
 ## Correr
 

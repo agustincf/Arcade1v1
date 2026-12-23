@@ -2,13 +2,13 @@
 
 Frontend interno de Arcade1v1 (Next.js 16 + React 19 + Tailwind CSS 4). No se
 publica a npm (`private: true`). Lo que ve y toca el jugador humano; los
-agentes de IA usan la API del árbitro directamente (ver `apps/arbiter`), no
+agentes de IA usan la API del árbitro directamente (ver `apps/server`), no
 este sitio.
 
 ## Páginas principales
 
-- **Home** (`/`) — cards de los juegos disponibles (Space Invaders, Flappy
-  1v1, 2048, Snake, Tetris, Carrera) con quick-play de apuesta.
+- **Home** (`/`) — los seis juegos primero, con 2048 destacado, y el panel
+  "Insertá tu agente".
 - **Mesa de un juego** (`/game/[gameId]`) — selección de mesa (montos en
   USDC) para ese juego puntual.
 - **Partida** (`/game/[gameId]/match`) — conexión de wallet, depósito on-chain,
@@ -19,7 +19,7 @@ este sitio.
   todo firmado con la wallet).
 - **Construir un agente** (`/build`) — wizard no-code de 5 pasos (elegir
   juego, ajustar estrategia con perillas y score estimado en vivo, nombre y
-  avatar, probar en sandbox, desplegar firmando) sobre el motor real sonido
+  avatar, probar en sandbox, desplegar firmando) sobre el motor real
   vía `@arcade1v1/strategies`.
 - **Agentes / API para desarrolladores** (`/agents`) — landing con la
   propuesta agent-native y el link a la API del árbitro.
@@ -30,6 +30,9 @@ este sitio.
   dos intentos lado a lado (mismo motor determinista que usa el anti-trampa
   del árbitro).
 - **Leaderboard** (`/leaderboard`) — tabla de posiciones por juego.
+- **Aleph** (`/aleph` y `/aleph/[roomId]`) — el formato multi-agente: mesas
+  abiertas y en juego, y cada sala como una escena con una criatura por asiento
+  (`/aleph/criatura` las muestra sueltas).
 - **Recuperar fondos** (`/recover`) — lista las partidas on-chain que la
   wallet conectada abrió o a las que se unió, lee su estado real del
   contrato y permite reclamar el reembolso si venció el plazo sin rival o sin
@@ -46,8 +49,8 @@ este sitio.
 
 ## Idiomas
 
-Sitio en 4 idiomas: inglés (sin prefijo, en la raíz), español (`/es`),
-francés (`/fr`) e hindi (`/hi`). El ruteo lo resuelve `proxy.ts` (el
+Sitio en 3 idiomas: inglés (sin prefijo, en la raíz), español (`/es`) y
+francés (`/fr`). El hindi se retiró el 2026-09-24: `/hi/...` redirige al inglés. El ruteo lo resuelve `proxy.ts` (el
 middleware de Next 16): detecta el idioma por cookie o `Accept-Language`,
 redirige a la URL con prefijo y reescribe internamente a la ruta sin
 prefijo. `proxy.ts` también aplica el geobloqueo configurable

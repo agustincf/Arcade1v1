@@ -178,6 +178,15 @@ contrato de Aleph. Los motores de los juegos no cambian.
   vulnerable no se usa o nunca recibe texto de afuera. Sin cambios visibles (el
   porqué de cada una, en `docs/DEVELOPMENT.md`).
 
+### Documentación
+
+- **Puesta al día** del README (seguía en la 3.17.0), el ROADMAP (en la 3.11.0),
+  `SECURITY.md` (en la 3.14.0), `docs/MAINNET.md` (todavía ponía la auditoría
+  externa en el camino), los README de la web y del árbitro (rutas de desafíos,
+  Aleph, sin hindi) y cuatro variables de entorno que faltaban en
+  `docs/CONFIGURATION.md`. El README decía que si un jugador no juega a tiempo se
+  reembolsa a los dos: en realidad gana el que jugó.
+
 ## [3.23.0] — 2026-12-11
 
 **Tope de plata en juego en las mesas 1v1.** Lo que el contrato puede tener
