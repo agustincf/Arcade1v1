@@ -1,9 +1,17 @@
 # Keep-alive del árbitro (v4.1 · Frente 1): el Render gratuito duerme sin
 # tráfico y con él se para el runner de los agentes de la casa. Un ping cada
-# ~10 minutos lo mantiene despierto. Limitaciones conocidas y aceptadas:
-# el cron de GitHub puede atrasarse varios minutos, y GitHub desactiva los
-# schedules si el repo pasa 60 días sin actividad (con commits regulares no
-# nos toca; si pasa, se rehabilita con un click en Actions).
+# ~10 minutos lo mantiene despierto. GitHub desactiva los schedules si el repo
+# pasa 60 días sin actividad (con commits regulares no nos toca; si pasa, se
+# rehabilita con un click en Actions).
+#
+# 2026-12-23 — LA CADENA. El cron de GitHub no se atrasa "varios minutos": se
+# saltea casi todo. Medido: 95 corridas en 33 días en vez de ~4.700, con huecos
+# de 7 horas (y uno de 25). Ahora cada corrida lanza la siguiente: el trabajo
+# `siguiente` espera 10 minutos en el entorno `vigia-espera` (Settings →
+# Environments; la espera es de GitHub, gratis y sin ocupar una máquina) y corre
+# scripts/vigia-cadena.mjs, que cuida que haya una sola cadena y que nunca gire
+# sin pausa. El cron queda de respaldo: si la cadena se corta, la arranca.
+# Para frenarla: Actions → keep-alive → "..." → Disable workflow.
 #
 # 2026-08-09 — POR QUÉ CAMBIÓ ESTO: fallaba 96 de cada 100 corridas. El ping
 # tenía `--max-time 30` y el arranque en frío de Render tarda más: medido el
@@ -49,16 +57,20 @@ on:
 # solo si el script mismo se rompe.
 permissions:
   contents: read
-  issues: write
-
-concurrency:
-  group: vigia
-  cancel-in-progress: false
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    # Un vigía a la vez, para no abrir dos issues por lo mismo. Es del trabajo y
+    # no de la corrida entera: si no, una corrida a mano quedaría en cola detrás
+    # de la que está esperando, y la vuelta siguiente la cancelaría.
+    concurrency:
+      group: vigia
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,3 +86,29 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VIGIA_SIMULAR: ${{ github.event.inputs.simular }}
         run: node scripts/vigia.mjs
+
+  # La vuelta siguiente. Va aunque el ping haya fallado (un script roto no corta
+  # la cadena), pero no si alguien cancela la corrida.
+  siguiente:
+    needs: ping
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: vigia-espera
+      deployment: false
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Lanzar la corrida siguiente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/vigia-cadena.mjs
