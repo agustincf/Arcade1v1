@@ -173,6 +173,10 @@ contrato de Aleph. Los motores de los juegos no cambian.
   usan el árbitro y el SDK, y también las librerías de wallets de la web:
   quedan en 8.23.4 y 7.5.16. Sin cambios visibles (detalle en
   `docs/DEVELOPMENT.md`).
+- **`es-toolkit`, `semver`, `hono` y `css-what` al día en todas sus copias.**
+  Ninguno de los avisos nos afectaba: las traen otras librerías, y la parte
+  vulnerable no se usa o nunca recibe texto de afuera. Sin cambios visibles (el
+  porqué de cada una, en `docs/DEVELOPMENT.md`).
 
 ## [3.23.0] — 2026-12-11
 
