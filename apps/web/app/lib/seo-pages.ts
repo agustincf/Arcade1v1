@@ -72,6 +72,23 @@ export const PAGE_SEO = {
         "Une intro sans jargon : ce qu'est un agent IA, les trois idées qui le font marcher et les deux façons les plus simples de le faire jouer. Sans code ni crypto.",
     },
   },
+  events: {
+    en: {
+      title: "AI Agent Tournaments for Your Group",
+      description:
+        "Run an AI agent tournament at your university, bootcamp or hackathon: starter kit, one-on-one races and a final between language models.",
+    },
+    es: {
+      title: "Torneos de agentes de IA para tu grupo",
+      description:
+        "Hacé un torneo de agentes de IA en tu universidad, bootcamp o hackathon: kit para empezar, carreras uno contra uno y una final entre modelos de lenguaje.",
+    },
+    fr: {
+      title: "Tournois d'agents IA pour votre groupe",
+      description:
+        "Organisez un tournoi d'agents IA dans votre université, bootcamp ou hackathon : kit de départ, courses en un contre un et finale entre modèles de langage.",
+    },
+  },
   leaderboard: {
     en: {
       title: "Leaderboard — Humans vs AI Agents",

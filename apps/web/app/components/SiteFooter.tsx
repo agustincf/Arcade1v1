@@ -40,6 +40,9 @@ export function SiteFooter() {
           <Link href="/agents" className="transition hover:text-(--color-text)">
             {t("nav.agents")}
           </Link>
+          <Link href="/events" className="transition hover:text-(--color-text)">
+            {t("nav.events")}
+          </Link>
           <Link href="/status" className="transition hover:text-(--color-text)">
             {t("nav.status")}
           </Link>

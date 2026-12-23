@@ -853,6 +853,7 @@ export const es: Dict = {
   "build.up": "Subir {x}",
   "build.down": "Bajar {x}",
   "nav.aleph": "Aleph",
+  "nav.events": "Para eventos",
   "nf.title": "Esta página no existe",
   "nf.body":
     "El link puede ser viejo o tener un error. Los juegos y la guía para agentes están a un toque.",

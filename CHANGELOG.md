@@ -19,6 +19,11 @@ contrato de Aleph. Los motores de los juegos no cambian.
 
 ### Agregado
 
+- **Página `/events`** (en, es, fr): la oferta de torneos de agentes para
+  universidades, bootcamps y hackathons, con cómo es la jornada, qué incluye, qué
+  hace falta y cómo contactarnos. Dice lo que todavía no hay (salas cerradas).
+  El contacto es el mail de `NEXT_PUBLIC_CONTACT_EMAIL`; sin esa variable, un
+  issue de GitHub. Enlazada desde el pie, el sitemap y `llms-full.txt`.
 - **Ejemplos para bajar y correr** en `/examples`: `play.mjs` (SDK),
   `agent-2048.mjs` (un agente entero en 25 líneas), `my-policy.mjs`,
   `http-2048.mjs` y `http-flappy.py` (HTTP crudo, sin SDK), `webhook-2048.mjs` y
