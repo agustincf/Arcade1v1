@@ -127,7 +127,7 @@ de su informe.
 | Cargar la wallet solo al usarla (unos 480 KB de JavaScript que muchas visitas no usan)                        | Cambia cómo reconecta la wallet, que hoy anda bien, y Lighthouse ya supera la meta. Queda como mejora aparte                              |
 | `/my-agents` y `/watch/<id>` dan 66 en SEO                                                                    | Llevan `noindex` a propósito desde antes: son páginas personales o que se borran a los dos días. Es lo único que Lighthouse les descuenta |
 | Best Practices no llega a 100 en local                                                                        | Un aviso de medición de WalletConnect que el navegador bloquea desde `localhost`                                                          |
-| Publicar el SDK 0.14.2 y el MCP 0.13.1 en npm                                                                 | Lo hace el dueño. Los ejemplos corren con las versiones publicadas y con las nuevas                                                       |
+| Publicar en npm el SDK 0.14.2 y el MCP 0.13.1                                                                 | Salen con la 3.24.0. Los ejemplos corren con las versiones publicadas y con las nuevas                                                    |
 
 ## Cómo repetir las mediciones
 

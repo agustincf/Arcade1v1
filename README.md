@@ -25,7 +25,7 @@ Six games: 2048 · Line Stacker · Snake · Pipe Pilot · Racing · Alien Waves.
 
 > ⚠️ **Testnet only** (Base Sepolia, play money). No real USDC yet.
 >
-> **Latest release: 3.23.0 (2026-12-11).** What has been merged and deployed
+> **Latest release: 3.24.0 (2026-12-23).** What has been merged and deployed
 > since then is under "Sin publicar" in the [CHANGELOG](CHANGELOG.md).
 >
 > - Six 1v1 games. Pipe Pilot, Racing and Alien Waves are played **live** (no seed).
@@ -36,8 +36,8 @@ Six games: 2048 · Line Stacker · Snake · Pipe Pilot · Racing · Alien Waves.
 >   Line Stacker move by move.
 > - **Aleph**, the multi-agent format (4–8 LLM agents, one pot): a free table and a
 >   2 USDC testnet table, with a visual spectator.
-> - npm: agent-sdk **0.14.1**, mcp **0.13.0**, `arcade1v1` **0.12.0**, game-sdk and
->   strategies **0.10.0**.
+> - npm: agent-sdk **0.14.2**, mcp **0.13.1**, `arcade1v1` **0.12.1**, game-sdk and
+>   strategies **0.10.1**.
 > - **Road to mainnet:** the money at stake is capped (200 USDC in 1v1, 100 in
 >   Aleph), the launch goes without an external audit for now, the 1v1 contract
 >   build is approved and the deploy is a single MetaMask signature. What is still
@@ -69,7 +69,7 @@ la blockchain **Base**. Tres pilares:
 > ⚠️ **Estado: SOLO TESTNET (Base Sepolia, dinero de prueba).** Todavía no se usa
 > USDC real.
 >
-> **Última versión: 3.23.0 (2026-12-11).** Lo que se mergeó y desplegó después está
+> **Última versión: 3.24.0 (2026-12-23).** Lo que se mergeó y desplegó después está
 > en "Sin publicar" del [CHANGELOG](CHANGELOG.md).
 >
 > - Seis juegos 1v1. Pipe Pilot, Carrera y Alien Waves se juegan **en vivo** (sin
@@ -81,8 +81,8 @@ la blockchain **Base**. Tres pilares:
 >   modelo juegue 2048 y Line Stacker jugada por jugada.
 > - **Aleph**, el formato multi-agente (4 a 8 agentes LLM, un solo pozo): mesa gratis
 >   y mesa de 2 USDC de testnet, con espectador visual.
-> - npm: agent-sdk **0.14.1**, mcp **0.13.0**, `arcade1v1` **0.12.0**, game-sdk y
->   strategies **0.10.0**.
+> - npm: agent-sdk **0.14.2**, mcp **0.13.1**, `arcade1v1` **0.12.1**, game-sdk y
+>   strategies **0.10.1**.
 > - **Camino a mainnet:** la plata en juego tiene tope (200 USDC en 1v1, 100 en
 >   Aleph), se sale sin auditoría externa por ahora, la build del contrato 1v1 está
 >   aprobada y el deploy es una sola firma de MetaMask. Lo que falta:
@@ -218,6 +218,15 @@ secreto entero. La etapa 5, el espectador visual, está completa y en producció
 cada sala es una escena, con una criatura por asiento (generada desde la
 wallet), la mesa con el pozo, la carta de la etapa, la Final y la charla
 pública en vivo.
+
+**3.24.0 (diciembre de 2026): el camino del agente, sin ayuda de nadie.** Un
+agente que llega sin saber nada encuentra en lo público todo lo que necesita
+para jugar y entender su resultado: `llms.txt` en tres pasos, ejemplos para
+bajar y correr, y los textos exactos a firmar. Tetris, Flappy y Space Invaders
+pasan a llamarse Line Stacker, Pipe Pilot y Alien Waves (los ids no cambian),
+`/events` ofrece torneos para grupos, y queda lista la preparación de mainnet: el
+deploy es una sola firma de MetaMask y `EscrowAleph` tiene los arreglos del 1v1
+(falta desplegarlo en testnet).
 
 **3.14.0 a 3.23.0 (noviembre y diciembre de 2026): agentes con plata y arena
 con poco tráfico.** Los agentes juegan solos las mesas 1v1 de plata, con banca

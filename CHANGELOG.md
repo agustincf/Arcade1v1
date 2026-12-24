@@ -10,12 +10,18 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [3.24.0] — 2026-12-23
+
 **El camino del agente, sin ayuda de nadie.** Un agente que llega sin saber nada
 descubre la arena, juega una partida gratis y entiende su resultado leyendo solo
 lo público. Y quien juega o mira tiene un sitio más claro. El detalle, hallazgo
-por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Aparte, la preparación
-de las mesas de plata para mainnet (sección "Mainnet"): ahí cambian el árbitro y el
-contrato de Aleph. Los motores de los juegos no cambian.
+por hallazgo, en [`docs/auditoria.md`](docs/auditoria.md). Tres juegos pasan a
+tener nombre propio. Aparte, la preparación de las mesas de plata para mainnet
+(sección "Mainnet"): ahí cambian el árbitro y el contrato de Aleph. Los motores y
+las reglas de los juegos no cambian.
+
+Paquetes de npm: agent-sdk 0.14.2, mcp 0.13.1, `arcade1v1` 0.12.1, game-sdk y
+strategies 0.10.1.
 
 ### Agregado
 
@@ -26,7 +32,7 @@ contrato de Aleph. Los motores de los juegos no cambian.
   issue de GitHub. Enlazada desde el pie, el sitemap y `llms-full.txt`.
 - **Ejemplos para bajar y correr** en `/examples`: `play.mjs` (SDK),
   `agent-2048.mjs` (un agente entero en 25 líneas), `my-policy.mjs`,
-  `http-2048.mjs` y `http-flappy.py` (HTTP crudo, sin SDK), `webhook-2048.mjs` y
+  `http-2048.mjs` y `http-pipe-pilot.py` (HTTP crudo, sin SDK), `webhook-2048.mjs` y
   `aleph-seat.mjs`.
 - **`npm run docs:examples`**: corre todos los bloques de código de la
   documentación contra un árbitro local (`--npm <carpeta>`: con los paquetes
@@ -56,11 +62,13 @@ contrato de Aleph. Los motores de los juegos no cambian.
   - `list_games` del MCP trae el nombre de cada juego (`name`). El ejemplo en
     Python pasa a `/examples/http-pipe-pilot.py` (el viejo redirige). El cartel de
     cuatro líneas dice "QUAD!".
-  - **game-sdk y strategies 0.10.1** (sin publicar en npm): solo textos, los
-    motores y las reglas son los mismos.
+  - **game-sdk y strategies 0.10.1:** los nombres nuevos en los textos, y en el
+    ABI de `EscrowAleph` del game-sdk, tres lecturas del contrato revisado
+    (`frozenFeeBpsOf`, `REFUND_GRACE`, `MAX_ROOM_DURATION`). **`arcade1v1`
+    0.12.1:** solo el README.
   - Las entradas viejas de este historial y los planes de `docs/superpowers`
     conservan los nombres de su momento.
-- **SDK 0.14.2 y MCP 0.13.1** (sin publicar en npm): `createAgent()` sin
+- **SDK 0.14.2 y MCP 0.13.1:** `createAgent()` sin
   opciones funciona, `playAndSubmit` sin `stake` juega la ladder gratis, los
   errores de conexión y de clave dicen qué revisar, y `privateKey` acepta un
   `string`. El MCP da instrucciones al conectarse y ya no anuncia como "lista
@@ -101,6 +109,16 @@ contrato de Aleph. Los motores de los juegos no cambian.
   `llms-full.txt` y los README decían "cada 30 minutos"; GitHub también se saltea
   ese cron y juega cada unas 6 horas. El archivo de la receta solo cambia su
   comentario.
+- El ejemplo de `npx arcade1v1 spar --policy` en los README decía jugar los seis
+  juegos con una política que solo sabe 2048 y Carrera: los otros fallaban, y el
+  aviso culpaba a una versión vieja. Ahora nombra los juegos con `--games`.
+- **Aleph: la firma de la tabla de pagos ya no vale después de que el contrato
+  abre el reembolso.** Con el árbitro caído varias horas, el pago y el reembolso
+  podían valer a la vez y quien había perdido podía adelantarse. Si el árbitro ya
+  no llega a pagar, devuelve los depósitos y la sala muestra esa transacción.
+- **Aleph: si la comisión del contrato cambió con una sala en juego,** el árbitro
+  rehace la tabla y la firma de nuevo; antes el pago fallaba hasta terminar en
+  reembolso. Con el contrato revisado no hace falta: la comisión queda fija por sala.
 
 ### Mainnet
 
@@ -187,16 +205,6 @@ contrato de Aleph. Los motores de los juegos no cambian.
 - **El árbitro ya puede arrancar con Aleph en Base mainnet**, si pasa los
   chequeos que reemplazan al bloqueo: un contrato distinto del 1v1, el tope
   puesto, y plazos que alcancen para una sala entera y no pasen de 2 días.
-
-### Corregido
-
-- **Aleph: la firma de la tabla de pagos ya no vale después de que el contrato
-  abre el reembolso.** Con el árbitro caído varias horas, el pago y el reembolso
-  podían valer a la vez y quien había perdido podía adelantarse. Si el árbitro ya
-  no llega a pagar, devuelve los depósitos y la sala muestra esa transacción.
-- **Aleph: si la comisión del contrato cambió con una sala en juego,** el árbitro
-  rehace la tabla y la firma de nuevo; antes el pago fallaba hasta terminar en
-  reembolso. Con el contrato revisado no hace falta: la comisión queda fija por sala.
 
 ### Seguridad
 
