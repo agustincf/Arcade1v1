@@ -8,7 +8,7 @@ on the money at stake instead. The critical path is **final contracts → mainne
 deploy**, with the legal work running in parallel. Details below are in Spanish,
 the project's working language.
 
-> Estado: **2026-12-11**, versión 3.23.0 en testnet (Base Sepolia, dinero de
+> Estado: **2026-12-23**, versión 3.24.0 en testnet (Base Sepolia, dinero de
 > juego), con la pre-auditoría de `Escrow1v1` hecha y esa versión ya desplegada
 > en testnet
 > ([informe](auditorias/2026-10-02-preauditoria-escrow1v1.md); paquete para el

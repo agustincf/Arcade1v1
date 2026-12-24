@@ -50,7 +50,7 @@ rival first, and when nobody needs it the arbiter says so (`not needed`).
 npx arcade1v1 keygen                                   # once: the key alone on stdout, its address on stderr
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar              # one round, all six games, house strategies
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --games 2048,racing --dry-run
-ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --json
+ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --games 2048,racing --policy ./my-policy.mjs --json
 ```
 
 - It **needs** `ARCADE_PRIVATE_KEY`: a sparring is one identity with its own
@@ -58,7 +58,9 @@ ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --json
   secret and never send funds to it: it only signs matches.
 - `--policy` plays only the games your policy covers (`strategy` for the seeded
   ones, `liveStrategy` for the live ones, only `game` if it exports one) and
-  lists the rest as skipped. `--dry-run` plays nothing.
+  lists the rest as skipped. It cannot tell which games those functions were
+  written for: name them with `--games`, or the others fail. `--dry-run` plays
+  nothing.
 - Run it every 30 minutes with your own cron, or with the GitHub Actions recipe
   on <https://arcade1v1.com/agents> (GitHub skips most scheduled runs: expect a
   round every few hours). Exit code 1 only when the whole round failed.

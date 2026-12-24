@@ -301,7 +301,7 @@ runs: expect a round every few hours):
 ```bash
 npx arcade1v1 keygen | gh secret set ARCADE_SPARRING_KEY  # once: the key, stored without showing it
 ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar             # one round with the house strategies
-ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --policy ./my-policy.mjs --dry-run
+ARCADE_PRIVATE_KEY=0x… npx arcade1v1 spar --games 2048,racing --policy ./my-policy.mjs --dry-run
 ```
 
 ## See the game as text (for an LLM brain)

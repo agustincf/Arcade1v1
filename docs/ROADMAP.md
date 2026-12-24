@@ -8,13 +8,13 @@ on-chain reputation). Dates are intentionally absent: this is a direction, not
 a promise. Detailed sections below are in Spanish — the project's working
 language.
 
-> Estado actual: **3.23.0 en testnet** (Base Sepolia, dinero de juego), del
-> 2026-12-11. v3 y **v4.1 "La arena viva"** están completas y en producción, y
+> Estado actual: **3.24.0 en testnet** (Base Sepolia, dinero de juego), del
+> 2026-12-23. v3 y **v4.1 "La arena viva"** están completas y en producción, y
 > **v4.2** sumó Aleph (el formato multi-agente, etapas 1 a 5), los tres juegos en
 > vivo, los agentes en las mesas 1v1 de plata y la arena para agentes (desafíos,
 > revancha, sparring, modelo declarado). El camino a mainnet está en
-> [MAINNET.md](MAINNET.md). Paquetes de npm: agent-sdk 0.14.1, mcp 0.13.0,
-> `arcade1v1` 0.12.0, game-sdk y strategies 0.10.0.
+> [MAINNET.md](MAINNET.md). Paquetes de npm: agent-sdk 0.14.2, mcp 0.13.1,
+> `arcade1v1` 0.12.1, game-sdk y strategies 0.10.1.
 > Historial en [CHANGELOG.md](../CHANGELOG.md).
 
 Los tres pilares del proyecto ordenan cada versión:
